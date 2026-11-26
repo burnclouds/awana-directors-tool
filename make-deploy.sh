@@ -1,13 +1,109 @@
 #!/bin/sh
 # Build the live or playtest app locally, with only code, app assets and invented demo files.
+# Usage: sh make-deploy.sh <live|playtest> [--allow-detached]
+#        AWANA_SCRATCH_TASK=<task> sh make-deploy.sh <live|playtest> --scratch <dir>
 set -e
 cd "$(dirname "$0")"
-branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)      # a copy with no git (a test copy) builds the live channel
-channel=live
+unset GIT_DIR GIT_WORK_TREE
+
+refuse() {
+  printf 'STOP: %s; deploy/ was not touched\n' "$1" >&2
+  exit 1
+}
+usage() {
+  cat >&2 <<'EOF'
+STOP: say which channel to build: live or playtest; deploy/ was not touched
+Usage: sh make-deploy.sh <live|playtest> [--allow-detached]
+       AWANA_SCRATCH_TASK=<task> sh make-deploy.sh <live|playtest> --scratch <dir>
+EOF
+  exit 1
+}
+channel=${1-}
+case "$channel" in live|playtest) shift ;; *) usage ;; esac
+mode=normal
+case "$#:${1-}" in
+  0:) ;;
+  1:--allow-detached) mode=detached ;;
+  2:--scratch) [ -n "$2" ] || usage; mode=scratch ;;
+  *) usage ;;
+esac
 target=deploy
-if [ "$branch" = playtest ]; then
-  channel=playtest
-  target=deploy/playtest
+[ "$channel" = live ] || target=deploy/playtest
+
+repo=$(pwd -P)
+toplevel=$(git rev-parse --show-toplevel 2>/dev/null) || toplevel=
+plain_copy=no
+if [ "$toplevel" != "$repo" ]; then
+  [ "$mode" = normal ] || usage
+  plain_copy=yes
+  # Prevent stamp-source.sh from discovering an enclosing checkout.
+  GIT_CEILING_DIRECTORIES=$(dirname "$repo")
+  export GIT_CEILING_DIRECTORIES
+  echo "NOTE: plain copy; building $channel from the explicit channel argument only"
+elif branch_ref=$(git symbolic-ref -q HEAD); then
+  branch=${branch_ref#refs/heads/}
+  [ "$mode" != detached ] || usage
+  case "$branch" in
+    public|main|playtest)
+      [ "$mode" = normal ] || usage
+      case "$branch:$channel" in
+        public:live|main:live|playtest:playtest) ;;
+        *) refuse "the $channel channel is not built on branch $branch" ;;
+      esac ;;
+    *) [ "$mode" = scratch ] || refuse 'a feature branch builds only to a scratch folder' ;;
+  esac
+else
+  [ "$mode" != scratch ] || usage
+  [ "$mode" = detached ] || refuse 'HEAD is detached; check out the channel branch or use --allow-detached'
+  detached_sha=$(git rev-parse --verify HEAD 2>/dev/null) || refuse 'detached HEAD requires a full commit SHA'
+  case "$detached_sha" in *[!0-9a-f]*) refuse 'detached HEAD requires a full commit SHA' ;; esac
+  [ "${#detached_sha}" -eq 40 ] || refuse 'detached HEAD requires a full commit SHA'
+fi
+
+scratch_path_error() {
+  refuse 'the scratch folder must be outside deploy/ and all checkouts, with no linked or special output entries'
+}
+overlaps_scratch() {
+  case "$target/" in "$1/"*) return 0 ;; esac
+  case "$1/" in "$target/"*) return 0 ;; esac
+  [ "$target" = / ] || [ "$1" = / ]
+}
+scratch_marker=.awana-scratch-task
+write_task_marker() {
+  printf '%s\n%s\n' "$scratch_checkout" "$scratch_task"
+}
+new_scratch=no
+if [ "$mode" = scratch ]; then
+  case "$branch" in ''|*[!A-Za-z0-9._/-]*) refuse 'the feature branch name cannot be stamped safely' ;; esac
+  short_sha=$(git rev-parse --short HEAD 2>/dev/null) || refuse 'a scratch build requires a short HEAD SHA'
+  case "$short_sha" in ''|*[!0-9a-f]*) refuse 'a scratch build requires a short HEAD SHA' ;; esac
+  scratch_task=${AWANA_SCRATCH_TASK-}
+  [ -n "$scratch_task" ] || refuse 'set AWANA_SCRATCH_TASK to the task name'
+  # Bind reuse to the same checkout without recording its filesystem path.
+  scratch_checkout=$(stat -c '%d:%i' "$repo") || scratch_path_error
+  target=$(realpath -m -- "$2") || scratch_path_error
+  overlaps_scratch "$repo" && scratch_path_error
+  for deployed in deploy deploy/app deploy/playtest deploy/playtest/app; do
+    protected=$(realpath -m -- "$repo/$deployed") || scratch_path_error
+    overlaps_scratch "$protected" && scratch_path_error
+  done
+
+  # Git distinguishes an enclosing checkout from a stray .git directory.
+  ancestor=$target
+  while [ ! -d "$ancestor" ]; do ancestor=$(dirname "$ancestor"); done
+  if git -C "$ancestor" rev-parse --show-toplevel >/dev/null 2>&1; then scratch_path_error; fi
+  if [ -e "$target" ]; then
+    [ -d "$target" ] || scratch_path_error
+    marker="$target/$scratch_marker"
+    if [ ! -f "$marker" ] || [ -L "$marker" ] || [ "$(stat -c '%h' "$marker")" != 1 ] ||
+      ! write_task_marker | cmp -s - "$marker"; then
+      refuse 'this task requires a new scratch folder for this checkout'
+    fi
+    unsafe=$(find "$target" \( -name .git -o ! \( -type d -o -type f \) -o \( -type f -links +1 \) \) -print -quit) || scratch_path_error
+    [ -z "$unsafe" ] || scratch_path_error
+  else
+    new_scratch=yes
+  fi
 fi
 # A changed .js or .html file must carry a new version number, so the Debug tab can tell what is running.
 ver() { case "$1" in *.js) head -1 "$1" | sed -n "s/.*= '\([^']*\)';.*/\1/p";; *.html) sed -n 's/.*name="app-version" content="\([^"]*\)".*/\1/p' "$1" | head -1;; esac; }
@@ -19,7 +115,16 @@ build=$(mktemp -d); trap 'rm -rf "$build"' EXIT
 mkdir -p "$build/app" "$build/source"
 # Strip playtest hooks before the live build so existing release files stay byte-for-byte the same.
 live_source() { sed -E '/^[[:space:]]*\/\/ BEGIN PLAYTEST$/,/^[[:space:]]*\/\/ END PLAYTEST$/d; s@ /\* PLAYTEST: ([^*]|\*[^/])* \*/@@g' "$1"; }
-rsync -a --exclude test/ --exclude playtest/ --exclude '*.js' dev/app/ "$build/app/"
+if [ "$channel" = live ]; then
+  # Keep forbidden nested JS names visible to the live candidate check.
+  rsync -a --exclude test/ --exclude playtest/ --include playtest.js --include build-channel.js --exclude '*.js' dev/app/ "$build/app/"
+else
+  rsync -a --exclude test/ --exclude playtest/ --exclude '*.js' dev/app/ "$build/app/"
+fi
+if [ "$mode" = scratch ]; then
+  unsafe=$(find "$build/app" ! \( -type d -o -type f \) -print -quit) || scratch_path_error
+  [ -z "$unsafe" ] || scratch_path_error
+fi
 for f in dev/app/*.js dev/app/*.html; do
   src="$build/source/$(basename "$f")"
   if [ "$channel" = playtest ]; then
@@ -42,6 +147,10 @@ if [ "$channel" = playtest ]; then
 fi
 cp "$build/source/"*.html "$build/app/"
 [ -f version-history.html ] && cp version-history.html "$build/app/version-history.html"      # the version history page lives in the project root (one copy); it is published with the app
+if [ "$channel" = live ]; then
+  banned=$(find "$build/app" "$build/source" \( -name playtest.js -o -name build-channel.js \) -print -quit)
+  [ -z "$banned" ] || refuse "playtest file in the live build: $(basename "$banned")"
+fi
 node dev/tools/backlog-html.js "$build/app/backlog.html"
 for f in "$build/source/"*.js; do [ "$(basename "$f")" = sw.js ] && continue; node dev/tools/minify.js "$f" "$build/app/$(basename "$f")"; done      # sw.js is a template, written below
 stale=""; changed=n
@@ -49,14 +158,14 @@ for f in "$build/source/"*.js "$build/source/"*.html; do
   [ "$(basename "$f")" = sw.js ] && continue      # the service worker's version is its release (below), not a line in the file
   b="$build/app/$(basename "$f")"; d="$target/app/$(basename "$f")"
   if [ -f "$d" ]; then
-    case "$f" in *.html) same=$([ "$(stamp "$f")" = "$(grep -v 'name="app-source"' "$d")" ] && echo y || echo n);; *) same=$({ cmp -s "$b" "$d" || cmp -s "$f" "$d"; } && echo y || echo n);; esac      # a copy from before minifying is the dev file itself: unchanged too. The app-source line (N9 point 7) is added at deploy time, so it is ignored in the html check.
+    case "$f" in *.html) same=$([ "$(stamp "$f")" = "$(grep -Ev 'name="app-(source|build-kind|detached)"' "$d")" ] && echo y || echo n);; *) same=$({ cmp -s "$b" "$d" || cmp -s "$f" "$d"; } && echo y || echo n);; esac      # a copy from before minifying is the dev file itself: unchanged too. Build metadata is added at deploy time and is ignored in the HTML check.
     if [ "$same" = n ] && [ "$(basename "$f")" != drive-config.js ]; then changed=y; fi      # drive-config.js is replaced by the real one below; it is compared separately
     if [ "$same" = n ] && [ "$(ver "$f")" = "$(ver "$d")" ]; then stale="$stale $(basename "$f") (still $(ver "$f"))"; fi
   else changed=y      # a new script or page
   fi
 done
 if [ -n "$stale" ]; then if [ -n "$playtest_suffix" ]; then echo "NOTE (playtest build only, live root unchanged): version not bumped:$stale"; else echo "STOP: changed but the version number was not bumped:$stale"; exit 1; fi; fi
-# Every check below runs on the build and the source files BEFORE anything in deploy/ is written, so a refused build leaves deploy/ exactly as it was.
+# Candidate checks run before output is written. The final scan checks the written output.
 bad=$(find "$build/app" -type f ! \( -name '*.js' -o -name '*.html' -o -name '*.css' -o -name manifest.json -o -name 'icon*.png' -o -name icon.svg \))      # the web app manifest and its icons are allowed (PWA)
 if [ -n "$bad" ]; then echo "STOP: non-code files in the build (deploy/ was not touched):"; echo "$bad"; exit 1; fi
 for f in dev/test-data/*.json dev/test-data/*.csv; do
@@ -69,17 +178,25 @@ if [ -n "$data" ] && ! node -e 'process.exit(JSON.parse(require("fs").readFileSy
 fi
 # The release id: app version + build. A build that differs from what is deployed must carry a new one, or phones keep the old release (the service worker caches per release).
 rel="$(sed -n 's/.*name="app-version" content="\([^"]*\)".*/\1/p' "$build/source/index.html" | head -1)+$(sed -n 's/.*name="app-build" content="\([^"]*\)".*/\1/p' "$build/source/index.html" | head -1)"
-other=$(cd "$build/app" && find . -type f ! -name '*.js' ! -name '*.html' | while IFS= read -r f; do cmp -s "$f" "$OLDPWD/$target/app/$f" || echo "$f"; done)      # styles, fonts, manifest, icons: new or different
+case "$target" in /*) compare_target=$target ;; *) compare_target="$repo/$target" ;; esac
+other=$(cd "$build/app" && find . -type f ! -name '*.js' ! -name '*.html' | while IFS= read -r f; do cmp -s "$f" "$compare_target/app/$f" || echo "$f"; done)      # styles, fonts, manifest, icons: new or different
 gone=$(cd "$target/app" 2>/dev/null && find . -type f ! -path './try/*' ! -name sw.js ! -name drive-config.js | while IFS= read -r f; do [ -f "$build/app/$f" ] || echo "$f"; done || true)      # deployed files that dev no longer has (none on a first deploy)
 [ -n "$other$gone" ] && changed=y
 cmp -s "$build/app/backlog.html" "$target/app/backlog.html" || changed=y
 [ -f deploy-config/drive-config.js ] && [ -f "$target/app/drive-config.js" ] && ! cmp -s deploy-config/drive-config.js "$target/app/drive-config.js" && changed=y
 old=$(sed -n "s/.*const RELEASE = '\([^']*\)'.*/\1/p" "$target/app/sw.js" 2>/dev/null | head -1)
 if [ "$changed" = y ] && [ -n "$old" ] && [ "$old" = "$rel" ]; then echo "STOP: files changed but app-version and app-build are unchanged (release $rel). Bump app-version in dev/app/index.html."; exit 1; fi
+if [ "$new_scratch" = yes ]; then
+  mkdir -p "$(dirname "$target")"
+  mkdir "$target"
+  write_task_marker > "$target/$scratch_marker"
+fi
 mkdir -p "$target/app"
 rsync -a --delete "$build/app/" "$target/app/"
 stamp "$build/source/index.html" > "$target/app/index.html"
-if [ "$channel" = live ]; then
+if [ "$plain_copy" = yes ]; then
+  sh dev/tools/stamp-source.sh "$target/app/index.html" .
+elif [ "$channel" = live ]; then
   git diff --name-only HEAD -- dev/app > "$build/changed" 2>/dev/null || : > "$build/changed"      # outside a git checkout (a test copy) there is no HEAD to compare with
   source_changes=clean
   while IFS= read -r f; do
@@ -99,6 +216,10 @@ if [ "$channel" = live ]; then
 else
   sh dev/tools/stamp-source.sh "$target/app/index.html" .
 fi      # N9 point 7: the source commit (+changes if dev/app is not committed)
+case "$mode" in
+  scratch) sed -i "\|name=\"app-source\"|a <meta name=\"app-build-kind\" content=\"feature:$branch@$short_sha\">" "$target/app/index.html" ;;
+  detached) sed -i "\|name=\"app-source\"|a <meta name=\"app-detached\" content=\"$detached_sha\">" "$target/app/index.html" ;;
+esac
 # The published copy has the real Google Drive settings (deploy-config/drive-config.js); dev/app/drive-config.js stays empty so development and the tests never reach Google.
 [ -f deploy-config/drive-config.js ] && cp deploy-config/drive-config.js "$target/app/drive-config.js"
 printf '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=app/index.html"><title>Gonkulator</title><a href="app/index.html">Open the app</a>\n' > "$target/index.html"
@@ -120,8 +241,56 @@ list=$(cd "$target/app" && find . -type f ! -path './try/*' ! -name sw.js | sed 
 json=$(printf '%s\n' "$list" | node -e 'const l=require("fs").readFileSync(0,"utf8").split("\n").filter(Boolean);process.stdout.write(JSON.stringify(l))')
 cache_prefix=awana-shell-
 [ "$channel" = live ] || cache_prefix=awana-playtest-shell-
+case "$mode:$channel" in
+  scratch:live) cache_prefix=awana-feature-shell- ;;
+  scratch:playtest) cache_prefix=awana-feature-playtest-shell- ;;
+esac
 sed -e "s|awana-shell-|$cache_prefix|g" -e "s|__RELEASE__|$rel|" -e "s|__SHELL__|$json|" dev/app/sw.js > "$target/app/sw.js"
-bad=$(find "$target" -path "$target/playtest" -prune -o -type f ! -path "$target/app/try/*" ! \( -name '*.js' -o -name '*.html' -o -name '*.css' -o -name manifest.json -o -name 'icon*.png' -o -name icon.svg \) -print)      # the web app manifest and its icons are allowed (PWA)
+# Use paths relative to the target so scratch names are never interpreted as find patterns.
+scan_prune=./playtest
+marker_path=
+if [ "$mode" = scratch ]; then
+  scan_prune=
+  marker_path="./$scratch_marker"
+fi
+bad=$(cd "$target" && find . -path "$scan_prune" -prune -o -type f ! -path "$marker_path" ! -path './app/try/*' ! \( -name '*.js' -o -name '*.html' -o -name '*.css' -o -name manifest.json -o -name 'icon*.png' -o -name icon.svg \) -print)
 [ -d "$target/app/try" ] && bad="$bad$(find "$target/app/try" -type f ! \( -name '*TEST*.json' -o -name '*TEST*.csv' -o -name manifest.json \))"
 if [ -n "$bad" ]; then echo "STOP: non-code files in deploy/:"; echo "$bad"; exit 1; fi
-echo "$target/ refreshed:"; find "$target" -path "$target/playtest" -prune -o -type f -print | sort
+
+list_output() {
+  if [ "$mode" = scratch ]; then
+    files=$(find "$target" -type f -print) || return 1
+  else
+    files=$(find "$target" -path "$target/playtest" -prune -o -type f -print) || return 1
+  fi
+  printf '%s\n' "$files" | sort
+}
+if [ "$mode" = detached ]; then
+  list_output
+  handoff=docs/handoff.md
+  record_detached() {
+    mkdir -p docs || return 1
+    if [ ! -e "$handoff" ]; then touch "$handoff" || return 1; fi
+    [ -f "$handoff" ] || return 1
+    day=$(date -u +%F) || return 1
+    # Append a section when the last heading is not the detached-build log.
+    heading=$(sed -n '/^# /p; /^## /p' "$handoff" | tail -1)
+    if [ "$heading" != '## Detached builds' ]; then
+      printf '\n## Detached builds\n\n' >> "$handoff" || return 1
+    elif [ -n "$(tail -c 1 "$handoff")" ]; then
+      printf '\n' >> "$handoff" || return 1
+    fi
+    printf '%s detached build: channel=%s sha=%s\n' "$day" "$channel" "$detached_sha" >> "$handoff"
+  }
+  if ! record_detached; then
+    echo 'STOP: could not write the detached build record to docs/handoff.md' >&2
+    exit 1
+  fi
+  echo "$target/ refreshed"
+else
+  echo "$target/ refreshed:"
+  list_output
+fi
+if [ "$mode" = scratch ]; then
+  echo "NOTE: feature-branch build of $channel in $target; not for deploy/"
+fi

@@ -46,6 +46,10 @@ See the [unified implementation and test plan](docs/superpowers/plans/2026-11-23
   - Show the child, date and section so a leader can verify the student and date. Both cases can be legitimate. Warnings are for review and never block, move or change a sign-off or attendance mark.
   - See the [N72 implementation and test plan](docs/superpowers/plans/2026-11-23-check-ins-attendance-signoffs-plan.md).
 
+- [ ] **N74. Require an explicit deployment channel.**
+  <!-- publish: private -->
+  - Stage, 2026-11-25. Builder and callers implemented. The live-only CI content check follows the N73 commit. Verification uses `make-deploy.test.js` and `deploy-stamp.test.js`.
+
 The 2026-11-21 screenshot references are filenames in the local, Git-ignored `backlog screeshots/` folder.
 
 ## W: waiting on a date or an answer

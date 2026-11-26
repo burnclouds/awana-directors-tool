@@ -20,7 +20,8 @@ test('every script registers its own file name and a version on its first line',
 });
 test('the page has a version and a build date', () => {
   const v = /<meta name="app-version" content="([^"]*)">/.exec(html), b = /<meta name="app-build" content="([^"]*)">/.exec(html);
-  assert(v && /^\d+\.\d+\.\d+[a-z]?$/.test(v[1]), 'app-version meta');      // a release may carry a letter (1.50.45d) assert(b && /^\d{4}-\d{2}-\d{2}$/.test(b[1]), 'app-build meta');
+  assert(v && /^\d+\.\d+\.\d+[a-z]?$/.test(v[1]), 'app-version meta');      // a release may carry a letter (1.50.45d)
+  assert(b && /^\d{4}-\d{2}-\d{2}$/.test(b[1]), 'app-build meta');
 });
 test('the page loads every script that exists, once, and nothing that does not', () => {
   const tags = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m => m[1]);
