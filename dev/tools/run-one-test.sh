@@ -16,12 +16,12 @@ fi
 (cd "$app" && NODE_OPTIONS="--require $app/test/lib/pw-dialog-compat.js" timeout 600 node "test/$f" > "$out/$f.log" 2>&1)      # older tests answer the app's own dialogs through their page.on('dialog') handlers (test/lib/pw-dialog-compat.js)
 code=$?
 last=$(grep -E '[0-9]+ passed, [0-9]+ failed' "$out/$f.log" | tail -1)
-if grep -q 'SKIP: needs real files' "$out/$f.log"; then
-  status=SKIP; detail="needs real files"
-elif [ "$code" = 0 ]; then
-  status=ok; detail="$last"
-else
+if [ "$code" != 0 ]; then
   status=FAIL; detail="exit $code $last"
+elif grep -q 'SKIP: needs real files' "$out/$f.log"; then
+  status=SKIP; detail="needs real files"
+else
+  status=ok; detail="$last"
 fi
 echo "$status|$detail" > "$out/$f.res"
 rm -f "$out/$f.run"
