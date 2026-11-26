@@ -82,7 +82,7 @@ jobs:
         uses: actions/deploy-pages@v4
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
-      # The page URL comes from whichever attempt succeeded.
+      # The environment URL uses only the first deploy step's page_url output.
       - name: Check the deploy succeeded
         if: always()
         env:
