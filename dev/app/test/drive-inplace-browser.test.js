@@ -52,6 +52,9 @@ async function session(browser, base, d, opts) {
     if (/api\.js/.test(u)) return r.fulfill({ contentType: 'application/javascript', body: GAPI });
     d.calls.push(method + ' ' + u.replace(/^https:\/\/[^/]+/, ''));
     let m;
+    if (d.refuseUpload && method === 'POST' && /upload\/drive\/v3\/files\?/.test(u)) {
+      return r.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ error: { code: 403, message: 'The app has no access to that folder' } }) });
+    }
     if (method === 'POST' && /upload\/drive\/v3\/files\?/.test(u)) { const [meta, text] = d.part(r.request().postData()), id = 'N' + d.next++, j = JSON.parse(meta); d.put(id, j.name, text, j.parents); return json({ id, name: j.name, parents: j.parents, headRevisionId: 'R1' }); }
     if (method === 'PUT' && (m = /upload\/drive\/v2\/files\/([A-Za-z0-9]+)\?/.exec(u))) {
       if (d.failPatch) { d.failPatch = false; return r.fulfill({ status: 429, contentType: 'application/json', body: '{"error":{"message":"Backend Error"}}' }); }      // N9 point 9: Google is busy once; nothing is written
@@ -110,17 +113,85 @@ const kids = p => p.evaluate(() => Object.keys(App.season.roster.people).slice(0
     await p.fill('#optKeepName', 'Season File'); await p.press('#optKeepName', 'Tab'); await p.waitForTimeout(200);
     assert.strictEqual(await p.evaluate(() => App.driveKeepName.get()), 'Season File.json'); assert.strictEqual(await p.evaluate(() => App.season.config.driveKeepName), 'Season File.json'); await ctx.close();
   });
-  await test('someone else saved since this copy opened: their changes and ours are merged into the one file, and this screen shows both', async () => {
+  await test('a merged refresh shows both sets of changes and confirms the in-place Drive save', async () => {
     const d = fresh(), { p, seen, ctx } = await prep(d); await inplace(p); const k = await kids(p), theirs = JSON.parse(ORIG);
     theirs.attendance = theirs.attendance || {}; theirs.attendance['2026-10-28'] = theirs.attendance['2026-10-28'] || {}; theirs.attendance['2026-10-28'][k[2]] = { a: 1, x: 1 }; d.rev('F1', JSON.stringify(theirs));
     await mark(p, '2026-10-28', k[0], 'h'); await save(p); await p.waitForSelector('#mergeDlg[open]'); assert.strictEqual(JSON.parse(d.text('F1')).attendance['2026-10-28'][k[0]], undefined, 'nothing is written to Drive before the screen is accepted');
     const shown = await p.$eval('#mergeDlg', e => e.textContent); assert(/Someone else saved this file on Google Drive/.test(shown) && /Save to Drive/.test(shown) && /Added \d+/.test(shown), shown.slice(0, 200));
-    await applyMerge(p); await settle(p); await p.waitForTimeout(500);
+    await applyMerge(p); await p.waitForSelector('#saveReceipt');
     const file = JSON.parse(d.text('F1')); assert.strictEqual(file.attendance['2026-10-28'][k[0]].h, 1, 'ours'); assert.deepStrictEqual(file.attendance['2026-10-28'][k[2]], { a: 1, x: 1 }, 'theirs');
     assert(/^Merged/.test(file.history.at(-1).label), file.history.at(-1).label);
+    assert.match(await p.textContent('#saveReceiptText'), /Saved to Google Drive.*one file updated.*others’ changes merged.*0 unsaved/);
+    assert(!(await p.isVisible('#checkSavedCopy')));
     assert.deepStrictEqual(await p.evaluate(i => App.season.attendance['2026-10-28'][i], k[2]), { a: 1, x: 1 }, 'this screen shows their mark too'); assert(d.files.F1.revs.length >= 3, 'their revision is kept');
     assert.deepStrictEqual(seen.errors, []); await ctx.close();
   });
+  await test('a Drive 403 and cancelled folder picker download one copy and offer a check after Close', async () => {
+    const d = fresh(), { p, seen, ctx } = await prep(d);
+    try {
+      await p.evaluate(() => { App.driveStyle.set('dated'); delete window.__folder; });
+      const picksBefore = await p.evaluate(() => window.__dlgOpenAtPick.length);
+      d.refuseUpload = true;
+      const [id] = await kids(p);
+      await mark(p, '2026-10-28', id, 'h');
+      const [download] = await Promise.all([p.waitForEvent('download'), (async () => {
+        await p.click('#btnSeasonSave');
+        if (await p.evaluate(() => App.testFiles().length)) await p.click('#btnSeasonSave');
+      })()]);
+      const bytes = fs.readFileSync(await download.path());
+      await p.waitForSelector('#ask[open] [data-ask="again"]');
+      assert.strictEqual(d.calls.filter(c => /^POST .*upload/.test(c)).length, 1);
+      assert.strictEqual(await p.evaluate(() => window.__dlgOpenAtPick.length), picksBefore + 1);
+      assert(!(await p.isVisible('#saveReceipt')));
+      await p.click('#ask [data-ask="close"]');
+      await p.waitForSelector('#checkSavedCopy');
+      assert.match(await p.textContent('#saveReceiptText'), /Not saved to Google Drive.*Drive refused the folder/);
+      assert.strictEqual(JSON.parse(bytes).attendance['2026-10-28'][id].h, 1);
+      const [chooser] = await Promise.all([p.waitForEvent('filechooser'), p.click('#checkSavedCopy')]);
+      await chooser.setFiles({ name: 'TEST-copy.json', mimeType: 'application/json', buffer: bytes });
+      await p.waitForFunction(() => /Same count as the save/.test(document.getElementById('saveReceiptText').textContent));
+      assert.strictEqual(await p.evaluate(() => App.dirty()), true);
+      assert.strictEqual(seen.downloads, 1);
+      assert.strictEqual(d.text('F1'), ORIG);
+      assert.strictEqual(d.files.N1, undefined);
+      assert.deepStrictEqual(seen.errors, []);
+    } finally { await ctx.close(); }
+  });
+
+  for (const refused of [false, true]) {
+    await test(refused ? 'automatic Drive folder refusal waits without a receipt' : 'automatic in-place Drive success saves without a receipt', async () => {
+      const d = fresh(), { p, seen, ctx } = await prep(d);
+      try {
+        const [id] = await kids(p);
+        if (refused) {
+          d.refuseUpload = true;
+          await p.evaluate(() => App.driveStyle.set('dated'));
+        } else {
+          await inplace(p);
+        }
+        const picksBefore = await p.evaluate(() => window.__dlgOpenAtPick.length);
+        const dialogsBefore = seen.dialogs.length;
+        await mark(p, '2026-10-28', id, 'h');
+        await p.evaluate(() => App.autosave.set(true, 0.02));
+        if (refused) {
+          await p.waitForFunction(() => App.driveSave.waiting()?.kind === 'folder');
+          assert.match(await p.textContent('#driveStatus'), /auto-save is waiting for a folder/);
+          assert(d.calls.some(c => /^POST .*upload/.test(c)));
+          assert.strictEqual(await p.evaluate(() => App.dirty()), true);
+        } else {
+          await p.waitForFunction(() => /Auto-saved \d\d:\d\d/.test(document.getElementById('autoStatus').textContent));
+          assert.strictEqual(JSON.parse(d.text('F1')).attendance['2026-10-28'][id].h, 1);
+          assert.strictEqual(await p.evaluate(() => App.dirty()), false);
+        }
+        assert(!(await p.isVisible('#saveReceipt')));
+        assert.strictEqual(await p.evaluate(() => window.__dlgOpenAtPick.length), picksBefore);
+        assert.strictEqual(seen.dialogs.length, dialogsBefore);
+        assert.strictEqual(seen.downloads, 0);
+        assert.deepStrictEqual(seen.errors, []);
+      } finally { await ctx.close(); }
+    });
+  }
+
   await test('a save fails (busy), someone else saves, then saving again merges: the merge screen shows both and their revision is kept', async () => {
     // Try again is the same save as pressing Save again, so this presses Save again after the failure.
     const d = fresh(), { p, seen, ctx } = await prep(d); await inplace(p); const k = await kids(p), theirs = JSON.parse(ORIG);
@@ -297,6 +368,7 @@ const kids = p => p.evaluate(() => Object.keys(App.season.roster.people).slice(0
     assert(await p.$eval('#saveMenuBtn', e => getComputedStyle(e).backgroundColor !== getComputedStyle(document.body).backgroundColor), 'the arrow is part of the button');
     await p.waitForTimeout(2200); const back = await color(); assert(!back.saved && back.b > back.g, 'faded back to blue: ' + JSON.stringify(back));
     await p.evaluate(() => { App.driveStyle.set('dated'); }); await mark(p, '2026-10-28', k[1], 'h'); await save(p); await p.waitForTimeout(500); assert((await color()).saved, 'a dated Drive save turns it green too');
+    assert.match(await p.textContent('#saveReceiptText'), /Saved to Google Drive.*new dated file/);
     await p.evaluate(() => { document.getElementById('saveMenuBtn').click(); }); await p.click('[data-sm="local"]'); await p.waitForTimeout(2200); assert(!(await color()).saved); await ctx.close();
   });
   await test('one Import button follows the save default: this computer\'s file picker normally, Google\'s picker while saving to Drive is on; the arrow picks either for one import', async () => {

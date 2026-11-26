@@ -93,6 +93,82 @@ const kids = p => p.evaluate(() => Object.keys(App.season.roster.people).slice(0
   const patches = d => d.calls.filter(c => /^PUT .*upload/.test(c)).length;
   const watchFlash = p => p.evaluate(() => { window.__flashes = []; new MutationObserver(() => { const f = document.getElementById('flash'); if (f && !f.hidden && /auto-save is waiting/.test(f.textContent)) window.__flashes.push(f.textContent); }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true }); });
 
+  const readDownload = async event => {
+    const chunks = [];
+    for await (const chunk of await event.createReadStream()) chunks.push(chunk);
+    return Buffer.concat(chunks);
+  };
+  const checkCopy = async (p, buffer) => {
+    const [chooser] = await Promise.all([p.waitForEvent('filechooser'), p.click('#checkSavedCopy')]);
+    await chooser.setFiles({ name: 'TEST-copy.json', mimeType: 'application/json', buffer });
+    await p.waitForFunction(() => /Same count as the save/.test(document.getElementById('saveReceiptText').textContent));
+  };
+  const pendingEdits = async p => {
+    await p.click('#btnUnsavedEdits');
+    const labels = await p.locator('#unsavedDetails li').allTextContents();
+    await p.locator('#unsavedDialog').getByRole('button', { name: 'Close' }).click();
+    return labels;
+  };
+
+  await test('Drive Download now makes one dated copy and keeps the pending edit for Drive', async () => {
+    const d = fresh(), { p, seen, ctx } = await prep(d);
+    try {
+      await inplace(p);
+      const [id] = await kids(p);
+      await mark(p, '2026-10-28', id, 'h');
+      const labels = await pendingEdits(p);
+      const from = d.calls.length;
+      await p.click('#btnFile');
+      const [event] = await Promise.all([p.waitForEvent('download'), p.click('#fileMenu [data-fm="dlnow"]')]);
+      assert.match(event.suggestedFilename(), /\d{8}-\d{6}/);
+      const bytes = await readDownload(event);
+      assert.equal(bytes.toString(), await p.evaluate(() => App.snapshotJson()));
+      assert.equal(seen.downloads, 1);
+      assert(!d.calls.slice(from).some(call => /^(?:PUT|POST).*upload/.test(call)));
+      assert.match(await p.textContent('#saveReceiptText'), /Download started.*Drive unchanged/);
+      await checkCopy(p, bytes);
+      assert.deepEqual(await pendingEdits(p), labels);
+      assert.equal(await p.evaluate(() => App.dirty()), true);
+      await press(p);
+      await p.waitForFunction(() => !App.dirty());
+      assert.equal(JSON.parse(d.text('F1')).attendance['2026-10-28'][id].h, 1);
+      assert.match(await p.textContent('#saveReceiptText'), /Saved to Google Drive.*one file/);
+      assert(!(await p.isVisible('#checkSavedCopy')));
+    } finally { await ctx.close(); }
+  });
+
+  for (const retry of [false, true]) {
+    await test('Drive 403 and folder-picker cancel download once, then ' + (retry ? 'a successful retry confirms Drive' : 'Close offers a check'), async () => {
+      const d = fresh(), { p, seen, ctx } = await prep(d);
+      try {
+        await p.evaluate(() => { App.driveStyle.set('dated'); delete window.__folder; });
+        d.refuseUpload = true;
+        const [id] = await kids(p);
+        await mark(p, '2026-10-28', id, 'h');
+        const [event] = await Promise.all([p.waitForEvent('download'), press(p)]);
+        const bytes = await readDownload(event);
+        await p.waitForSelector('#ask[open] [data-ask="again"]');
+        assert(!(await p.isVisible('#saveReceipt')));
+        assert.equal(await p.evaluate(() => App.dirty()), true);
+        if (retry) {
+          d.refuseUpload = false;
+          await p.click('#ask [data-ask="again"]');
+          await p.waitForFunction(() => !App.dirty());
+          assert.match(await p.textContent('#saveReceiptText'), /Saved to Google Drive.*new dated file/);
+          assert(!(await p.isVisible('#checkSavedCopy')));
+          assert.equal(d.text('N1'), bytes.toString());
+        } else {
+          await p.click('#ask [data-ask="close"]');
+          await p.waitForSelector('#checkSavedCopy');
+          assert.match(await p.textContent('#saveReceiptText'), /Drive refused the folder/);
+          await checkCopy(p, bytes);
+          assert.equal(await p.evaluate(() => App.dirty()), true);
+        }
+        assert.equal(seen.downloads, 1);
+      } finally { await ctx.close(); }
+    });
+  }
+
   await test('the file is not shown as saved until Drive has confirmed the save', async () => {
     const d = fresh(), { p, seen, ctx } = await prep(d); await inplace(p); const k = await kids(p); await mark(p, '2026-10-28', k[0], 'h');
     d.delayPatchMs = 1500; await save(p); await p.waitForTimeout(300);
@@ -102,8 +178,10 @@ const kids = p => p.evaluate(() => Object.keys(App.season.roster.people).slice(0
   await test('3.1 an automatic save with a good sign-in saves to Drive and marks the file saved', async () => {
     const d = fresh(), { p, seen, ctx } = await prep(d); await inplace(p); const k = await kids(p);
     await press(p); await settle(p);      // a pressed save gives a sign-in
+    await p.click('#closeSaveReceipt');
     await p.evaluate(() => { window.__strictPopup = true; });
     const n0 = patches(d); await mark(p, '2026-10-28', k[0], 'h'); await auto(p); await p.waitForFunction(() => /Auto-saved \d\d:\d\d/.test(document.getElementById('autoStatus').textContent), null, { timeout: 8000 });
+    assert(!(await p.isVisible('#saveReceipt')));
     assert.strictEqual(patches(d), n0 + 1); const g = await gone(p); assert.strictEqual(g.dirty, false); assert.strictEqual(g.wait, null); assert.deepStrictEqual(seen.errors, []); await ctx.close();
   });
   await test('3.2 an automatic save after the sign-in ran out asks nothing, downloads nothing, and waits; the next Save you press signs in and saves', async () => {
@@ -238,6 +316,7 @@ const kids = p => p.evaluate(() => Object.keys(App.season.roster.people).slice(0
     const d = fresh(), { p, seen, ctx } = await prep(d); const k = await kids(p); await p.evaluate(() => App.driveStyle.set('dated'));      // a new dated file in the club folder (the default style updates one file in place)
     d.refuseUpload = true; await mark(p, '2026-10-28', k[0], 'h'); const dl0 = seen.downloads, dia0 = seen.dialogs.length, n0 = d.calls.filter(c => /^POST .*upload/.test(c)).length;
     await auto(p); await p.waitForTimeout(2600);
+    assert(!(await p.isVisible('#saveReceipt')));
     const g = await gone(p); assert.strictEqual(seen.dialogs.length, dia0, 'no alert'); assert.strictEqual(seen.downloads, dl0, 'no download');
     assert(g.wait && g.wait.kind === 'folder', JSON.stringify(g.wait)); assert.strictEqual(g.dirty, true, 'still unsaved'); assert(d.calls.filter(c => /^POST .*upload/.test(c)).length > n0, 'the upload was tried');
     d.refuseUpload = false; await press(p); await p.waitForFunction(() => !App.dirty(), null, { timeout: 8000 }); assert.deepStrictEqual(seen.errors, []); await ctx.close();

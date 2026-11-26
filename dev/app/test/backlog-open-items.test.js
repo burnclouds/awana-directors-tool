@@ -22,6 +22,11 @@ const run = (x, report, opts) => Reports.LIST.find(r => r.id === report).render(
 const text = h => String(h).replace(/<[^>]*>/g, ' ');
 const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
 
+check('N86', 'save receipt can fingerprint a season file', () => {
+  const receipt = require('../save-receipt.js');
+  assert.deepStrictEqual(receipt.fingerprint(Season.toJson(Season.blank('2026-27'))), { ok: true, year: '2026-27', changes: 0 });
+});
+
 // ---- B2: the Puggles attendance sheet has boxes to tick under each date ----
 check('B2', 'Puggles attendance sheet has mark cells under the dates', () => {
   const x = load(), p = x.master.people.find(q => M.isActive(q) && M.groupOf(M.room(q)) === 'Puggles');

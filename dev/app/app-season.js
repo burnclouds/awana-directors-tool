@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-season.js'] = '1.99.8';
+(this.AwanaVersions = this.AwanaVersions || {})['app-season.js'] = '1.99.9';
 // Season tabs: Attendance, Games, Awards, Progress, History. Talks to app.js through window.App.
 // The data JSON is the only file we write: season records, roster extras, calendar and rotation. Every edit goes through touchSeason().
 (function () {
@@ -6,6 +6,7 @@
   const App = window.App, esc = App.esc, $ = id => document.getElementById(id);
   let season = null, dirty = false, snap = null;
   let pendingEdits = [], draftStarted = null;
+  let fileGeneration = 0, receiptAttempt = 0, unsavedCount = 0;
   let seq = 0;      // counts every edit and file open. A save remembers which edits its snapshot included.
   let lastEntered = '';      // "Same date" is like paste: the last date entered in any sign-off, given, announced or received box. Kept only until the page is closed (nothing here is saved outside the data file).
   const ui = { hFrom: null, hTo: 0, hLatest: true, attDate: '', attRoom: '', gameDate: '',awGroup: 'All', awSort: 'class', awType: '', awSub: 'announce', awRoom: '', awFix: false, awFixAll: false, awFixFrom: '', awAllNights: false, awHold: new Set(), prGroup: 'Sparks', prClass: 'All', prKid: '', prBook: 'HG', attHold: false };
@@ -25,7 +26,8 @@
   }
   // Take the current state as the starting point without logging it or marking anything unsaved (opening a file, refreshing from the export).
   function rebase() { syncData(); snap = season ? Season.snapshot(season) : null; }
-  function setSeason(s, opts) { seq++; season = s; App.season = s; draftTab = ''; draftStarted = null; pendingEdits = []; dirty = false; edits = 0; unsavedSince = null; savedAt = null; undo.length = redo.length = 0; App.loadData(s, opts); rebase();
+  function clearReceipt() { fileGeneration++; App.saveReceipt.clear(); }
+  function setSeason(s, opts) { if (!opts?.refresh) clearReceipt(); seq++; season = s; App.season = s; draftTab = ''; draftStarted = null; pendingEdits = []; dirty = false; edits = 0; unsavedSince = null; savedAt = null; undo.length = redo.length = 0; App.loadData(s, opts); rebase();
     // An export opened earlier this session is applied AFTER the opened file is the starting point, so the import is its own History entry against that file (R17), never absorbed or logged against the previous file.
     if (App.pendingReapply) { const re = App.pendingReapply; App.pendingReapply = null; App.reapplyExport(re.text, re.name); }
     status(); App.refresh(); }
@@ -34,7 +36,7 @@
   // BEGIN PLAYTEST
   function resetPlaytestTarget() { if (App.playtest) App.resetPlaytestTarget(); }
   // END PLAYTEST
-  function adopt(s) { /* PLAYTEST: resetPlaytestTarget(); */ season = s; App.season = s; draftTab = ''; undo.length = redo.length = 0; rebase(); status(); App.refresh(); }     // a new data file around what is already open
+  function adopt(s) { /* PLAYTEST: resetPlaytestTarget(); */ clearReceipt(); season = s; App.season = s; draftTab = ''; undo.length = redo.length = 0; rebase(); status(); App.refresh(); }     // a new data file around what is already open
   // ---------- drafts ----------
   // On the record-editing tabs (and on Attendance when "Hold changes" is ticked) an edit changes the data in memory at once, so every screen shows it, but it is not logged or undoable until
   // the person presses Apply changes. Discard puts the tab back as it was at the last Apply. The draft is the difference between `snap` (the data at the last commit) and the data now.
@@ -210,11 +212,13 @@
     status();
   });
   $('unsavedDialog').addEventListener('close', () => status());
+  App.unsavedCount = () => unsavedCount;
   function status() {
     const el = $('seasonStatus');
     const base = season ? 'Data file ' + (season.year || '?') : 'No data file';
     const summary = unsavedSummary();
-    const n = summary.length;
+    const n = unsavedCount = summary.length;
+    App.saveReceipt.update(n);
     const words = n ? n + ' unsaved edit' + (n === 1 ? '' : 's') : 'unsaved changes';
     const indicator = $('btnUnsavedEdits');
     indicator.hidden = !dirty;
@@ -313,7 +317,7 @@
     if (dirty && !(opts && (opts.refresh || opts.discardOk))) return App.ask.confirm('Discard unsaved changes?', { title: 'Discard unsaved changes?', ok: 'Discard and open', danger: true }).then(yes => yes ? App.openSeason(text, Object.assign({}, opts, { discardOk: true })) : undefined);
     openingText = text;
     const s = Season.fromJson(text), bad = Season.badDates(s);
-    if (!bad.length) { openParsed(s); return true; }
+    if (!bad.length) { openParsed(s, false, opts); return true; }
     const before = Season.snapshot(s);
     return new Promise((resolve, reject) => {
       $('dlg').addEventListener('close', () => resolve(false), { once: true });
@@ -327,8 +331,8 @@
       });
     });
   };
-  function openParsed(s, fixed) {
-    setSeason(s); App.seasonSource = { season: s, text: openingText }; if (App.applyStartTab) App.applyStartTab();
+  function openParsed(s, fixed, opts) {
+    setSeason(s, opts?.refresh ? { refresh: true } : undefined); App.seasonSource = { season: s, text: openingText }; if (App.applyStartTab) App.applyStartTab();
     if (fixed) { markEdit('Corrected file dates'); status(); App.updateStatus(); }                // the repaired copy is not on disk yet
     // An older season-only file has no roster, colors or calendar of its own; say so instead of leaving empty tabs unexplained.
     if (!Object.keys(season.roster.people).length && !(App.master && App.master.people.length)) App.ask.alert('This is an older season-only data file: it holds attendance, games and awards, but no roster, color teams, calendar or rotation.\n\nOpen your newest awana-…-yyyymmdd-hhmmss.json instead (it has everything), or add a Planning Center export now to supply the roster.');
@@ -342,30 +346,40 @@
     if (!resolveDraft(() => App.saveNow(opts))) return resolve(false);                          // the file must hold what the History says
     // Where it goes: Drive (its own naming, unchanged); otherwise this computer. Stage 2: a file opened from this computer is saved over under its own name (no timestamp, new files awana-<year>.json); config.saveStyleLocal 'dated' keeps a dated file each time.
     // A download made from the Save menu while saving to Drive is a one-off copy: a timestamped name, no Save-as, never over an earlier copy.
-    const oneOff = !!(opts && opts.local && App.driveSave && App.driveSave.active());
+    const driveCopy = !!(opts?.local && App.driveSave?.active());
+    const oneOff = driveCopy || !!opts?.copy;
     const driveOn = !(opts && opts.local) && !!(App.driveSave && App.driveSave.active()), single = !driveOn && !oneOff && !(season.config && season.config.saveStyleLocal === 'dated');
     const localName = single ? (App.openedName || 'awana-' + season.year + '.json') : Season.fileName(season.year);
     const go = async () => {
       syncData();
-      const savingSeason = season, s0 = seq;
+      const savingSeason = season, s0 = seq, generation = fileGeneration;
+      const attempt = auto ? null : ++receiptAttempt;
+      const note = auto ? null : {};
+      if (note) App.saveReceipt.clear();
+      const text = Season.toJson(season);
+      const finish = () => {
+        status();
+        App.updateStatus();
+        if (note?.dest && generation === fileGeneration && attempt === receiptAttempt) {
+          App.saveReceipt.show(note, note.expected || SaveReceipt.fingerprint(text), hhmm(new Date()), unsavedCount, driveCopy);
+        }
+      };
       // BEGIN PLAYTEST
       if (App.playtest) {
-        const sent = await App.download('awana-' + season.year + '.json', Season.toJson(season), 'application/json', { auto });
+        const sent = await App.download('awana-' + season.year + '.json', text, 'application/json', { auto, note });
         if (sent && season === savingSeason) markSaved(s0);
-        status(); App.updateStatus(); return resolve(sent);
+        finish(); return resolve(sent);
       }
       // END PLAYTEST
-      if (!single) {
-        // Clear only the edits included in the confirmed save. A refused or failed Drive save leaves them unsaved. (R11)
-        const text = Season.toJson(season); let sent, failed = false;
-        try { sent = await App.download(driveOn ? Season.fileName(season.year) : localName, text, 'application/json', driveOn ? { auto, seq: s0 } : { local: true }); } catch (err) { failed = true; }
-        if (failed || sent === false || sent === 'copy') { status(); App.updateStatus(); return resolve(false); }      // Drive does not have it (a copy was downloaded, or an automatic save is waiting)
-        if (season === savingSeason) markSaved(s0);
-        status(); App.updateStatus(); return resolve(true);
-      }
-      let sent; try { sent = await App.download(localName, Season.toJson(season), 'application/json', { single: true }); } catch (err) { sent = false; }
-      if (sent === false) return resolve(false);      // cancelled at Save as: nothing was saved, so the file stays unsaved
-      if (season === savingSeason) markSaved(s0); status(); App.updateStatus(); resolve(true);
+      let sent;
+      const options = driveOn ? { auto, seq: s0, note } : single ? { single: true, note } : { local: true, note };
+      try {
+        sent = await App.download(driveOn ? Season.fileName(season.year) : localName, text, 'application/json', options);
+      } catch (err) { sent = false; }
+      const saved = sent !== false && sent !== 'copy';
+      if (saved && !oneOff && season === savingSeason) markSaved(s0);
+      finish();
+      resolve(saved);
     };
     if (auto) go(); else App.guardedSave(go, () => resolve(false));
   });

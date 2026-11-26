@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-drive.js'] = '1.20.5';
+(this.AwanaVersions = this.AwanaVersions || {})['app-drive.js'] = '1.20.6';
 // Google Drive buttons (optional). Stays completely inactive unless drive-config.js has a client ID and API key: then there is no button,
 // no Google script is loaded and every file is opened and saved locally exactly as before.
 (function () {
@@ -245,6 +245,10 @@
       ensureOpen();
       return body;
     }, text);
+    if (opts?.note) Object.assign(opts.note, {
+      dest: 'drive', driveKind: 'inplace', merged: !!merged,
+      expected: SaveReceipt.fingerprint(up.savedBody ?? body)
+    });
     delete c.review;
     if (App.season !== ours) return up;
     c.rev = up.headRevisionId || c.rev; c.name = up.name || name;
@@ -290,17 +294,25 @@
         throw calendarBlocked();
       }
       if (auto && !D.connected(AUTO_MARGIN_MS)) throw waitErr('signin');      // no D.* call is made, so no sign-in window can open
+      const file = App.season;
+      const ensureOpen = () => {
+        if (file !== App.season) throw Object.assign(new Error('The open file changed.'), { fileSwitched: true });
+      };
       const kind = /json/.test(type || '') ? 'data' : 'slides', where = kind === 'data' ? 'club' : 'slides';      // everything that is not a data file (slides, ZIPs, CSV exports) goes in the second folder
       if (kind === 'data' && st.style === 'inplace') { const c = lineage(); if (c) { await saveInPlace(c, name, text, opts); return; } }
       if (!dirId(where)) { if (auto) throw waitErr('folder'); if (!(await chooseDir(where))) throw new Error('no Drive folder was chosen for ' + (kind === 'data' ? 'data files' : 'slide images')); }
+      ensureOpen();
       let r;
       try { r = await D.save(name, text, type, dirId(where)); }
       catch (err) {
         if (err.status !== 403 && err.status !== 404) throw err;
         if (auto) throw waitErr('folder');
         if (!(await chooseDir(where, true))) throw err;
+        ensureOpen();
         r = await D.save(name, text, type, dirId(where));
       }
+      if (file !== App.season) return r;
+      if (opts?.note) Object.assign(opts.note, { dest: 'drive', driveKind: 'dated' });
       st.wait = null; st.last = 'saved ' + hhmm(); label(); flashSaved();
       // With "one file" chosen, the file just created becomes the one kept up to date (a new season's first save, a file opened from the computer).
       if (kind === 'data' && st.style === 'inplace' && r.headRevisionId && App.season && isTestName(r.name || name) === testing()) {

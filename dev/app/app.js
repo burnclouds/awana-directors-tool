@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app.js'] = '1.77.15';
+(this.AwanaVersions = this.AwanaVersions || {})['app.js'] = '1.77.16';
 (function () {
   // BEGIN PLAYTEST
   const playtest = window.Playtest;
@@ -71,27 +71,34 @@
       // BEGIN PLAYTEST
       if (playtest && type === 'application/json') return savePlaytest(name, text, opts);
       // END PLAYTEST
-      const final = testFiles.size ? testName(name) : name, local = () => {
+      const note = opts?.note;
+      const final = testFiles.size ? testName(name) : name, local = (record = true) => {
         const a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([text], { type: type || 'text/plain;charset=utf-8' })); a.download = final;
         document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        if (record && note) note.dest = 'download';
       };
       // opts.local: a copy to this computer, even while Drive is on.
       if (App.driveSave && /json|image\/png|zip|csv/.test(type || '') && App.driveSave.active() && !(opts && opts.local)) {
         // Resolves 'drive' when Drive has it, 'copy' when a save you pressed failed and a copy was downloaded instead. An automatic save that fails is quiet: no alert, no download (it rejects, and tries again next time). (R11)
         // N9 point 9: a pressed save that fails gets a plain sentence and Try again. The copy downloads once, on the first failure; a retry never overwrites a newer Drive revision (saveInPlace merges), so it is safe to press again.
+        const season = App.season;
         let copied = false;
-        const attempt = () => App.driveSave.go(final, text, type, opts).then(() => 'drive', err => {
+        const attempt = () => season !== App.season ? false : App.driveSave.go(final, text, type, opts).then(() => 'drive', err => {
           if (opts && opts.auto) throw err;
-          if (err.kind === 'calendar' || err.fileSwitched) return false;
-          if (!copied) { local(); copied = true; }
+          if (err.kind === 'calendar' || err.fileSwitched || season !== App.season) return false;
+          if (!copied) { local(false); copied = true; }
           return App.ask.choose(App.driveSave.explain(err) + ' A copy is downloaded to this computer.', { title: 'Google Drive save', buttons: [{ id: 'again', label: 'Try again', primary: true }, { id: 'close', label: 'Close' }], cancel: 'close' })
-            .then(id => id === 'again' ? attempt() : 'copy');
+            .then(id => {
+              if (id === 'again') return attempt();
+              if (note) Object.assign(note, { dest: 'download', fellBack: 'drive', refused: err.kind === 'folder' });
+              return 'copy';
+            });
         });
         return attempt();
       }
       // Test data (TEST files) always downloads: automated browsers cannot answer the Save as box, and no leader opens test files.
-      if (opts && opts.single && window.showSaveFilePicker && !testFiles.size) return saveOver(final, text, type, local);
+      if (opts && opts.single && window.showSaveFilePicker && !testFiles.size) return saveOver(final, text, type, local, note);
       local();
     },
   };
@@ -115,7 +122,8 @@
 
   async function savePlaytest(name, text, opts) {
     const season = App.season;
-    const auto = !!opts?.auto;
+    const auto = !!opts?.auto, note = opts?.note;
+    let picking = false;
     const backupName = opts?.playtestBackup ? playtest.fileName(name) : null;
     let target = playtestTarget;
     try {
@@ -123,7 +131,9 @@
         if (auto) return false;
         if (target && !target.demo) throw new Error('Reopen the data file to reconnect to its folder.');
         if (!window.showDirectoryPicker) throw new Error('Saving a playtest file requires a browser that can open folders.');
+        picking = true;
         const folder = await window.showDirectoryPicker({ mode: 'readwrite' });
+        picking = false;
         if (season !== App.season || target !== playtestTarget) return false;
         const copyName = target?.name || playtest.fileName(name);
         target = { name: copyName, playtestSave: (body, backup) => playtest.saveLocal(folder, backup || copyName, body) };
@@ -134,8 +144,11 @@
         return target.playtestSave(text, backupName, auto);
       });
       playtestWrites = write.catch(() => {});
-      return await write;
+      const sent = await write;
+      if (note && sent) note.dest = target.id ? 'playtest-drive' : 'playtest-local';
+      return sent;
     } catch (err) {
+      if (note) Object.assign(note, { dest: 'playtest', cancelled: picking && err.name === 'AbortError', refused: !!target?.id });
       if (err.name !== 'AbortError') {
         if (auto) App.flash(err.message, 'warn');
         else App.ask.alert(err.message, { title: 'Playtest save' });
@@ -145,13 +158,29 @@
   }
   // END PLAYTEST
   // Save over the chosen file (Chrome and Edge). The first save asks where (Save as); later saves write to the same file. Anything else falls back to a download.
-  async function saveOver(name, text, type, fallback) {
+  async function saveOver(name, text, type, fallback, note) {
+    const season = App.season;
+    let handle = App.localHandle, picking = !handle;
     try {
-      if (!App.localHandle) App.localHandle = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: 'Awana data file', accept: { 'application/json': ['.json'] } }] });
-      const w = await App.localHandle.createWritable(); await w.write(new Blob([text], { type: type || 'application/json' })); await w.close(); return true;
+      if (picking) handle = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: 'Awana data file', accept: { 'application/json': ['.json'] } }] });
+      picking = false;
+      if (season !== App.season) return false;
+      App.localHandle = handle;
+      const w = await handle.createWritable();
+      await w.write(new Blob([text], { type: type || 'application/json' }));
+      await w.close();
+      if (note) note.dest = 'handle';
+      return true;
     } catch (err) {
-      if (err && err.name === 'AbortError') return false;      // the person cancelled the Save as box
-      App.localHandle = null; fallback(); return true;      // could not write there: download it instead
+      if (picking && err?.name === 'AbortError') {
+        if (note) Object.assign(note, { dest: 'handle', cancelled: true });
+        return false;
+      }
+      if (season !== App.season) return false;
+      if (App.localHandle === handle || picking) App.localHandle = null;
+      fallback();
+      if (note) note.fellBack = 'handle';
+      return true;
     }
   }
 
@@ -512,8 +541,106 @@
     if (e.key === 'Escape') { setFile(false); $('btnFile').focus(); } else if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); } else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); } else if (e.key === 'Tab') setFile(false);
   });
   App.openFileMenu = setFile;
+  {
+    const strip = $('saveReceipt'), message = $('saveReceiptText'), input = $('fileCheckSaved');
+    const check = $('checkSavedCopy'), again = $('downloadSavedAgain'), close = $('closeSaveReceipt');
+    let receipt = null, timer, picking = null, reading = 0;
+    const firstLine = () => {
+      if (!receipt) return '';
+      const { note, at, expected, driveCopy } = receipt;
+      let text;
+      if (note.cancelled) text = note.dest === 'handle' ? 'Not saved: Save as was cancelled' : 'Not saved: playtest folder was not chosen';
+      else if (note.dest === 'playtest') text = note.refused ? 'Not saved: Drive refused the playtest copy' : 'Not saved: playtest copy';
+      else if (note.dest === 'handle') text = 'Saved to the file you chose ' + at;
+      else if (note.dest === 'drive') text = 'Saved to Google Drive ' + at + (note.driveKind === 'inplace' ? ' · one file updated' : ' · new dated file') + (note.merged ? ' · others’ changes merged' : '');
+      else if (receipt.confirmed) text = 'Playtest copy saved ' + at + (note.dest === 'playtest-drive' ? ' to Google Drive' : ' on this computer') + ' · original file unchanged';
+      else if (note.fellBack === 'handle') text = 'Could not write to the chosen file. Download started ' + at;
+      else if (note.fellBack === 'drive') text = (note.refused ? 'Not saved to Google Drive: Drive refused the folder.' : 'Google Drive could not confirm the save.') + ' Copy download started ' + at;
+      else text = 'Download started ' + at + (driveCopy ? ' · Drive unchanged' : '');
+      return text + (expected.ok ? ' · ' + expected.year : '') + ' · ' + receipt.unsaved + ' unsaved';
+    };
+    const render = () => {
+      if (strip.hidden) return;
+      const line = receipt.result ? receipt.result.text + ' · ' + receipt.unsaved + ' unsaved' : firstLine();
+      if (message.textContent !== line) message.textContent = line;
+      const isDownload = receipt.note.dest === 'download';
+      message.title = isDownload && !receipt.result ? 'The browser does not say where the file went.' : '';
+      check.hidden = !isDownload || !!receipt.result;
+      again.hidden = !receipt.result?.failed;
+    };
+    const hide = () => {
+      clearTimeout(timer);
+      picking = null;
+      input.value = '';
+      strip.hidden = true;
+      check.disabled = false;
+    };
+    const dismiss = () => {
+      const restoreFocus = strip.contains(document.activeElement);
+      hide();
+      if (restoreFocus) $('btnSeasonSave').focus();
+    };
+    App.saveReceipt = {
+      clear() {
+        hide();
+        receipt = null;
+        message.textContent = message.title = '';
+      },
+      show(note, expected, at, unsaved, driveCopy) {
+        hide();
+        const confirmed = !note.cancelled && ['handle', 'drive', 'playtest-local', 'playtest-drive'].includes(note.dest);
+        receipt = { note, expected, at, unsaved, driveCopy, confirmed };
+        strip.hidden = false;
+        render();
+        if (confirmed) timer = setTimeout(dismiss, 60000);
+      },
+      update(unsaved) { if (receipt) { receipt.unsaved = unsaved; render(); } },
+      firstLine,
+      _held: () => reading > 0
+    };
+    close.addEventListener('click', dismiss);
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && !e.defaultPrevented && !strip.hidden && !document.querySelector('dialog[open], .modal-wrap:not([hidden]), .savemenu:not([hidden])')) dismiss();
+    });
+    check.addEventListener('click', () => { picking = receipt; input.click(); });
+    again.addEventListener('click', () => App.saveNow({ local: true, copy: true }));
+    const cancel = () => {
+      if (picking === receipt && receipt && !strip.hidden) check.focus();
+      picking = null;
+    };
+    input.addEventListener('cancel', cancel);
+    input.addEventListener('change', async () => {
+      let file = input.files[0], text = null;
+      input.value = '';
+      if (!file) { cancel(); return; }
+      const target = picking;
+      picking = null;
+      if (!target || receipt !== target || strip.hidden) return;
+      let picked;
+      reading++;
+      check.disabled = true;
+      try {
+        if (file.size > SaveReceipt.MAX_BYTES) picked = { ok: false, reason: 'too-big' };
+        else {
+          text = await file.text();
+          picked = SaveReceipt.fingerprint(text);
+        }
+      } catch (err) {
+        picked = { ok: false, reason: 'not-json' };
+      } finally {
+        file = text = null;
+        reading--;
+      }
+      if (receipt !== target || strip.hidden) return;
+      check.disabled = false;
+      const restoreFocus = document.activeElement === check || document.activeElement === document.body;
+      target.result = SaveReceipt.result(target.expected, picked, target.at);
+      render();
+      if (restoreFocus) (target.result.failed ? again : close).focus();
+    });
+  }
   // What the (i) beside the bar says first: the file, the Planning Center data, where it saves to and when it was last saved (the bar itself shows only unsaved changes).
-  App.liveTip = { fileInfo: () => ['driveStatus', 'status', 'seasonStatus', 'autoStatus'].map(id => { const el = $(id); return el && !el.hidden ? (el.title && id === 'seasonStatus' ? el.title : el.textContent).trim() : ''; }).concat([App.pcNeedHidden ? App.pcNeedHidden() : '']).filter(Boolean).join('\n') };
+  App.liveTip = { fileInfo: () => ['driveStatus', 'status', 'seasonStatus', 'autoStatus'].map(id => { const el = $(id); return el && !el.hidden ? (el.title && id === 'seasonStatus' ? el.title : el.textContent).trim() : ''; }).concat([App.pcNeedHidden ? App.pcNeedHidden() : '', App.saveReceipt.firstLine()]).filter(Boolean).join('\n') };
   const MORE = () => [...document.querySelectorAll('.tabs button.moretab')];
   function setMore(open) {
     const m = $('moreMenu'), b = $('tabMore'); if (!m || !b) return;

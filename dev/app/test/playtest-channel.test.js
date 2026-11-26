@@ -208,11 +208,41 @@ async function test(name, run) {
 
     App.season.config.clubTitle = 'Invented Club';
     const after = Season.toJson(App.season);
-    assert.equal(await App.download('awana-' + App.season.year + '.json', after, 'application/json', { auto: false }), true);
+    const note = {};
+    assert.equal(await App.download('awana-' + App.season.year + '.json', after, 'application/json', { note }), true);
+    assert.deepEqual(note, { dest: 'playtest-drive' });
+    files.get('copy').revision = '3';
+    const refusal = {};
+    assert.equal(await App.download('awana-' + App.season.year + '.json', after, 'application/json', { note: refusal }), false);
+    assert.deepEqual(refusal, { dest: 'playtest', cancelled: false, refused: true });
     assert.deepEqual(writes, [['update', 'copy', copyName]]);
     assert.deepEqual(writes.filter(([, id]) => id === live.id), []);
     assert.equal(files.get('copy').text, after);
     assert.equal(live.text, before);
+  });
+
+  await test('local playtest confirmation follows the sibling write and picker cancellation writes nothing', async () => {
+    const Season = require('../season.js');
+    const context = appContext({ removeItem() {} }, true);
+    await loadScript(context, 'app.js', true);
+    const { App } = context;
+    const body = Season.toJson(Season.blank('2026-27'));
+    const writes = [];
+    context.showDirectoryPicker = async () => { throw Object.assign(new Error(), { name: 'AbortError' }); };
+    const cancel = {};
+    assert.equal(await App.download(baselineName, body, 'application/json', { note: cancel }), false);
+    assert.deepEqual(cancel, { dest: 'playtest', cancelled: true, refused: false });
+    assert.deepEqual(writes, []);
+    context.showDirectoryPicker = async () => ({
+      async getFileHandle(name) {
+        assert.equal(name, copyName);
+        return { name, createWritable: async () => ({ write: async text => writes.push(text), close: async () => {} }) };
+      }
+    });
+    const note = {};
+    assert.equal(await App.download(baselineName, body, 'application/json', { note }), true);
+    assert.deepEqual(writes, [body]);
+    assert.deepEqual(note, { dest: 'playtest-local' });
   });
 
   await test('merge Export local copy is disabled in playtest and preserves the playtest copy', async () => {

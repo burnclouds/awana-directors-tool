@@ -25,6 +25,9 @@ Each item in this section has a publication note directly below it. Use `<!-- pu
 
 See the [unified implementation and test plan](docs/superpowers/plans/2026-11-23-unified-open-backlog-plan.md) for dependencies, sequencing and verification across the five open items.
 
+- [x] **N86. Save receipt and saved-copy check. P1.** At save time show a compact receipt: destination type, time, unsaved drafts, and the outcome the app can establish. A browser download cannot confirm where the file landed, so offer **Check saved copy**: the leader picks the downloaded file and the app checks the club year and change count in memory, without storing anything. A cancelled picker keeps the unsaved state. Acceptance: download, picker cancel, Drive refusal and the playtest sibling-copy case. Estimate 3–5 days. Closed 2026-11-26 on playtest, verified by backlog-open-items and the save receipt and Drive browser tests; not yet released.
+  - **Stage:** 3 implementation and focused tests. Stage 4 owns review and closure.
+
 - [ ] **N3. Make a club calendar in the app, with no Excel or CSV import.** PAUSED 2026-11-18 by Mike: work the printables first (N8 and anything else on paper), then come back to this. A quick way to create and print the calendar: pick the club day (day of week), the first and last club night, then edit any night by hand (theme, no club, event, end of quarter), with holiday detection. The calendar maker and calendar safety plans are linked from the unified plan. Example: the club's Excel calendar sheet (Mike's screenshot of 2026-11-18).
   <!-- publish: Club calendar builder | Large, 2–4 days. Generate club nights, handle holidays and exceptions, and support editing and printing. Paused while print work is underway. -->
 

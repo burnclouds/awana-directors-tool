@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="1.51.21b">
-<meta name="app-build" content="2026-11-23">
+<meta name="app-version" content="1.51.22">
+<meta name="app-build" content="2026-11-26">
 <title>AWANA Roster &amp; Reports</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#1f4e79">
@@ -29,6 +29,15 @@
     <span id="seasonStatus" class="status"></span><i class="info" data-info="files.bar" data-live="fileInfo"></i>
   </div>
 </header>
+<div id="saveReceipt" hidden>
+  <span id="saveReceiptText" role="status" aria-atomic="true"></span>
+  <div class="receiptActions">
+    <button type="button" id="checkSavedCopy" hidden>Check saved copy</button>
+    <button type="button" id="downloadSavedAgain" hidden>Download again</button>
+    <button type="button" id="closeSaveReceipt" aria-label="Close save receipt">×</button>
+  </div>
+</div>
+<input type="file" id="fileCheckSaved" accept=".json,application/json" hidden>
 <div class="tabwrap">
 <button id="tabMenu" class="tabmenu" aria-haspopup="true" aria-expanded="false" aria-controls="tabsNav"><span class="tmicon" aria-hidden="true">&#9776;</span> <span id="tabMenuLabel">Roster</span> <span id="tabMenuBadge" class="badge"></span><span class="tmcaret" aria-hidden="true">&#9662;</span></button>
 <nav class="tabs" id="tabsNav">
@@ -828,6 +837,7 @@
 <script src="slides.js"></script>
 <script src="stats.js"></script>
 <script src="store.js"></script>
+<script src="save-receipt.js"></script>
 <script src="app.js"></script>
 <script src="app-ask.js"></script>
 <script src="app-season.js"></script>
