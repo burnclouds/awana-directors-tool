@@ -21,15 +21,18 @@ function deployCopy(parent = os.tmpdir()) {
     sh('mkdir -p dev/tools deploy');
     fs.copyFileSync(path.join(root, 'make-deploy.sh'), path.join(template, 'make-deploy.sh'));
     sh('cp -r "' + root + '/dev/app" dev/app && rm -rf dev/app/test');
-    sh('cp -r "' + root + '/dev/test-data" dev/test-data');
+    fs.mkdirSync(path.join(template, 'dev/app/test'));
+    fs.copyFileSync(path.join(root, 'dev/app/test/deploy-contents.test.js'), path.join(template, 'dev/app/test/deploy-contents.test.js'));
+    fs.mkdirSync(path.join(template, 'dev/test-data'));
+    fs.writeFileSync(path.join(template, 'dev/test-data/club-TEST.json'), '{"fake":true}');
     sh('cp "' + root + '/dev/tools/minify.js" dev/tools/');
     sh('cp "' + root + '/dev/tools/backlog-html.js" dev/tools/');
     sh('cp "' + root + '/BACKLOG.md" "' + root + '/version-history.html" .');
     sh('cp "' + root + '/dev/tools/stamp-source.sh" dev/tools/');      // N9 point 7: the deploy stamps the source commit with this script
     sh('ln -s "' + root + '/node_modules" node_modules');
     const r = run(template, 'live'); assert.strictEqual(r.code, 0, 'first deploy of the copy: ' + r.out.slice(0, 300));
-    fs.mkdirSync(path.join(template, 'deploy/playtest'), { recursive: true });
-    fs.writeFileSync(path.join(template, 'deploy/playtest/index.html'), '<!-- TEST playtest seed -->');
+    const playtest = run(template, 'playtest');
+    assert.strictEqual(playtest.code, 0, 'first playtest deploy: ' + playtest.out);
     fs.mkdirSync(path.join(template, 'docs'));
     fs.writeFileSync(path.join(template, 'docs/handoff.md'), '# TEST handoff\n');
   }
@@ -262,17 +265,17 @@ test('a detached candidate with non-code input leaves both channels and handoff 
   }
 });
 
-test('detached handoff failure happens after output listing and suppresses the success message', () => {
+test('detached handoff failure restores both deployments and suppresses the output listing', () => {
   const tmp = gitCopy('playtest', { detach: true }), deploy = path.join(tmp, 'deploy');
-  const before = snapshot(deploy, { skipPlaytest: true });
+  const before = snapshot(deploy);
   fs.unlinkSync(path.join(tmp, handoff));
   fs.mkdirSync(path.join(tmp, handoff));
   const result = run(tmp, 'playtest', '--allow-detached');
   refused(result, /STOP: could not write the detached build record to docs\/handoff.md/);
-  assert.match(result.out, /^deploy\/playtest\/app\/sw\.js$/m);
+  assert.doesNotMatch(result.out, /^deploy\/playtest\/app\/sw\.js$/m);
   assert.doesNotMatch(result.out, /refreshed|detached build: channel=/);
   assert.deepStrictEqual(fs.readdirSync(path.join(tmp, handoff)), []);
-  assert.deepStrictEqual(snapshot(deploy, { skipPlaytest: true }), before);
+  assert.deepStrictEqual(snapshot(deploy), before);
 });
 
 test('public and main build ordinary live output even with inherited Git overrides', () => {
@@ -328,6 +331,67 @@ test('both banned live filenames are refused before deployment', () => {
     assert.strictEqual(sum(tmp), before);
     fs.unlinkSync(path.join(tmp, file));
   }
+});
+
+test('a partial detached handoff write restores the original bytes and both deployments', () => {
+  const tmp = gitCopy('playtest', { detach: true });
+  const before = snapshot(path.join(tmp, 'deploy'));
+  const limit = 2048 * 1024;
+  const original = Buffer.alloc(limit - 18, 'x');
+  fs.writeFileSync(path.join(tmp, handoff), original);
+  const shims = scratchParent();
+  const truncate = checkedOutput('sh', ['-c', 'command -v truncate']).trim();
+  const log = path.join(shims, 'length');
+  fs.writeFileSync(path.join(shims, 'truncate'), `#!/bin/sh
+stat -c %s docs/handoff.md > "$AWANA_LENGTH_LOG" || exit 1
+exec "${truncate}" "$@"
+`, { mode: 0o755 });
+  const env = { ...gitEnv, PATH: shims + path.delimiter + gitEnv.PATH, AWANA_LENGTH_LOG: log };
+  const result = captureOutput('bash', ['-c', 'trap "" XFSZ; ulimit -f 2048; exec sh make-deploy.sh playtest --allow-detached'],
+    { cwd: tmp, env });
+  const out = result.stdout + result.stderr;
+  refused({ code: result.status, out }, /STOP: could not write the detached build record/);
+  assert.doesNotMatch(out, /refreshed|^deploy\/playtest\/app\/sw\.js$/m);
+  assert.strictEqual(Number(fs.readFileSync(log, 'utf8').trim()), limit,
+    'the append should have written some bytes before hitting the limit');
+  assert.deepStrictEqual(fs.readFileSync(path.join(tmp, handoff)), original);
+  assert.deepStrictEqual(snapshot(path.join(tmp, 'deploy')), before);
+});
+
+test('a failed validation leaves a reused scratch folder and both deployments intact', () => {
+  const tmp = gitCopy('n74-test-branch'), before = snapshot(path.join(tmp, 'deploy'));
+  const parent = scratchParent(), target = path.join(parent, 'scratch');
+  const args = ['live', '--scratch', target];
+  succeeded(runWithEnv(tmp, taskEnv, ...args));
+  const oldScratch = snapshot(target);
+  fs.mkdirSync(path.join(tmp, 'deploy-config'));
+  write(tmp, 'deploy-config/drive-config.js', '// client_secret: TEST\n');
+  bumpApp(tmp, '9.9.9');
+  const result = runWithEnv(tmp, taskEnv, ...args);
+  refused(result, /STOP: content validation failed for live/);
+  assert.match(result.out, /live:.*holds a secret/);
+  assert.deepStrictEqual(snapshot(target), oldScratch);
+  assert.deepStrictEqual(snapshot(path.join(tmp, 'deploy')), before);
+  assert.deepStrictEqual(fs.readdirSync(parent).sort(), ['.scratch.awana-lock.guard', 'scratch']);
+});
+
+test('a linked worktree keeps its lock and candidate directory in its own Git directory', () => {
+  const tmp = gitCopy('main'), linked = path.join(scratchParent(), 'linked');
+  git(tmp, 'add', 'make-deploy.sh', 'BACKLOG.md', 'version-history.html');
+  git(tmp, '-c', 'user.email=test@example.invalid', '-c', 'user.name=TEST', 'commit', '-qm', 'TEST builder');
+  fs.appendFileSync(path.join(tmp, '.git/info/exclude'), '\n/node_modules\n/deploy\n');
+  git(tmp, 'worktree', 'add', '-qb', 'playtest', linked);
+  fs.symlinkSync(path.join(root, 'node_modules'), path.join(linked, 'node_modules'));
+  assert.strictEqual(git(linked, 'status', '--porcelain'), '');
+  succeeded(run(linked, 'playtest'));
+  const worktreePath = path.resolve(linked, git(linked, 'rev-parse', '--git-path', 'awana-deploy'));
+  const primaryPath = path.resolve(tmp, git(tmp, 'rev-parse', '--git-path', 'awana-deploy'));
+  assert.notStrictEqual(worktreePath, primaryPath);
+  assert.deepStrictEqual(fs.readdirSync(worktreePath), ['lock.guard']);
+  assert(!fs.existsSync(primaryPath));
+  assert.strictEqual(git(linked, 'status', '--porcelain'), '');
+  assert.deepStrictEqual(fs.readdirSync(path.join(linked, 'deploy')), ['playtest']);
+  assert.deepStrictEqual(fs.readdirSync(path.join(linked, 'deploy/playtest')).sort(), ['app', 'index.html']);
 });
 
 tmps.forEach(t => fs.rmSync(t, { recursive: true, force: true }));

@@ -24,6 +24,11 @@ node_modules/
 !deploy/app/try/manifest.json
 !deploy/app/try/*TEST*.json
 !deploy/app/try/*TEST*.csv
+!deploy/playtest/app/manifest.json
+!deploy/playtest/app/icon-*.png
+!deploy/playtest/app/try/manifest.json
+!deploy/playtest/app/try/*TEST*.json
+!deploy/playtest/app/try/*TEST*.csv
 .superpowers/
 .claude/worktrees/
 

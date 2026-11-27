@@ -729,8 +729,15 @@ table.tg select.tgsel.tgproj { background-color:var(--panel); color:var(--ink); 
 }
 /* UX-12: the Tonight strip at the top of To do */
 .tonightstrip { border:1px solid var(--line); border-left:4px solid var(--accent); border-radius:6px; background:var(--panel); padding:8px 12px; margin:0 0 10px; display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; }
-.tonightstrip button { min-height:32px; }
-@media (max-width: 760px) { .tonightstrip button { min-height:44px; min-width:44px; } }
+.tonightoff { border-left-color:var(--line); }
+.myclassbar { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin:0 0 10px; padding:8px 12px; border:1px solid var(--line); border-radius:6px; overflow-wrap:anywhere; }
+.myclassbar label, .tonightstrip label { min-width:0; }
+[data-myclass] { max-width:100%; }
+.tonightstrip button, .myclassbar button { min-height:32px; max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+#myClassPages ol { margin-top:4px; }
+@media (max-width: 760px) {
+  .tonightstrip button, .myclassbar button, [data-myclass] { min-height:44px; min-width:44px; }
+}
 /* UX-11: Place and Spirit are tap buttons (a tap sets it, a second tap clears it) */
 .tapgrp { display:inline-flex; gap:4px; } .tapgrp button { min-width:36px; min-height:36px; padding:2px 8px; font-weight:600; } .tapgrp button.on { background:var(--accent); color:var(--onaccent); border-color:var(--accent); }
 @media (max-width: 760px) { .tapgrp button { min-width:44px; min-height:44px; } #gamesWrap td button[data-clearrow] { min-height:44px; } .tapgrp { gap:2px; } .tapgrp button { padding:2px 4px; min-width:44px; font-size:16px; } }

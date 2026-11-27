@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-todo.js'] = '1.24.0';
+(this.AwanaVersions = this.AwanaVersions || {})['app-todo.js'] = '1.24.1';
 // To do tab: opens when a Planning Center export has been imported. Shows the file check for that export, what the import did,
 // and everything that still needs doing (todo.js computes it from the roster, so it stays right as you fix things).
 // An item can be ignored (accepted as it is): it is hidden and not counted until you bring it back. Ignored items are kept in the data file (config.todoIgnored), so they stay ignored next week; without a data file they last for the session.
@@ -109,6 +109,27 @@
       return '<details class="tdclass" data-tdkey="' + esc(key) + '"' + (open ? ' open' : '') + '><summary>' + esc(room || 'No class') + ' (' + (its.length + offs.length) + ')</summary>' + head + its.map(rowOf).join('') + offs.map(ignRowOf).join('') + '</tbody></table></details>';
     }).join('');
   }
+  let changingClass = false;
+  function renderTonight() {
+    const tn = App.tonightStrip?.();
+    if (!tn) return '';
+    const lab = App.myClassNightLabel(tn.date), current = App.myClass.get();
+    const closed = tn.state === 'cancelled' || tn.state === 'planned';
+    const choose = !current || changingClass || current.missing;
+    const controls = (choose ? App.myClassPicker() : '') +
+      ' <button type="button" data-tonight="myclass"' + (choose ? ' disabled' : '') + '>Open my class' +
+      (choose ? '' : ' (' + esc(current.room) + ')') + '</button>' +
+      (choose ? '' : ' <button type="button" data-tonight="change">Change</button>') +
+      '<span role="status" data-myclass-error></span>';
+    const go = kind => ' <button type="button" data-tonight="' + kind + '">Go</button>';
+    const summary = closed
+      ? ' no club tonight (' + esc(App.myClassClosedLabel(tn.date)) + ') <span>Attendance is closed for this night. Sign-offs and prints still open.</span>'
+      : ' classes entered ' + tn.roomsEntered + ' of ' + tn.rooms + go('attend') + ' &middot; games entered ' +
+        tn.gamesEntered + ' of ' + tn.games + go('games') + ' &middot; awards to announce ' + tn.toAnnounce + go('awards');
+    return '<section class="tonightstrip' + (closed ? ' tonightoff' : '') + '" aria-label="Tonight, ' +
+      esc(lab) + '"><b>' + esc(lab) + ':</b>' + summary + controls +
+      (closed ? '' : ' <span class="status">(not counted in the To do number)</span>') + '</section>';
+  }
   function render() {
     const el = $('todoWrap');
     if (!App.master) { el.innerHTML = '<p class="status">Load a roster first (Import&hellip;).</p>'; $('todoBadge').textContent = ''; return; }
@@ -118,10 +139,8 @@
     const view = all.map(g => Object.assign({}, g, { items: keep(g.items), ignored: keep(g.ignored) })).filter(g => g.items.length || g.ignored.length);
     const shown = view.filter(g => g.items.length || ui.showIgnored), total = view.filter(g => g.level !== 'note').reduce((n, g) => n + g.items.length, 0), notes = view.filter(g => g.level === 'note').reduce((n, g) => n + g.items.length, 0), actions = openActions(view), nIgnored = view.reduce((n, g) => n + g.ignored.length, 0);
     setBadge(all);
-    let tonight = ''; const tn = App.tonight && App.tonight();
-    if (tn) { const dt = new Date(tn.date + 'T12:00:00'), lab = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][dt.getDay()] + ' ' + (dt.getMonth() + 1) + '/' + dt.getDate(), go = (k, t) => ' <button type="button" data-tonight="' + k + '">' + t + '</button>';
-      tonight = '<section class="tonightstrip" aria-label="Tonight, ' + esc(lab) + '"><b>' + esc(lab) + ':</b> classes entered ' + tn.roomsEntered + ' of ' + tn.rooms + go('attend', 'Go') + ' &middot; games entered ' + tn.gamesEntered + ' of ' + tn.games + go('games', 'Go') + ' &middot; awards to announce ' + tn.toAnnounce + go('awards', 'Go') + ' <span class="status">(not counted in the To do number)</span></section>'; }
-    let h = tonight + App.staleCalendarHtml() + (li ? importSection(li, only) : '<p class="status">No export imported yet this session. This page lists everything that still needs doing for the people in the roster.</p>');
+    if (!App.myClass?.get()) changingClass = false;
+    let h = renderTonight() + App.staleCalendarHtml() + (li ? importSection(li, only) : '<p class="status">No export imported yet this session. This page lists everything that still needs doing for the people in the roster.</p>');
     h += '<p>' + (total ? '<b>' + actions + ' to do, ' + (total - actions) + ' to check</b>' : '<span class="ok">Nothing left to do.</span>') + (notes ? ' <span class="status">&middot; ' + notes + (notes === 1 ? ' note' : ' notes') + ' † (not counted)</span>' : '') +
       (li && li.newIds.size ? ' &nbsp; <label><input type="checkbox" id="tdOnlyNew"' + (ui.onlyNew ? ' checked' : '') + '> only the ' + li.newIds.size + ' people this import added</label>' : '') +
       (ignored.size ? ' &nbsp; <label><input type="checkbox" id="tdShowIgn"' + (ui.showIgnored ? ' checked' : '') + '> show the ' + ignored.size + ' ignored</label> <button id="tdBack">Bring all back</button>' : '') + '</p>' +
@@ -159,6 +178,10 @@
   $('todoWrap').addEventListener('change', e => {
     if (e.target.id === 'tdShowHidNotes') { if (App.season) { if (e.target.checked) App.season.config.showHiddenNotes = true; else delete App.season.config.showHiddenNotes; App.commitScope(() => App.changed()); } render(); return; }
     const t = e.target;
+    if (t.matches('[data-myclass]')) {
+      t.closest('.tonightstrip').querySelector('[data-tonight="myclass"]').disabled = !t.value;
+      return;
+    }
     // A corrected handbook code: kept only if it is one of the books; otherwise the reason is shown and the typed text stays in the box.
     if (t.dataset && t.dataset.bookFix !== undefined) {
       const id = t.dataset.bookFix, code = (t.value || '').trim(), books = App.season ? App.season.config.books || {} : {};
@@ -223,7 +246,17 @@
     if (e.target.closest('button[data-replyeditcancel]')) { render(); return; }
     const rmr = e.target.closest('button[data-rmreply]');
     if (rmr) { try { App.removeFlagReply(rmr.dataset.rmreply, rmr.dataset.rid); } catch (err) { App.flash(err.message, 'error'); return; } render(); App.done('Reply removed. Undo takes it back.'); return; }
-    const tg = e.target.closest('button[data-tonight]'); if (tg) { App.tonightGo(tg.dataset.tonight); return; }
+    const tg = e.target.closest('button[data-tonight]');
+    if (tg) {
+      const kind = tg.dataset.tonight;
+      if (kind === 'change') { changingClass = true; render(); $('todoWrap').querySelector('[data-myclass]').focus(); }
+      else if (kind === 'myclass') {
+        const picker = tg.closest('.tonightstrip').querySelector('[data-myclass]');
+        App.myClass.open(picker ? picker.value : App.myClass.get()?.room);
+        if (App.tab !== 'todo') changingClass = false;
+      } else App.tonightGo(kind);
+      return;
+    }
     const b = e.target.closest('button[data-go]');
     if (b) { if (b.dataset.report) App.showReport(b.dataset.report); else App.showTab(b.dataset.go); return; }
     // Set the color shown on the row (the best choice unless it was changed). A color that is the best choice is recorded as the plan's projection, as Assign blanks does; another is a hand-set color.

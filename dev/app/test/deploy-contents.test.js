@@ -1,4 +1,4 @@
-// N9 point 1 and N73: check the committed live and playtest app trees for stray files, non-TEST demo data, and secrets.
+// N9 point 1, N73 and N89: check the live and playtest trees for missing assets, stray files, non-TEST demo data, and secrets.
 // The Drive client ID and API key in drive-config.js are public by design (browser keys, restricted by referrer in Google's console): they are not secrets.
 // Planted problems are only ever written to temporary copies, never to the repo. Invented data only. Usage: node test/deploy-contents.test.js
 const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path');
@@ -34,7 +34,37 @@ function problems(app) {
   if (fs.existsSync(sw) && /__RELEASE__|__SHELL__/.test(fs.readFileSync(sw, 'utf8'))) out.push('sw.js has an unstamped placeholder (__RELEASE__ or __SHELL__)');
   return out;
 }
+
+function missing(app) {
+  const required = new Set(['manifest.json', 'try/manifest.json']);
+  const isFile = file => fs.statSync(path.join(app, file), { throwIfNoEntry: false })?.isFile();
+  const read = file => isFile(file) ? fs.readFileSync(path.join(app, file), 'utf8') : undefined;
+
+  const manifest = read('manifest.json');
+  if (manifest !== undefined) {
+    for (const { src } of JSON.parse(manifest).icons || []) required.add(src);
+  }
+  for (const [link] of (read('index.html') || '').matchAll(/<link\b[^>]*>/gi)) {
+    const rel = link.match(/\srel\s*=\s*["'](manifest|apple-touch-icon)["']/i);
+    const href = link.match(/\shref\s*=\s*["']([^"']+)["']/i);
+    if (rel && href) required.add(href[1]);
+  }
+  const shell = (read('sw.js') || '').match(/^\s*const SHELL\s*=\s*(\[.*\]);\s*$/m);
+  if (shell) {
+    for (const file of JSON.parse(shell[1])) required.add(file);
+  }
+  const demo = read('try/manifest.json');
+  if (demo !== undefined) {
+    const entries = JSON.parse(demo);
+    for (const key of ['data', 'export', 'import']) {
+      if (entries[key]) required.add('try/' + entries[key]);
+    }
+  }
+  return [...required].filter(file => !isFile(file)).map(file => 'missing ' + file);
+}
+
 const override = process.env.DEPLOY_CONTENTS_ROOT;
+const channel = process.env.DEPLOY_CONTENTS_CHANNEL;
 const root = override ?? path.join(__dirname, '..', '..', '..', 'deploy');
 const liveName = 'the committed deploy/ folder is clean';
 const playtestName = 'the committed deploy/playtest folder is clean';
@@ -48,14 +78,23 @@ function checkDeploy(root) {
   const playtest = path.join(root, 'playtest');
   const playtestApp = path.join(playtest, 'app');
   return {
-    live: isDirectory(liveApp) ? problems(liveApp) : ['no deploy/app folder'],
+    live: isDirectory(liveApp) ? [...problems(liveApp), ...missing(liveApp)] : ['no deploy/app folder'],
     playtest: !fs.existsSync(playtest) ? 'absent' :
-      isDirectory(playtestApp) ? problems(playtestApp) : ['deploy/playtest has no app folder'],
+      isDirectory(playtestApp) ? [...problems(playtestApp), ...missing(playtestApp)] : ['deploy/playtest has no app folder'],
   };
 }
 
 const checks = checkDeploy(root);
 test(liveName, () => {
+  assert(channel === undefined || (channel === 'playtest' && override !== undefined),
+    'live: invalid DEPLOY_CONTENTS_CHANNEL');
+  if (channel === 'playtest' && !fs.lstatSync(path.join(root, 'app'), { throwIfNoEntry: false })) {
+    const entries = fs.readdirSync(root);
+    const playtest = path.join(root, 'playtest');
+    if (entries.length === 1 && entries[0] === 'playtest' &&
+        fs.lstatSync(playtest, { throwIfNoEntry: false })?.isDirectory() &&
+        fs.lstatSync(path.join(playtest, 'app'), { throwIfNoEntry: false })?.isDirectory()) return 'skip';
+  }
   assert(checks.live.length === 0, 'live: ' + checks.live.join(' | '));
 });
 test(playtestName, () => {
@@ -63,15 +102,17 @@ test(playtestName, () => {
   assert(checks.playtest.length === 0, 'playtest: ' + checks.playtest.join(' | '));
 });
 
-if (override === undefined) {
+if (override === undefined && channel === undefined) {
   const liveApp = path.join(root, 'app');
   const playtestApp = path.join(root, 'playtest', 'app');
 
-  function withTempDeploy(run, copyApps = false) {
+  function withTempDeploy(run, copyApps = false, copyPlaytest = copyApps) {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'deploy-contents-'));
     try {
       if (copyApps) {
         fs.cpSync(liveApp, path.join(tmp, 'app'), { recursive: true });
+      }
+      if (copyPlaytest) {
         fs.cpSync(isDirectory(playtestApp) ? playtestApp : liveApp, path.join(tmp, 'playtest', 'app'), { recursive: true });
       }
       run(tmp);
@@ -100,11 +141,15 @@ if (override === undefined) {
     }
   }
 
-  function validate(tmp, status, strict = process.env.AWANA_STRICT_DEPLOY) {
+  function validate(tmp, status, strict = process.env.AWANA_STRICT_DEPLOY, hint, useRoot = true) {
     const env = { ...process.env, DEPLOY_CONTENTS_ROOT: tmp };
     if (strict == null) delete env.AWANA_STRICT_DEPLOY;
     else env.AWANA_STRICT_DEPLOY = strict;
-    const log = path.join(tmp, 'validator.log');
+    if (!useRoot) delete env.DEPLOY_CONTENTS_ROOT;
+    if (hint === undefined) delete env.DEPLOY_CONTENTS_CHANNEL;
+    else env.DEPLOY_CONTENTS_CHANNEL = hint;
+    const capture = fs.mkdtempSync(path.join(os.tmpdir(), 'deploy-validator-'));
+    const log = path.join(capture, 'validator.log');
     const fd = fs.openSync(log, 'w');
     try {
       const result = spawnSync(process.execPath, [__filename], { env, stdio: ['ignore', fd, fd] });
@@ -116,6 +161,7 @@ if (override === undefined) {
       return output;
     } finally {
       fs.closeSync(fd);
+      fs.rmSync(capture, { recursive: true, force: true });
     }
   }
 
@@ -132,30 +178,105 @@ if (override === undefined) {
     assert(output.includes('  FAIL ' + liveName + '\n       live: no deploy/app folder'), 'missing live app diagnostic');
   }));
 
+  const liveFailure = '  FAIL ' + liveName;
+  const playtestFailure = '  FAIL ' + playtestName;
+  const liveSkip = '  skip ' + liveName;
+  for (const [label, plant, status, expected] of [
+    ['a clean playtest-only candidate', () => {}, 0, liveSkip],
+    ['broken playtest demo', tmp => writeDemo(path.join(tmp, 'playtest/app'), 'x-TEST.json', '{}'), 1, playtestFailure],
+    ['incomplete playtest app', tmp => fs.rmSync(path.join(tmp, 'playtest/app/manifest.json')), 1, playtestFailure],
+    ['missing playtest app', tmp => fs.rmSync(path.join(tmp, 'playtest/app'), { recursive: true }), 1, liveFailure],
+    ['absent playtest', tmp => fs.rmSync(path.join(tmp, 'playtest'), { recursive: true }), 1, liveFailure],
+    ['invalid live app', tmp => fs.mkdirSync(path.join(tmp, 'app')), 1, 'live: missing manifest.json'],
+    ['stray App directory', tmp => fs.mkdirSync(path.join(tmp, 'App')), 1, liveFailure],
+    ['stray redirect', tmp => fs.writeFileSync(path.join(tmp, 'index.html'), 'TEST'), 1, liveFailure],
+    ['non-directory live entry', tmp => fs.writeFileSync(path.join(tmp, 'app'), 'TEST'), 1, liveFailure],
+    ['dangling live link', tmp => fs.symlinkSync('missing', path.join(tmp, 'app')), 1, liveFailure],
+  ]) {
+    test('playtest opt-in handles ' + label, () => withTempDeploy(tmp => {
+      plant(tmp);
+      assert(validate(tmp, status, null, 'playtest').includes(expected));
+    }, false, true));
+  }
+  test('a clean playtest-only candidate without the opt-in fails', () => withTempDeploy(tmp => {
+    assert(validate(tmp, 1).includes(liveFailure));
+  }, false, true));
+  test('playtest opt-in requires an override root', () => withTempDeploy(tmp => {
+    const output = validate(tmp, 1, null, 'playtest', false);
+    assert(output.includes('live: invalid DEPLOY_CONTENTS_CHANNEL'));
+  }));
+  test('the override rejects an invalid channel hint', () => withTempDeploy(tmp => {
+    assert(validate(tmp, 1, null, 'live').includes('live: invalid DEPLOY_CONTENTS_CHANNEL'));
+  }, true));
+
   for (const strict of [null, '1']) {
     test('an absent playtest channel is skipped' + (strict ? ' in strict mode' : ''), () => withTempDeploy(tmp => {
-      fs.mkdirSync(path.join(tmp, 'app'));
       const output = validate(tmp, 0, strict);
       assert(output.includes('  ok   ' + liveName + '\n'), 'missing clean live result');
       assert(output.includes('  skip ' + playtestName + '\n'), 'missing playtest skip');
       assert(output.includes('2 passed, 0 failed'), 'skip did not count as passed');
-    }));
+    }, true, false));
   }
 
   test('a playtest channel without an app fails the playtest check', () => withTempDeploy(tmp => {
-    fs.mkdirSync(path.join(tmp, 'app'));
     fs.mkdirSync(path.join(tmp, 'playtest'));
     const output = validate(tmp, 1);
     assert(output.includes('  ok   ' + liveName + '\n'), 'missing clean live result');
     assert(output.includes('  FAIL ' + playtestName + '\n       playtest: deploy/playtest has no app folder'), 'missing playtest app diagnostic');
-  }));
+  }, true, false));
 
-  test('a playtest app without try/ passes', () => withTempDeploy(tmp => {
-    fs.mkdirSync(path.join(tmp, 'app'));
-    fs.mkdirSync(path.join(tmp, 'playtest', 'app'), { recursive: true });
-    const output = validate(tmp, 0);
-    assert(output.includes('  ok   ' + playtestName + '\n'), 'missing clean playtest result');
-  }));
+  function missingCase(label, change, channel = 'playtest') {
+    test(channel + ': ' + label, () => withTempDeploy(tmp => {
+      const app = channel === 'playtest' ? path.join(tmp, 'playtest', 'app') : path.join(tmp, 'app');
+      const file = change(app);
+      const output = validate(tmp, 1);
+      const otherName = channel === 'playtest' ? liveName : playtestName;
+      assert(output.includes('  ok   ' + otherName + '\n'), 'missing clean result for the other channel');
+      const diagnostic = output.split('\n').find(line => line.startsWith('       ' + channel + ': '));
+      assert(diagnostic?.trim().slice(channel.length + 2).split(' | ').includes('missing ' + file),
+        channel + ': expected missing ' + file + '; got ' + diagnostic);
+    }, true));
+  }
+
+  for (const file of ['manifest.json', 'icon-192.png', 'icon-512.png', 'try/manifest.json']) {
+    missingCase('removing ' + file + ' fails', app => {
+      fs.unlinkSync(path.join(app, file));
+      return file;
+    });
+  }
+  for (const key of ['data', 'export', 'import']) {
+    missingCase('removing the demo ' + key + ' file fails', app => {
+      const manifest = JSON.parse(fs.readFileSync(path.join(app, 'try', 'manifest.json'), 'utf8'));
+      const file = 'try/' + manifest[key];
+      fs.unlinkSync(path.join(app, file));
+      return file;
+    });
+  }
+  missingCase('a playtest app without its demo fails', app => {
+    fs.rmSync(path.join(app, 'try'), { recursive: true });
+    return 'try/manifest.json';
+  });
+
+  const brokenReferences = [
+    ['manifest.json', /("src"\s*:\s*")[^"]+/, '$1', 'icon-missing-manifest.png'],
+    ['index.html', /(<link rel="manifest" href=")[^"]+/, '$1', 'missing-linked-manifest.json'],
+    ['index.html', /(<link rel="apple-touch-icon" href=")[^"]+/, '$1', 'icon-missing-apple.png'],
+    ['sw.js', /^(const SHELL = \[.+)\];$/m, '$1,"', 'missing-shell.js', '"];'],
+  ];
+  for (const [source, pattern, prefix, file, suffix = ''] of brokenReferences) {
+    missingCase(source + ' referencing ' + file + ' fails', app => {
+      const target = path.join(app, source);
+      const original = fs.readFileSync(target, 'utf8');
+      const changed = original.replace(pattern, prefix + file + suffix);
+      assert.notStrictEqual(changed, original, 'could not plant reference in ' + source);
+      fs.writeFileSync(target, changed);
+      return file;
+    });
+  }
+  missingCase('removing the demo manifest fails', app => {
+    fs.unlinkSync(path.join(app, 'try', 'manifest.json'));
+    return 'try/manifest.json';
+  }, 'live');
 
   test('the subprocess fails for a non-fake TEST json in playtest', () => withTempDeploy(tmp => {
     const file = 'n73-subprocess-TEST.json';

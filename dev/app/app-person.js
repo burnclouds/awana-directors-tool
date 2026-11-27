@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-person.js'] = '1.26.3';
+(this.AwanaVersions = this.AwanaVersions || {})['app-person.js'] = '1.26.4';
 // Person tab: pick one person and see or edit everything held about them (Planning Center fields, club record, uniform,
 // attendance, awards, progress summary, change history). Reuses the edits the other tabs make; nothing here has its own storage.
 (function () {
@@ -164,6 +164,7 @@
     const p = person(), opts = p && !shown.includes(p) ? [p].concat(shown) : shown;      // the person being edited stays in the list even after a change moves them out of the filter
     $('peRole').value = ui.role; $('peGroup').value = ui.group; $('peInactive').value = ui.inactive; $('peSort').value = ui.sort;
     $('peClass').innerHTML = '<option value="All">All</option>' + rooms.map(r => '<option' + (r === ui.cls ? ' selected' : '') + '>' + esc(r) + '</option>').join('');
+    App.drawMyClassBar?.();
     const seen = {}; opts.forEach(x => { const k = Model.fullName(x); seen[k] = (seen[k] || 0) + 1; });
     $('pePerson').innerHTML = opts.map(x => '<option value="' + esc(idOf(x)) + '"' + (idOf(x) === ui.id ? ' selected' : '') + '>' + esc(label(x, seen[Model.fullName(x)] > 1)) + '</option>').join('');
     // The status line says what the search and pickers leave, so a narrowed list is never silent.
@@ -239,7 +240,7 @@
     const t = e.target;
     if (t.id === 'peRole') { ui.role = t.value; ui.cls = 'All'; ui.id = ''; }
     if (t.id === 'peGroup') { ui.group = t.value; ui.cls = 'All'; ui.id = ''; }
-    if (t.id === 'peClass') { ui.cls = t.value; ui.id = ''; }
+    if (t.id === 'peClass') { ui.cls = t.value; ui.id = ''; App.syncMyClassRoom?.(ui.cls); }
     if (t.id === 'pePerson') { ui.id = t.value; ui.subPickedFor = ''; }
     if (t.id === 'peInactive') ui.inactive = t.value;
     if (t.id === 'peSort') ui.sort = t.value;
@@ -338,6 +339,13 @@
   App.onRefresh.push(() => { if (!$('tab-person').hidden) render(); });
   // opts.attention: arrived from a To do item, so highlight what still needs doing for this person.
   // opts.sub: which sub-tab opens. Progress is the default; a To do item (opts.attention) opens Registration, where its field highlights are.
+  App.showPersonClass = room => {
+    Object.assign(ui, { role: 'kid', group: Model.groupOf(room), cls: room, q: '', inactive: 'active',
+      sub: 'progress', subPickedFor: '', back: '', attn: '', attnScroll: false });
+    $('peSearch').value = '';
+    if (!list().includes(person())) ui.id = '';
+    App.showTab('person');
+  };
   App.showPerson = (id, opts) => { ui.back = opts && opts.back || ''; ui.role = 'all'; ui.group = 'All'; ui.cls = 'All'; ui.q = ''; ui.id = id; ui.subPickedFor = ''; ui.sub = opts && opts.sub || (opts && opts.attention ? 'registration' : 'progress'); ui.attn = opts && opts.attention ? id : ''; ui.attnScroll = !!ui.attn; App.showTab('person'); };
   App.personSub = () => { const p = ui.id && person(); return p ? shownSub(p) : ui.sub; };
   App.progressShowing = () => !!ui.id && App.personSub() === 'progress' && !$('tab-person').hidden;      // read by the view rules (app.js viewOf): Progress is live, the other sub-tabs are drafts

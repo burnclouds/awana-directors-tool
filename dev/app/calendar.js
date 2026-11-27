@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['calendar.js'] = '1.7.2';
+(this.AwanaVersions = this.AwanaVersions || {})['calendar.js'] = '1.7.3';
 // Club calendar: one row per club night or event. Stored as its own CSV so it can be rolled forward each year.
 (function (root) {
   const Csv = root.Csv || (typeof require !== 'undefined' ? require('./csv.js') : null);
@@ -173,6 +173,16 @@
     date.setUTCDate(date.getUTCDate() + days);
     return dateOnly(date);
   }
+  function tonightState(rows, today) {
+    if (!validDate(today)) return null;
+    for (const date of [today, addDays(today, -1)]) {
+      const matches = (rows || []).filter(row => row?.Date === date);
+      if (matches.some(countsNight)) return { date, state: 'meets' };
+      const closed = matches.find(row => ['cancelled', 'planned'].includes(stateOf(row)));
+      if (closed) return { date, state: stateOf(closed) };
+    }
+    return null;
+  }
   function easter(year) {
     const a = year % 19, b = Math.floor(year / 100), c = year % 100, d = Math.floor(b / 4), e = b % 4;
     const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
@@ -292,6 +302,6 @@
     }
     return { rows: sort(result), filled, events };
   }
-  const api = { COLS, GROUPS, lessonCol, coloringCol, coloringUrl, coloringSheets, tidy, lessonSettings, lessonSeries, numberItems, lessonsFor, lessonChanges, hasLessons, TYPES, QUARTERS, load, toCsv, nights, short, currentQuarter, shiftWeeks, blank, sort, isNight, isExcused, countsNight, markRecordedClosure, stateOf, setState, validTime, timeText, quartersIn, DAYS, weekday, dayName, offDay, offDays, recommendBreaks, generate, suggestQuarters, applyQuarters, archive, copyThemes };
+  const api = { COLS, GROUPS, lessonCol, coloringCol, coloringUrl, coloringSheets, tidy, lessonSettings, lessonSeries, numberItems, lessonsFor, lessonChanges, hasLessons, TYPES, QUARTERS, load, toCsv, nights, short, currentQuarter, shiftWeeks, blank, sort, isNight, isExcused, countsNight, tonightState, markRecordedClosure, stateOf, setState, validTime, timeText, quartersIn, DAYS, weekday, dayName, offDay, offDays, recommendBreaks, generate, suggestQuarters, applyQuarters, archive, copyThemes };
   if (typeof module !== 'undefined') module.exports = api; else root.Calendar = api;
 })(this);

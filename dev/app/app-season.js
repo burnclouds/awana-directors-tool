@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-season.js'] = '1.99.9';
+(this.AwanaVersions = this.AwanaVersions || {})['app-season.js'] = '1.99.10';
 // Season tabs: Attendance, Games, Awards, Progress, History. Talks to app.js through window.App.
 // The data JSON is the only file we write: season records, roster extras, calendar and rotation. Every edit goes through touchSeason().
 (function () {
@@ -9,6 +9,7 @@
   let fileGeneration = 0, receiptAttempt = 0, unsavedCount = 0;
   let seq = 0;      // counts every edit and file open. A save remembers which edits its snapshot included.
   let lastEntered = '';      // "Same date" is like paste: the last date entered in any sign-off, given, announced or received box. Kept only until the page is closed (nothing here is saved outside the data file).
+  let myClass = null, closedClassDate = '';
   const ui = { hFrom: null, hTo: 0, hLatest: true, attDate: '', attRoom: '', gameDate: '',awGroup: 'All', awSort: 'class', awType: '', awSub: 'announce', awRoom: '', awFix: false, awFixAll: false, awFixFrom: '', awAllNights: false, awHold: new Set(), prGroup: 'Sparks', prClass: 'All', prKid: '', prBook: 'HG', attHold: false };
   const MARK_COLS = { Puggles: [['a', 'Present']], Cubbies: [['a', 'Present'], ['x', 'Extra']],
     Sparks: [['a', 'Present'], ['h', 'Handbook'], ['p', 'Participation'], ['x', 'Extra']], 'T&T': [['a', 'Present'], ['h', 'Handbook'], ['p', 'Participation'], ['x', 'Extra']] };
@@ -27,7 +28,7 @@
   // Take the current state as the starting point without logging it or marking anything unsaved (opening a file, refreshing from the export).
   function rebase() { syncData(); snap = season ? Season.snapshot(season) : null; }
   function clearReceipt() { fileGeneration++; App.saveReceipt.clear(); }
-  function setSeason(s, opts) { if (!opts?.refresh) clearReceipt(); seq++; season = s; App.season = s; draftTab = ''; draftStarted = null; pendingEdits = []; dirty = false; edits = 0; unsavedSince = null; savedAt = null; undo.length = redo.length = 0; App.loadData(s, opts); rebase();
+  function setSeason(s, opts) { if (!opts?.refresh) { clearReceipt(); clearMyClass('file'); } seq++; season = s; App.season = s; draftTab = ''; draftStarted = null; pendingEdits = []; dirty = false; edits = 0; unsavedSince = null; savedAt = null; undo.length = redo.length = 0; App.loadData(s, opts); rebase();
     // An export opened earlier this session is applied AFTER the opened file is the starting point, so the import is its own History entry against that file (R17), never absorbed or logged against the previous file.
     if (App.pendingReapply) { const re = App.pendingReapply; App.pendingReapply = null; App.reapplyExport(re.text, re.name); }
     status(); App.refresh(); }
@@ -36,7 +37,7 @@
   // BEGIN PLAYTEST
   function resetPlaytestTarget() { if (App.playtest) App.resetPlaytestTarget(); }
   // END PLAYTEST
-  function adopt(s) { /* PLAYTEST: resetPlaytestTarget(); */ clearReceipt(); season = s; App.season = s; draftTab = ''; undo.length = redo.length = 0; rebase(); status(); App.refresh(); }     // a new data file around what is already open
+  function adopt(s) { /* PLAYTEST: resetPlaytestTarget(); */ clearReceipt(); clearMyClass('file'); season = s; App.season = s; draftTab = ''; undo.length = redo.length = 0; rebase(); status(); App.refresh(); }     // a new data file around what is already open
   // ---------- drafts ----------
   // On the record-editing tabs (and on Attendance when "Hold changes" is ticked) an edit changes the data in memory at once, so every screen shows it, but it is not logged or undoable until
   // the person presses Apply changes. Discard puts the tab back as it was at the last Apply. The draft is the difference between `snap` (the data at the last commit) and the data now.
@@ -325,7 +326,7 @@
         try {
           const e = Season.record(s, before, { separate: true });
           if (e) e.label = 'Date fixes: ' + [n.fixed && n.fixed + ' corrected', n.removed && n.removed + ' removed'].filter(Boolean).join(', ');
-          openParsed(s, true);
+          openParsed(s, true, opts);
           resolve(true);
         } catch (err) { reject(err); }
       });
@@ -435,6 +436,130 @@
     else if (kind === 'games') { ui.gameDate = n.date; App.showTab('games'); }
     else App.showTab('awards');
   };
+  const classRooms = () => [...new Set((App.master?.people || [])
+    .filter(p => Model.isActive(p) && Model.isClubber(p)).map(Model.room).filter(Boolean))]
+    .sort((a, b) => Model.roomRank(a) - Model.roomRank(b) || a.localeCompare(b));
+  App.tonightStrip = () => {
+    if (!season || !App.master) return null;
+    const meeting = App.tonight(), clubDay = App.clubDay();
+    const row = Calendar.tonightState(App.calendar.filter(r => Calendar.countsNight(r) || Calendar.weekday(r.Date) === clubDay), App.today());
+    if (row && row.state !== 'meets' && (!meeting || row.date >= meeting.date)) return row;
+    return meeting;
+  };
+  function closedRow(date) {
+    const rows = App.calendar.filter(r => r.Date === date);
+    return rows.some(Calendar.countsNight) ? null : rows.find(r => Calendar.stateOf(r) !== 'event') || rows[0];
+  }
+  const myClassNightLabel = date => date ? Calendar.DAYS[Calendar.weekday(date)].slice(0, 3) + ' ' + MD(date) : '';
+  const closedLabel = (date, strip) => {
+    const reason = closedRow(date)?.Cancelled;
+    if (strip) return reason ? 'Cancelled: ' + reason : 'No club';
+    if (!date) return 'No club night selected';
+    return myClassNightLabel(date) + (reason ? ' is cancelled (' + reason + ')' : ' has no club');
+  };
+  function getMyClass() {
+    if (!myClass || !season || myClass.gen !== fileGeneration) return null;
+    if (myClass.date && (closedRow(myClass.date) || !nightList().some(n => n.date === myClass.date))) {
+      closedClassDate = myClass.date;
+      myClass.date = '';
+    }
+    const { date, room } = myClass, today = App.today();
+    return { ...myClass, state: !date ? 'cancelled' : date === today ? 'tonight' : date < today ? 'past' : 'ahead',
+      entered: !!date && entered(date), missing: !classRooms().includes(room) };
+  }
+  function clearMyClass(why) {
+    if (!myClass) return;
+    myClass = null;
+    closedClassDate = '';
+    App.closeClassPrint?.(why !== 'file');
+    App.drawMyClassBar();
+    if (why === 'file') App.flash('Another file is open, so My class was cleared.', 'info');
+  }
+  function goMyClass(kind, next) {
+    if (kind === 'attend') {
+      ui.attDate = next.date;
+      ui.attRoom = next.room;
+      App.showTab('attend');
+    } else if (kind === 'person') App.showPersonClass(next.room);
+    else if (kind === 'reports') App.openClassPrint(next.room);
+  }
+  function stepMyClass(kind, requested = myClass) {
+    const current = getMyClass();
+    if (!current || myClass !== requested || current.missing || (kind === 'attend' && !current.date)) return;
+    if (!resolveDraft(() => stepMyClass(kind, requested))) return;
+    const ready = getMyClass();
+    if (ready && requested === myClass && !ready.missing && (kind !== 'attend' || ready.date)) goMyClass(kind, ready);
+  }
+  function openMyClass(room, source = 'tonight', gen = fileGeneration, requested = myClass) {
+    if (gen !== fileGeneration || !season || requested !== myClass) return;
+    if (!classRooms().includes(room)) {
+      const message = document.querySelector('[data-myclass-error]');
+      if (message) message.textContent = 'That class is not in this file.';
+      return;
+    }
+    if (!resolveDraft(() => openMyClass(room, source, gen, requested))) return;
+    const night = source === 'tonight' ? App.tonightStrip() : getMyClass();
+    if (!night || gen !== fileGeneration || !classRooms().includes(room)) return;
+    const closed = !night.date || !!closedRow(night.date);
+    closedClassDate = closed ? night.date || closedClassDate : '';
+    myClass = { date: closed ? '' : night.date, room, gen };
+    goMyClass(closed ? 'person' : 'attend', myClass);
+  }
+  App.myClass = { get: getMyClass, open: openMyClass, step: stepMyClass, clear: clearMyClass };
+  App.myClassNightLabel = myClassNightLabel;
+  App.myClassClosedLabel = date => closedLabel(date, true);
+  App.myClassPicker = () => '<label>My class <select data-myclass><option value="">Choose</option>' +
+    classRooms().map(room => '<option>' + esc(room) + '</option>').join('') + '</select></label>';
+  App.syncMyClassRoom = room => {
+    if (getMyClass() && classRooms().includes(room)) myClass.room = room;
+  };
+  function syncMyClassDate() {
+    if (!getMyClass()) return;
+    myClass.date = ui.attDate;
+    closedClassDate = '';
+    getMyClass();
+  }
+  App.myClassBar = tab => {
+    const current = getMyClass(), steps = [['attend', 'Attendance'], ['person', 'Sign-offs'], ['reports', 'Print preview']];
+    if (!current || !steps.some(([key]) => key === tab)) return '';
+    const { date, room, entered, missing, state } = current;
+    const shown = $(tab === 'attend' ? 'attRoom' : tab === 'person' ? 'peClass' : 'oRoomSel');
+    const shownRoom = tab === 'reports' && $('oRoom').hidden ? room : shown.value || 'All classes';
+    const status = state === 'cancelled' ? closedLabel(closedClassDate, false) :
+      state === 'past' ? 'past night: marks are for ' + myClassNightLabel(date) + ', not today. A sign-off’s Today button still puts today’s date.' :
+      state === 'ahead' ? 'this night is still ahead: nothing is usually entered yet.' : 'tonight';
+    return '<div id="myClassBar" class="myclassbar noprint" role="region" aria-label="My class">' +
+      '<span>My class: <b>' + esc(room) + '</b> · ' + (date ? esc(myClassNightLabel(date)) + ' · ' : '') + esc(status) +
+      (date && !entered ? ' · nothing entered yet for this night' : '') + '</span>' +
+      (shownRoom !== room ? '<span>This page shows ' + esc(shownRoom) + '.</span>' : '') +
+      (missing ? '<span>' + esc(room) + ' has no active children in this file now. Choose another class.</span>' +
+        App.myClassPicker() + '<button type="button" data-class-step="replace" disabled>Change</button><span role="status" data-myclass-error></span>' : '') +
+      steps.map(([key, label]) => '<button type="button" data-class-step="' + key + '"' +
+        (key === tab ? ' aria-current="page"' : '') + (key === tab || missing || (key === 'attend' && !date) ? ' disabled' : '') +
+        (key === 'attend' && !date ? ' title="' + esc(status) + '"' : '') + '>' + label + '</button>').join('') +
+      '<button type="button" data-class-step="done">Done</button></div>';
+  };
+  App.drawMyClassBar = () => {
+    document.querySelectorAll('[data-myclass-slot]').forEach(slot => {
+      const html = slot.closest('section').id === 'tab-' + App.tab ? App.myClassBar(App.tab) : '';
+      if (slot.myClassHtml === html && slot.hasChildNodes()) return;
+      if (html || slot.hasChildNodes()) slot.innerHTML = html;
+      slot.myClassHtml = html;
+    });
+  };
+  document.querySelectorAll('[data-myclass-slot]').forEach(slot => {
+    slot.addEventListener('change', e => {
+      if (e.target.matches('[data-myclass]')) slot.querySelector('[data-class-step="replace"]').disabled = !e.target.value;
+    });
+    slot.addEventListener('click', e => {
+      const button = e.target.closest('button[data-class-step]');
+      if (!button || button.disabled || slot.closest('section').id !== 'tab-' + App.tab) return;
+      const kind = button.dataset.classStep;
+      if (kind === 'done') clearMyClass();
+      else if (kind === 'replace') openMyClass(slot.querySelector('[data-myclass]').value, 'bar');
+      else stepMyClass(kind);
+    });
+  });
   const quarterOf = d => (App.calendar.find(r => r.Date === d) || {}).Quarter || App.settings.quarter;
   // The quarter we are in TODAY, from the calendar (the latest club night on or before today). quarterOf(today) falls back to the Reports quarter on any day that is not a club night, and that choice holds for a week,
   // so looking at Q3 on a Monday made To do ask for Q3 colors and stop asking for Q2 (Fable review, suspected item 2).
@@ -476,9 +601,9 @@
   }
   function renderAttend() {
     const el = $('attendWrap'); $('attendBar').hidden = !(App.master && season);
-    if (!ready(el)) return;
+    if (!ready(el)) { App.drawMyClassBar(); return; }
     if (!ui.attDate) ui.attDate = defaultNight();
-    if (!nightList().length) { el.innerHTML = '<p class="status">No club nights yet: import your data file with Import&hellip;, or add dates on the Calendar tab.</p>'; return; }
+    if (!nightList().length) { el.innerHTML = '<p class="status">No club nights yet: import your data file with Import&hellip;, or add dates on the Calendar tab.</p>'; App.drawMyClassBar(); return; }
     const rooms = roomsWithKids(); if (!rooms.includes(ui.attRoom)) ui.attRoom = rooms[0] || '';
     const nightDates = nightList().map(n => n.date), nAt = nightDates.indexOf(ui.attDate);
     $('attDateWrap').innerHTML = '<button type="button" id="attNightPrev" title="Previous club night" aria-label="Previous club night"' + (nAt <= 0 ? ' disabled' : '') + '>&#8249;</button><label>Night ' + nightSelect('attDate', ui.attDate) + '</label><button type="button" id="attNightNext" title="Next club night" aria-label="Next club night"' + (nAt < 0 || nAt >= nightDates.length - 1 ? ' disabled' : '') + '>&#8250;</button>';
@@ -501,7 +626,9 @@
           cols.map(c => '<td class="chk"><label><input type="checkbox" data-m="' + c[0] + '" aria-label="' + esc(c[1] + ', ' + Model.fullName(p)) + '"' + (m[c[0]] ? ' checked' : '') + '></label></td>').join('') +
           (teams ? '<td>' + teamChip(teamTonight(p, q)) + (teamTonight(p, q) !== Model.teamOf(p, q) ? '<span title="differs from the ' + esc(q) + ' team (' + esc(Model.teamOf(p, q) || 'none') + '): a move or a one-night team"> *</span>' : '') + '</td>' : '') +
           (vol ? '<td class="plannedcell">' + plannedCell(p) + '</td>' : '') +
-          '<td class="yr">' + t.year.a + '</td></tr>'; }).join('') + '</tbody></table>';  }
+          '<td class="yr">' + t.year.a + '</td></tr>'; }).join('') + '</tbody></table>';
+    App.drawMyClassBar();
+  }
   // What the Recent places list remembers about these tabs (app-trail.js): enough to open the same night, class or child again.
   const placeName = id => { const p = App.master && App.master.people.find(x => idOf(x) === id); return p ? Model.fullName(p) : ''; };
   App.locationViews.attend = {
@@ -572,7 +699,9 @@
     touchSeason(); renderAttend();
   });
   $('attendBar').addEventListener('change', e => {
-    if (e.target.id === 'attDate') ui.attDate = e.target.value; if (e.target.id === 'attRoom') ui.attRoom = e.target.value; renderAttend();
+    if (e.target.id === 'attDate') { ui.attDate = e.target.value; syncMyClassDate(); }
+    if (e.target.id === 'attRoom') { ui.attRoom = e.target.value; App.syncMyClassRoom(ui.attRoom); }
+    renderAttend();
   });
   // Previous / next club night and room: step through the same lists the two boxes offer (the arrows are greyed out at the ends).
   $('attendBar').addEventListener('click', e => {
@@ -580,6 +709,7 @@
     const dir = /Prev$/.test(b.id) ? -1 : 1;
     if (/^attNight/.test(b.id)) { const ds = nightList().map(n => n.date), i = ds.indexOf(ui.attDate) + dir; if (i >= 0 && i < ds.length) ui.attDate = ds[i]; }
     else { const rs = roomsWithKids(), i = rs.indexOf(ui.attRoom) + dir; if (i >= 0 && i < rs.length) ui.attRoom = rs[i]; }
+    if (/^attNight/.test(b.id)) syncMyClassDate(); else App.syncMyClassRoom(ui.attRoom);
     renderAttend(); const again = $(b.id); if (again && !again.disabled) again.focus();
   });
   $('btnAllPresent').addEventListener('click', () => {
@@ -1489,6 +1619,6 @@
     // Open a child's Progress sub-tab on the Person tab (the Progress tab no longer exists).
     goProgress: id => { const p = App.master.people.find(x => idOf(x) === id); if (!p) return; App.showPerson(id, { sub: 'progress' }); } });
   App.tabs.attend = renderAttend; App.tabs.games = renderGames; App.tabs.awards = renderAwards; App.tabs.history = renderHistory;
-  App.onRefresh.push(() => { ['attend', 'games', 'awards', 'history'].forEach(t => { if (!$('tab-' + t).hidden) App.tabs[t](); }); });
+  App.onRefresh.push(() => { getMyClass(); ['attend', 'games', 'awards', 'history'].forEach(t => { if (!$('tab-' + t).hidden) App.tabs[t](); }); });
   status();
 })();

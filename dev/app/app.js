@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app.js'] = '1.77.16';
+(this.AwanaVersions = this.AwanaVersions || {})['app.js'] = '1.77.17';
 (function () {
   // BEGIN PLAYTEST
   const playtest = window.Playtest;
@@ -478,6 +478,7 @@
     const asked = [name, wantSub]; let sub = App.sub;
     if (name === 'teams') { name = 'games'; sub = 'teams'; } else if (name === 'games' && wantSub) sub = wantSub;
     if (viewOf(name, sub) !== viewOf(App.tab, App.sub) && App.resolveDraft && !App.resolveDraft(() => showTab(asked[0], asked[1]))) return;       // changes held on this tab are applied or discarded (or you stay) before you leave it; the answer opens the tab you asked for
+    if (App.tab === 'reports' && name !== 'reports') App.closeClassPrint?.(false);
     App.tab = name; App.sub = sub;
     const teamsView = name === 'games' && sub === 'teams';
     $('subGames').hidden = teamsView; $('subTeams').hidden = !teamsView;
@@ -493,6 +494,7 @@
     if (name === 'calendar') renderCalendar();
     if (App.tabs[name]) App.tabs[name]();
     if (App.drawDraftBar) App.drawDraftBar();
+    App.drawMyClassBar?.();
     if (App.trail) App.trail.arrived();
   }
   // On a phone the tab strip is a menu (CSS hides it until .open); the menu button shows the current tab and the To do count.
@@ -979,6 +981,16 @@
   const RSUBS = { attend: ['attendance', 'attendDates'], teams: ['teams', 'binderTeams', 'standings'], binders: ['binderClass', 'binderAll', 'volunteers', 'photos', 'noteSheets', 'clubCalendar'], progress: ['progressSheets', 'awardsByChild', 'ceremony', 'handOut', 'booksYear', 'handbooks', 'paceWatch'] };
   const subOf = v => /^bundle:/.test(v) ? 'binders' : Object.keys(RSUBS).find(k => RSUBS[k].includes(v)) || 'other';      // everything else (uniforms, lessons, Planning Center changes) is "Other"
   let rsub = 'attend'; const lastIn = {};
+  let classPrint = null;
+  const classPrintId = 'bundle:myclass';
+  const standardClassBinder = Reports.DEFAULT_BUNDLES().find(b => b.perClass);
+  const isClassPrint = () => classPrint && sel.value === classPrintId;
+  const classPrintLabels = {
+    attendance: 'Attendance sheets',
+    binderClass: 'Emergency, medical and photos',
+    volunteers: 'Volunteer contact list',
+    progressSheets: 'Progress sheets'
+  };
   let binderSel = null, binderPrefs = null;      // binderSel: the binders chosen in the Print class binders pop-up ({ name, items }); binderPrefs: the pop-up's last settings, kept for the visit
   function applySub() {
     [...sel.options].forEach(o => { o.hidden = subOf(o.value) !== rsub; });
@@ -989,7 +1001,7 @@
   // Reports, then the club's report bundles (several reports printed as one job; defined on Options). Rebuilt when the data changes because the bundles live in the data file.
   function fillReportSel() {
     const keep = sel.value, bs = Reports.bundlesOf(App.season);
-    sel.innerHTML = Reports.LIST.filter(r => !r.hidden).map(r => '<option value="' + r.id + '">' + esc(r.title) + '</option>').join('') + '<optgroup label="Print several at once">' + (binderSel ? '<option value="bundle:picked">Last made in Print class binders: ' + esc(binderSel.name) + '</option>' : '') + bs.map((b, i) => '<option value="bundle:' + i + '">' + esc(b.name) + ' (bundle)</option>').join('') + '</optgroup>';
+    sel.innerHTML = Reports.LIST.filter(r => !r.hidden).map(r => '<option value="' + r.id + '">' + esc(r.title) + '</option>').join('') + '<optgroup label="Print several at once">' + (classPrint ? '<option value="' + classPrintId + '">My class · Class binder</option>' : '') + (binderSel ? '<option value="bundle:picked">Last made in Print class binders: ' + esc(binderSel.name) + '</option>' : '') + bs.map((b, i) => '<option value="bundle:' + i + '">' + esc(b.name) + ' (bundle)</option>').join('') + '</optgroup>';
     sel.value = [...sel.options].some(o => o.value === keep) ? keep : (Reports.LIST[0] || {}).id;
     rsub = subOf(sel.value); applySub();
   }
@@ -997,12 +1009,28 @@
   let bundleQ = '';      // the quarter chosen for a bundle; empty until chosen, then it is the next quarter
   const reportQuarter = () => locationReportQuarter?.report === sel.value ? locationReportQuarter.quarter : settings.quarter;
   $('sQuarter').value = settings.quarter;
-  const bundleOf = () => sel.value === 'bundle:picked' ? binderSel : /^bundle:\d+$/.test(sel.value) ? Reports.bundlesOf(App.season)[+sel.value.slice(7)] || null : null;
+  const bundleOf = () => isClassPrint() ? standardClassBinder : sel.value === 'bundle:picked' ? binderSel : /^bundle:\d+$/.test(sel.value) ? Reports.bundlesOf(App.season)[+sel.value.slice(7)] || null : null;
+  const printQuarter = () => isClassPrint() ? classPrint.quarter : bundleQ;
+  const validClassPrint = () => {
+    const current = App.myClass?.get();
+    return current && !current.missing && master &&
+      (!classPrint.room || Reports.kids(master).some(p => Model.room(p) === classPrint.room));
+  };
+  function clearClassPages() {
+    $('myClassPages').replaceChildren();
+    $('myClassPages').hidden = true;
+  }
+  function tagClassSheets(html, id) {
+    const template = document.createElement('template');
+    template.innerHTML = html;
+    template.content.querySelectorAll('.sheet').forEach(sheet => { sheet.dataset.binderReport = id; });
+    return template.innerHTML;
+  }
   const isNightPack = b => b && b.name === 'Club night pack' && ['announceList', 'handOut'].every(id => b.items.some(i => i.report === id));
   $('btnPackSlides').addEventListener('click', () => { closeReportOptions(); App.openAwardSlides(); });
   // The reports a bundle prints: a perClass bundle (the standard Class binder) takes its class from the Class picker, and a class gets no progress sheets for Puggles.
   function bundleItems(b) {
-    const room = !!b.perClass && b !== binderSel ? $('oRoomSel').value : '';
+    const room = b === standardClassBinder ? classPrint.room : !!b.perClass && b !== binderSel ? $('oRoomSel').value : '';
     return room ? (b.items || []).filter(i => !(i.report === 'progressSheets' && Model.groupOf(room) === 'Puggles')).map(i => i.report === 'volunteers' ? i : Object.assign({}, i, { room })) : (b.items || []);
   }
   function renderPackColoringSheets(date) {
@@ -1028,15 +1056,22 @@
       renderPackColoringSheets(packNight);
     }
     $('dateBar').hidden = !(order || title || bundleOptions.has('quarter')); $('oOrder').hidden = !order; $('tWrap').hidden = !title;
-    if (!bundleQ) bundleQ = Reports.nextQuarter(calendar, today(), settings.quarter, App.season);
+    if (isClassPrint()) {
+      if (!classPrint.quarter) classPrint.quarter = Reports.nextQuarter(calendar, App.today(), settings.quarter, App.season);
+    } else if (!bundleQ) bundleQ = Reports.nextQuarter(calendar, today(), settings.quarter, App.season);
     $('qWrap').hidden = !bundleOptions.has('quarter'); $('qLabel').textContent = 'Quarter to print'; syncQ();
     // A bundle marked perClass (the standard Class binder) takes its class from the Class picker, as its comment always said.
     $('oRoom').hidden = !perClass;
-    if (perClass && master) { const rs = $('oRoomSel'), cur = rs.value, rl = Reports.roomsOf(Reports.kids(master)); rs.innerHTML = '<option value="">All classes</option>' + rl.map(r => '<option>' + esc(r) + '</option>').join(''); rs.value = rl.includes(cur) ? cur : ''; }
+    if (perClass && master) { const rs = $('oRoomSel'), cur = isClassPrint() ? classPrint.room : rs.value, rl = Reports.roomsOf(Reports.kids(master)); rs.innerHTML = '<option value="">All classes</option>' + rl.map(r => '<option>' + esc(r) + '</option>').join(''); rs.value = rl.includes(cur) ? cur : ''; }
+    if (isClassPrint() && !validClassPrint()) {
+      $('oRoomSel').value = '';
+      $('report').replaceChildren();
+      return;
+    }
     const items = bundleItems(b);
     $('bNote').textContent = pack ? (packNight ? 'Club night ' + packNight : 'Add a club night to make dated slides.') : reportOptionSummary();
     if (!master) { $('report').innerHTML = '<p class="status">Load a roster first.</p>'; return; }
-    $('report').innerHTML = Reports.runBundle({ master, settings, calendar, rotation, season: App.season, today: App.today(), progressSheet: (p, bk) => App.sheets.html(p, bk), opts: { order: $('oOrderSel').value, group: $('oGroupSel').value, packNight: pack ? packNight : '' } }, Object.assign({}, b, { items }), bundleQ) || '<p class="status">This bundle has no reports. Add some on the Options tab.</p>';
+    $('report').innerHTML = Reports.runBundle({ master, settings, calendar, rotation, season: App.season, today: App.today(), progressSheet: (p, bk) => App.sheets.html(p, bk), opts: { order: $('oOrderSel').value, group: $('oGroupSel').value, packNight: pack ? packNight : '' } }, Object.assign({}, b, { items }), printQuarter(), isClassPrint() ? tagClassSheets : undefined) || '<p class="status">This bundle has no reports. Add some on the Options tab.</p>';
     setPageStyle();
   }
   // The paper: the first sheet decides the page (so the printout does not start with a blank page, which a named page on the very first sheet causes); a sheet of the other orientation gets its own named page.
@@ -1060,10 +1095,18 @@
   function bigCount() {
     if (!master) return 0;
     const b = bundleOf();
+    if (isClassPrint() && !validClassPrint()) return 0;
     if (!b) return sel.value === 'progressSheets' ? sheetCount(effectiveRoom()) : 0;
     return bundleItems(b).filter(i => i.report === 'progressSheets').reduce((s, i) => s + sheetCount(i.room || ''), 0);
   }
   function renderReport() {
+    if (classPrint && !isClassPrint()) closeClassPrint(false);
+    if (isClassPrint()) {
+      clearClassPages();
+      $('btnPrint').disabled = true;
+      if (!validClassPrint()) $('report').replaceChildren();
+    }
+    App.drawMyClassBar?.();
     if (locationReportQuarter?.report !== sel.value) locationReportQuarter = null;
     if (reportOptionsDialog.open) { reportOptionChanged(); return; }
     if (drawingBig) return;      // another change while it is being drawn: the drawing in progress picks up the pickers as they are now
@@ -1092,6 +1135,18 @@
     }
     const count = sheets.filter(sheet => !sheet.classList.contains('skip')).length;
     $('pageSum').textContent = !sheets.length ? 'No pages' : 'Pages to print: ' + (count === sheets.length ? 'all ' + count : count + ' of ' + sheets.length);
+    if (isClassPrint() && count) {
+      const included = sheets.filter(sheet => !sheet.classList.contains('skip'));
+      const totals = {}, seen = {};
+      included.forEach(sheet => { const id = sheet.dataset.binderReport; totals[id] = (totals[id] || 0) + 1; });
+      $('myClassPages').innerHTML = '<b>Included Class binder pages</b><ol>' + included.map(sheet => {
+        const id = sheet.dataset.binderReport;
+        seen[id] = (seen[id] || 0) + 1;
+        return '<li>' + classPrintLabels[id] + (totals[id] > 1 ? ' ' + seen[id] : '') + '</li>';
+      }).join('') + '</ol>';
+      $('myClassPages').hidden = false;
+    } else clearClassPages();
+    App.drawMyClassBar?.();
     $('btnPrint').disabled = !count;
     $('btnPrint').title = count ? '' : 'No pages selected to print.';
     if (selection && count) setTimeout(() => window.print(), 0);
@@ -1100,7 +1155,7 @@
     const group = $('oGroupSel'), room = $('oRoomSel'), kid = $('oKidSel');
     const books = $('oBooksSel').value;
     return [
-      !$('qWrap').hidden && (bundleOf() ? bundleQ : reportQuarter()),
+      !$('qWrap').hidden && (bundleOf() ? printQuarter() : reportQuarter()),
       !$('oShowLessons').hidden && $('oShowLessonsChk').checked && 'Lessons shown',
       !$('oRoom').hidden && (room.value || (!$('oBooks').hidden && 'All classes')),
       $('oRoom').hidden || !room.value ? !$('oGroup').hidden && group.selectedOptions[0]?.textContent : '',
@@ -1125,6 +1180,7 @@
   function reportOptionChanged() {
     if (!reportOptionsDialog.open) { renderReport(); return; }
     reportFiltersChanged = true;
+    if (isClassPrint()) { clearClassPages(); $('btnPrint').disabled = true; }
     const bundle = bundleOf();
     if (!bundle) configureReportControls(Reports.LIST.find(r => r.id === sel.value) || Reports.LIST[0]);
     $('reportPageOptions').textContent = 'The page list will update after you close Options.';
@@ -1184,7 +1240,7 @@
     $('btnPackSlides').hidden = true;
     $('packColoringSheets').hidden = true;
     syncQ();
-    rsub = subOf(sel.value); lastIn[rsub] = sel.value; applySub();      // the group follows the report (a report chosen from elsewhere, such as the To do page, opens in its own group)
+    rsub = subOf(sel.value); if (!isClassPrint()) lastIn[rsub] = sel.value; applySub();      // the group follows the report (a report chosen from elsewhere, such as the To do page, opens in its own group)
     const bk = Reports.bundlesOf(App.season).map(b => b.name).join('|') + '|' + (binderSel ? binderSel.name : ''); if (bk !== bundleKey) { bundleKey = bk; fillReportSel(); }      // another file, or the bundles were edited on Options
     $('bNote').textContent = ''; $('qLabel').textContent = 'Quarter'; const bundle = bundleOf();
     if (bundle) return renderBundle(bundle);
@@ -1221,6 +1277,7 @@
     open(view) {
       const def = Reports.LIST.find(r => r.id === view.report && !r.hidden);
       if (!def || ![...sel.options].some(o => o.value === def.id)) return Object.keys(view);
+      closeClassPrint(false);
       sel.value = def.id;
       locationReportQuarter = null;
       $('oKidSel').value = '';
@@ -1291,8 +1348,40 @@
     ks.value = o.kid || '';
     renderReport();
   };
+  function closeClassPrint(redraw = true) {
+    if (!classPrint) return;
+    const saved = classPrint, active = isClassPrint();
+    classPrint = null;
+    if (active) sel.value = saved.report;
+    fillReportSel();
+    $('oRoomSel').replaceChildren(new Option(saved.previousRoom, saved.previousRoom));
+    locationReportQuarter = saved.locationQuarter;
+    clearClassPages();
+    $('report').replaceChildren();
+    $('btnPrint').disabled = true;
+    $('lockAsk').hidden = true;
+    printAfterLock = null;
+    if (redraw && App.tab === 'reports') renderReport();
+  }
+  App.closeClassPrint = closeClassPrint;
+  App.openClassPrint = room => {
+    const current = App.myClass?.get();
+    if (!current || current.missing || current.room !== room) return;
+    if (!classPrint) classPrint = { report: sel.value, previousRoom: $('oRoomSel').value,
+      locationQuarter: locationReportQuarter, quarter: '' };
+    classPrint.room = room;
+    fillReportSel();
+    sel.value = classPrintId;
+    showTab('reports');
+  };
   App.showReport = id => { sel.value = id; showTab('reports'); };
-  $('oRoomSel').addEventListener('change', () => { psAuto = false; if (sel.value === 'progressSheets') psAll = $('oRoomSel').value === ''; });
+  $('oRoomSel').addEventListener('change', () => {
+    const room = $('oRoomSel').value;
+    App.syncMyClassRoom?.(room);
+    if (isClassPrint()) { classPrint.room = room; return; }
+    psAuto = false;
+    if (sel.value === 'progressSheets') psAll = room === '';
+  });
   $('oGroupSel').addEventListener('change', () => { $('oKidSel').value = ''; $('oRoomSel').value = ''; });
   sel.addEventListener('change', renderReport);
   ['oNoBookChk', 'oRoomSel', 'oOrderSel', 'oGroupSel', 'oKidSel', 'oBooksSel', 'oBlanksNum'].forEach(id => $(id).addEventListener('change', reportOptionChanged));
@@ -1303,8 +1392,8 @@
     if (pick) sel.value = pick.value; rsub = k; renderReport();
   });
   document.addEventListener('click', e => { const b = e.target.closest('.optsubs button[data-optsub]'); if (b) showTab(b.dataset.optsub); });
-  function syncQ() { const cur = bundleOf() ? bundleQ : reportQuarter(); document.querySelectorAll('#qWrap button[data-q]').forEach(b => { const on = b.dataset.q === cur; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); }
-  $('qWrap').addEventListener('click', e => { const b = e.target.closest('button[data-q]'); if (!b) return; if (bundleOf()) { bundleQ = b.dataset.q; syncQ(); reportOptionChanged(); return; } const q = $('sQuarter'); q.value = b.dataset.q; q.dispatchEvent(new Event('input', { bubbles: true })); syncQ(); });
+  function syncQ() { const cur = bundleOf() ? printQuarter() : reportQuarter(); document.querySelectorAll('#qWrap button[data-q]').forEach(b => { const on = b.dataset.q === cur; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); }
+  $('qWrap').addEventListener('click', e => { const b = e.target.closest('button[data-q]'); if (!b) return; if (bundleOf()) { if (isClassPrint()) classPrint.quarter = b.dataset.q; else bundleQ = b.dataset.q; syncQ(); reportOptionChanged(); return; } const q = $('sQuarter'); q.value = b.dataset.q; q.dispatchEvent(new Event('input', { bubbles: true })); syncQ(); });
   $('sQuarter').addEventListener('input', e => { const q = e.target.value.trim().toUpperCase(); if (/^Q[1-4]$/.test(q)) { setQuarter(q); reportOptionChanged(); renderRoster(); } });
   // The Roster tab's own quarter picker (flag 10) sets the same app-wide quarter as the Reports pills and the Color teams box, and they follow it.
   $('fQuarter').addEventListener('change', e => { setQuarter(e.target.value); $('sQuarter').value = settings.quarter; $('tQuarter').value = settings.quarter; syncQ(); renderRoster(); });
@@ -1315,7 +1404,8 @@
   // The binder pages (attendance sheets, team lists) are printed shortly before a quarter starts, which is when it should lock. Printing one for a quarter that is not locked asks first; it never locks silently.
   let lockQ = '';
   $('btnPrint').addEventListener('click', () => {
-    const b = bundleOf(), q = b ? bundleQ : reportQuarter(); lockQ = q;
+    if (isClassPrint() && (!validClassPrint() || $('myClassPages').hidden)) return;
+    const b = bundleOf(), q = b ? printQuarter() : reportQuarter(); lockQ = q;
     const TEAM_PAGES = ['attendance', 'teams', 'binderTeams'], binder = b ? (b.items || []).some(i => TEAM_PAGES.includes(i.report)) : TEAM_PAGES.includes(sel.value);      // pages that depend on a quarter's colors, the coaches' team list too
     if (App.season && binder && Teams.QUARTERS.includes(q) && TeamPlan.stateOf(App.season, calendar, q, App.today()) !== 'locked') {
       $('lockAskBody').innerHTML = '<h3>Lock ' + esc(q) + ' now?</h3><p>' + esc(q) + ' is not locked yet. Locking makes its team colors final, so the pages you print now match what is played. You can unlock it again on the Color teams tab.</p>' +
@@ -1563,6 +1653,7 @@
   // ---------- calendar tab ----------
   const calTouch = () => { App.changed(); renderCalStatus(); };
   const clubDay = () => App.season && Number.isInteger(App.season.config.clubDay) ? App.season.config.clubDay : 3;
+  App.clubDay = clubDay;
   function renderCalStatus() {
     const off = Calendar.offDays(calendar, clubDay()).length;
     $('calStatus').textContent = calendar.length ? calendar.length + ' dates' + (App.dirty() ? ' · UNSAVED CHANGES' : '') : 'No calendar loaded';

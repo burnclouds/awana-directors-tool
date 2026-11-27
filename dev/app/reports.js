@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['reports.js'] = '1.26.5';
+(this.AwanaVersions = this.AwanaVersions || {})['reports.js'] = '1.26.6';
 // Print reports. Each render(ctx) returns HTML; ctx = { master, settings, opts }.
 (function (root) {
   const M = root.Model || (typeof require !== 'undefined' ? require('./model.js') : null);
@@ -428,14 +428,14 @@
     const q = row && row.Quarter ? row.Quarter : (calendar || []).length ? '' : current;
     return q ? Q[Math.min(3, Q.indexOf(q) + 1)] : 'Q1';
   }
-  function runBundle(ctx, bundle, quarter) {
+  function runBundle(ctx, bundle, quarter, format = html => html) {
     // Before the quarter starts its pages are "as of its first night"; once it has started they show the color each child plays now (a move later in the quarter must not print on a binder reprinted mid-quarter).
     const first = firstNightOf(ctx.calendar, quarter, ctx.season), todayStr = ctx.today || new Date().toLocaleDateString('en-CA');
     const settings = Object.assign({}, ctx.settings, { quarter }), date = first && todayStr < first ? first : '', out = [];
     // "Planning Center data as of" goes only under the pages that carry Planning Center contact and medical data (the same pages as a single report), not under attendance sheets or team lists.
     const CONTACT = ['binderClass', 'binderAll', 'volunteers', 'photos'], asOf = html => ctx.master && ctx.master.pcAsOf ? html.replace(/<\/h2>/g, '</h2><p class="sub asof">Planning Center data as of ' + esc(ctx.master.pcAsOf) + '</p>') : html;
     (bundle.items || []).forEach(it => { const def = LIST.find(r => r.id === it.report); if (!def) return;
-      const h = def.render(Object.assign({}, ctx, { settings, opts: Object.assign({}, ctx.opts, { room: it.room || '', group: it.group || (def.opts && def.opts.includes('groupAll') ? '' : ctx.opts.group), date, asOfFirst: !!date, blanks: it.blanks || 0, books: it.books || '' }) })); out.push(CONTACT.includes(def.id) ? asOf(h) : h); });
+      const h = def.render(Object.assign({}, ctx, { settings, opts: Object.assign({}, ctx.opts, { room: it.room || '', group: it.group || (def.opts && def.opts.includes('groupAll') ? '' : ctx.opts.group), date, asOfFirst: !!date, blanks: it.blanks || 0, books: it.books || '' }) })); out.push(format(CONTACT.includes(def.id) ? asOf(h) : h, def.id)); });
     return out.join('');
   }
   function calendarChanges(ctx, candidate) {

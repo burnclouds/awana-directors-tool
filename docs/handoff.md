@@ -1,6 +1,6 @@
 # N3 release fixes
 
-The worktree is on `n-backlog-integration` at `13c1cfb`. The changes for the [release brief](superpowers/plans/2026-11-24-n3-release-fixes.md) are uncommitted.
+The worktree (folder `n-backlog-integration`) is on branch `playtest` at `2946cf0` (checked 2026-11-26; the older `13c1cfb` note is an ancestor of that HEAD). Release facts from the repository: `dev/app/index.html` and `deploy/app/index.html` are 1.51.21b, build 2026-11-23. `origin/main` (as this clone's ref stands; not fetched for this note) contains the 1.51.21b live build `b678106`, the 1.51.20 build `9fe16a1`, and the playtest build 1.51.21b-playtest.3 under `deploy/playtest/` (`ff445aa`, from `9a46d8f`). Not confirmed here: what GitHub Pages is serving now, and whether the names check was run for 1.51.21b. `git status` lists uncommitted changes that this note does not describe.
 
 - In-place Drive saves use a file ETag from Drive v2, verify the revision of downloaded content and retry a conditional write against a fresh head. The in-memory Drive test exercises a competing save, calendar review and the first accepted upload.
 - Drive and file merges share a per-date calendar review. The leader can export the open file while reviewing. Autosave waits for a decision, and the reviewed calendar enters the merge history.
@@ -77,3 +77,39 @@ Implemented the [N74 builder plan](superpowers/plans/2026-11-25-n74-channel-guar
 `sh -n make-deploy.sh` passed. The filtered runner, `sh dev/tools/run-tests.sh --node-only make-deploy`, passed all 20 builder checks in 6m31s with overlapping retries. `node dev/app/test/deploy-stamp.test.js` passed four checks. Both Node runs used temporary file-backed subprocess capture after the sandbox returned `EPERM` for ordinary capture. The disposable live output matched the pre-N74 build byte for byte. The deployment tree and N73 validator fingerprints matched their starting values. Browser verification and the full suite were skipped.
 
 The builder test exceeded the plan's roughly three-minute threshold in this environment and needs runtime review. After N73 is committed, add the live-only filename rule to `dev/app/test/deploy-contents.test.js` and run `AWANA_STRICT_DEPLOY=1 node dev/app/test/deploy-contents.test.js`. N74 remains open for that check. This checkpoint is uncommitted. Session usage figures were unavailable on 2026-11-25.
+
+## N79 runner classification, 2026-11-26
+
+Implemented the [N79 spec](superpowers/plans/2026-11-26-n79-runner-classification.md) in the `n-backlog-integration` worktree. There is no checkpoint commit for N79. The worker checks the exit code before reading the skip marker, and the regression uses a temporary invented fixture to verify a failure with exit code 1. The owner or planner will run `node dev/app/test/run-one-test-classification.test.js` and review the changes. Tests were skipped by request. No open implementation decisions. Five-hour and weekly usage readings were unavailable.
+
+## N89 playtest demo assets, 2026-11-26
+
+Implemented the ignore rules and both-channel deploy presence checks from the [N89 implementation plan](superpowers/plans/2026-11-26-n89-playtest-demo-impl-plan.md) on `playtest` at `2946cf0`. This checkpoint is uncommitted. Extra TEST files remain allowed under the existing name and fake rules (D-C). The seven approved pre-existing playtest assets are eligible for tracking. Their bytes match the tracked source and live copies as applicable, and their demo manifest and privacy scan counts match the master plan. The scoped status lists exactly seven untracked playtest assets alongside the owner's existing edits.
+
+Syntax and whitespace checks passed. All five synthetic blocked paths remain ignored. With `DEPLOY_CONTENTS_ROOT`, the validator reported `playtest: missing manifest.json` on an exported HEAD and passed both channels after overlaying the seven assets in scratch space. The focused subprocess suites, builder tests, staged-tree check, scratch rebuild and full suite remain pending. The owner can run `node dev/app/test/gitignore.test.js && node dev/app/test/deploy-contents.test.js` from the repository root and expect `3 passed, 0 failed` and `34 passed, 0 failed`.
+
+After the owner runs the names check and accepts the change, copy the main checkout's N89 entry into `BACKLOG.md` and record closure for 1.51.21b-playtest.3. The owner controls staging the seven assets with the rules and tests, and confirms live release timing before landing on `public`. Five-hour and weekly usage readings were unavailable on 2026-11-26.
+
+## N80 candidate build, 2026-11-26
+
+The approved [implementation plan](superpowers/plans/2026-11-26-n80-candidate-build-impl-plan.md) is implemented in the working tree on `playtest` at `2946cf0`. The changes are in `make-deploy.sh`, the two make-deploy test files, `deploy-contents.test.js`, and `service-worker-browser.test.js`. The build validates both channels in its candidate, takes a worktree-local lock, and uses a durable journal for the swap and the detached handoff append. The validator keeps the N89 checks and applies the approved playtest-only exception. A scratch collision check confirmed that a concurrently created empty target survives the refusal.
+
+Shell syntax passed. The builder suite passed 33 cases, the channel suite 13, the validator 47, and the stamp suite 4. The baseline changed the deploy snapshot in all three late-failure cases. Disabling rollback or recovery made the corresponding fault test fail in each disposable copy. Both channels matched baseline output paths, bytes, and stdout, and the playtest build preserved the live app and redirect. The worktree deploy fingerprint matched before and after.
+
+The service-worker fixture built successfully, then browser setup stopped at `Error: listen EPERM: operation not permitted 0.0.0.0`. Browser verification remains pending. Run that test where Playwright can open its local listener, then add the one-line `AGENTS.md` and `README.md` updates as the plan specifies. The consolidated log is `/tmp/awana-n80.log`.
+
+The five-hour and weekly Codex usage readings and reset times were unavailable at the 2026-11-26 16:30 EST checkpoint. No local checkpoint commit.
+
+## N86 save receipt, 2026-11-26
+
+Stage 3 is implemented in the working tree on `playtest` at `2946cf0`, with no checkpoint commit. The [implementation plan](superpowers/plans/2026-11-26-n86-save-receipt-impl-plan.md) and [master plan](superpowers/plans/2026-11-26-n86-save-receipt-master-plan.md) describe the open backlog item. `dev/app/save-receipt.js` counts changes in the JSON passed to the save. `app.js`, `app-season.js` and `app-drive.js` report destinations and keep the check in memory. Download again sends the current snapshot as a dated copy and preserves pending edits. The Drive File menu copy also preserves pending edits.
+
+Focused Node results were 7/0 for save-receipt, 5/0 for save-outcome, 11/0 for playtest-channel, 5/0 for drive-errors, 6/1 for backlog-open-items, 5/0 for versions, and 47/0 for deploy-contents. The backlog failure is the expected N86 check passing while the item remains in `OPEN`. Browser test syntax passed for save-receipt, drive-autosave and drive-inplace. Browser execution, shared-flow browser regressions and manual checks remain unverified. The next step is Stage 4 review and browser verification in a normal terminal, followed by backlog closure after acceptance.
+
+The five-hour and weekly Codex usage readings and reset times were unavailable at the 2026-11-26 17:26 EST checkpoint.
+
+## N85 Tonight and My class, 2026-11-26
+
+Implemented the [N85 implementation plan](superpowers/plans/2026-11-26-n85-tonight-class-impl-plan.md) on `playtest` at `48eed0f`. The changes are uncommitted. The Tonight strip opens the kept class on Attendance for a meeting night and on Sign-offs for Cancelled or No club nights. Attendance and Person share page-memory class and night context, and Reports previews the standard Class binder with an ordered list of included sheets. The list includes emergency, medical and photos. An accepted file change, merge or new data file clears the context.
+
+The focused `club-night-rule` filter passed six cases with zero failures. JavaScript syntax and scoped whitespace checks passed. The new `tonight-class-browser.test.js` and the plan's browser regressions await a normal terminal with Playwright. Mike's decisions are reflected in the implementation. The next step is browser verification and Stage 4 review. The five-hour and weekly usage readings and reset times were unavailable at this checkpoint.
