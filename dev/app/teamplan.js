@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['teamplan.js'] = '1.9.3';
+(this.AwanaVersions = this.AwanaVersions || {})['teamplan.js'] = '1.9.4';
 // The year plan for color teams: which quarters are locked, ready to lock or projected, which colors are pins, and (later tasks) the projection engine.
 //
 // What is stored (season.config.teamPlan, left out of the file while empty so older files and older apps are untouched):

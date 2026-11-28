@@ -213,15 +213,26 @@ async function main() {
       await download(page);
       const size = await page.locator('#saveReceipt').evaluate(strip => {
         const message = strip.querySelector('[role="status"]');
+        const style = getComputedStyle(strip);
+        const lineHeight = parseFloat(getComputedStyle(message).lineHeight);
+        const actions = [...strip.querySelectorAll('button:not([hidden])')];
+        const actionMinHeight = Math.max(...actions.map(button => parseFloat(getComputedStyle(button).minHeight)));
+        const verticalSpace = ['rowGap', 'paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth']
+          .reduce((total, property) => total + parseFloat(style[property]), 0);
         return {
           width: document.documentElement.scrollWidth, textHeight: message.getBoundingClientRect().height,
-          lineHeight: parseFloat(getComputedStyle(message).lineHeight) || 19,
-          rowsHeight: strip.getBoundingClientRect().height,
-          buttons: [...strip.querySelectorAll('button:not([hidden])')].map(button => button.getBoundingClientRect().toJSON())
+          lineHeight, rowsHeight: strip.getBoundingClientRect().height,
+          oldLimit: lineHeight + 54, twoRowLimit: lineHeight + actionMinHeight + verticalSpace,
+          buttons: actions.map(button => button.getBoundingClientRect().toJSON())
         };
       });
       assert(size.width <= 390);
-      assert(size.textHeight <= size.lineHeight + 1 && size.rowsHeight <= size.lineHeight + 54);
+      assert(size.textHeight <= size.lineHeight + 1);
+      assert(size.rowsHeight <= size.twoRowLimit,
+        `390px viewport: receipt is ${size.rowsHeight}px tall (computed limit ${size.twoRowLimit}px, old limit ${size.oldLimit}px)`);
+      assert(size.buttons.length > 0, 'receipt actions are visible');
+      assert(Math.max(...size.buttons.map(button => button.top)) < Math.min(...size.buttons.map(button => button.bottom)),
+        'receipt actions occupy one row');
       assert(size.buttons.every(button => button.height >= 44 && button.width >= 44 && button.right <= 390));
     }, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }));
 

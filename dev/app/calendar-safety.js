@@ -332,7 +332,6 @@
       (blocks.length > 8 ? ' and ' + (blocks.length - 8) + ' more' : '');
   }
 
-  // BEGIN PLAYTEST
   function cancellationSummary(season, before, after, index, today, nameOf = id => id) {
     const row = before[index], date = row.Date;
     const cancelling = Calendar.stateOf(after[index]) === 'cancelled';
@@ -415,10 +414,7 @@
       label: (cancelling && activity.recorded ? 'Calendar note' : title) + ' · ' + date
     };
   }
-  // END PLAYTEST
   const api = { activityAt, noteImpact: Season.recordedNightActivity, noticeText, inspect, compare, correctionImpact, propose, mergeConflicts, reviewDates, reviewedCalendar, summary };
-  // BEGIN PLAYTEST
   api.cancellationSummary = cancellationSummary;
-  // END PLAYTEST
   if (typeof module !== 'undefined') module.exports = api; else root.CalendarSafety = api;
 })(this);

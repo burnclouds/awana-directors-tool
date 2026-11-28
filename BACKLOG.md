@@ -27,6 +27,9 @@ Each item in this section has a publication note directly below it. Use `<!-- pu
 
 See the [unified implementation and test plan](docs/superpowers/plans/2026-11-23-unified-open-backlog-plan.md) for dependencies, sequencing and verification across the five open items.
 
+- [ ] **N91. Volunteer list by assignment or group. P3, proposed.** Keep a list of volunteers sorted by assignment or group, for printing and for the director's use. It lists adult contact details. Volunteer data gets the same privacy review as child data: which fields, who may see or print it, and whether contact details appear on paper. Not part of N87. Stage: 1 master plan (Opus, privacy) after the owner's decision on scope.
+  <!-- publish: private -->
+
 - [ ] **N3. Make a club calendar in the app, with no Excel or CSV import.** PAUSED 2026-11-18 by Mike: work the printables first (N8 and anything else on paper), then come back to this. A quick way to create and print the calendar: pick the club day (day of week), the first and last club night, then edit any night by hand (theme, no club, event, end of quarter), with holiday detection. The calendar maker and calendar safety plans are linked from the unified plan. Example: the club's Excel calendar sheet (Mike's screenshot of 2026-11-18).
   <!-- publish: Club calendar builder | Large, 2–4 days. Generate club nights, handle holidays and exceptions, and support editing and printing. Paused while print work is underway. -->
 
@@ -52,9 +55,9 @@ See the [unified implementation and test plan](docs/superpowers/plans/2026-11-23
   <!-- publish: private -->
   - Stage, 2026-11-25. Builder and callers implemented. The live-only CI content check follows the N73 commit. Verification uses `make-deploy.test.js` and `deploy-stamp.test.js`.
 
-- [ ] **N86. Save receipt and saved-copy check. P1.** At save time show a compact receipt: destination type, time, unsaved drafts, and the outcome the app can establish. A browser download cannot confirm where the file landed, so offer **Check saved copy**: the leader picks the downloaded file and the app checks the club year and change count in memory, without storing anything. A cancelled picker keeps the unsaved state. Acceptance: download, picker cancel, Drive refusal and the playtest sibling-copy case. Estimate 3–5 days.
+- [x] **N86. Save receipt and saved-copy check. P1.** Closed 2026-11-26 on playtest (48eed0f). At save time show a compact receipt: destination type, time, unsaved drafts, and the outcome the app can establish. A browser download cannot confirm where the file landed, so offer **Check saved copy**: the leader picks the downloaded file and the app checks the club year and change count in memory, without storing anything. A cancelled picker keeps the unsaved state. Acceptance: download, picker cancel, Drive refusal and the playtest sibling-copy case. Estimate 3–5 days.
+  <!-- publish: Save receipt and saved-copy check | After a save, show where the file went and let the leader check a downloaded copy in memory before relying on it. -->
   - **Stage:** 3 implementation and focused tests. Stage 4 owns review and closure.
-  <!-- publish: Save receipt and saved-copy check | After saving, show where the file went and let the leader confirm a downloaded copy opens with the right club year and changes. -->
 
 The 2026-11-21 screenshot references are filenames in the local, Git-ignored `backlog screeshots/` folder.
 

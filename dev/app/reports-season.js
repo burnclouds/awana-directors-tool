@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['reports-season.js'] = '1.37.3';
+(this.AwanaVersions = this.AwanaVersions || {})['reports-season.js'] = '1.37.4';
 // Print reports built from the season file. Added to Reports.LIST; ctx = { master, settings, calendar, season, opts }.
 // opts: group ('Sparks' | 'T&T' | 'Cubbies' | 'Puggles'), kid (Unique ID or ''), room.
 (function (root) {
@@ -99,11 +99,18 @@
     if (!blank) { Season.completedBlocks(s, id, g).forEach(b => b.awards.forEach(a => L.earned.set(a, { date: b.date, noDate: b.noDate }))); Season.completionAwards(s, id, g).forEach(x => L.earned.set(x.award, { date: x.date, noDate: false })); }
     const jewels = !blank && g === 'Sparks' ? Season.sparkJewels(s, id, ctx.calendar).filter(j => j.book === book) : [];
     jewels.forEach(j => L.earned.set(book + ' Blue Jewel ' + j.n, { date: j.date, noDate: false }));
+    const progress = opts?.progress;
+    const awardState = name => recState(L, name);
     const rows = [], revRows = [];      // N12: a jewel's review rows are collected and printed after the last jewel, not under each jewel
     const addBlock = (b, scope) => {
       const shown = blank ? {} : Season.signsShown(s, id, scope), nds = blank ? [] : Season.noDateSigns(s, id, scope), code = scope === 'common' ? '' : scope, names = b.awards.filter(a => a !== NO_AWARD).map(a => fillName(a, code, emblem));
       const mine = []; [{ keys: b.items, rev: false }].concat((b.review || []).length ? [{ keys: b.review, rev: true }] : []).forEach(sg => chunk4(sg.keys).forEach((ks, ci) => {
-        const row = newRow(b.key), n = ks.length; row.boxes = ks.map((i, k) => { const key = b.key + '.' + i; return soCell(b.single ? '' : sg.rev ? ci * 4 + k + 1 : i, shown[key], nds.includes(key), sg.rev); }).join('') + (n < 4 ? '<td class="nb" colspan="' + (4 - n) + '"></td>' : '');
+        const row = newRow(b.key), n = ks.length;
+        row.boxes = ks.map((i, k) => {
+          const key = b.key + '.' + i, date = shown[key], noDate = nds.includes(key);
+          if (progress && (date || noDate)) progress.recorded = true;
+          return soCell(b.single ? '' : sg.rev ? ci * 4 + k + 1 : i, date, noDate, sg.rev);
+        }).join('') + (n < 4 ? '<td class="nb" colspan="' + (4 - n) + '"></td>' : '');
         mine.push({ row, rev: sg.rev }); }));
       const e0 = mine.filter(m => !m.rev).length, r1 = mine.length - e0;
       const secN = g === 'Sparks' && /^[RG]J\d$/.test(b.key) ? t.perBook.filter(x => /^[RG]J\d$/.test(x.key)).findIndex(x => x.key === b.key) + 1 : 0, nameOf = secN ? 'Section ' + secN : b.label, reviewOf = secN ? 'Review ' + secN : b.key + ' review';      // N56: the left labels are Section 1 to 8 and Review 1 to 8
@@ -111,12 +118,12 @@
       else { mine[0].row.name = '<td class="nm" rowspan="' + mine.length + '"><b>' + esc(nameOf) + '</b></td>'; mine.slice(1).forEach(m => { m.row.name = ''; }); }
       if (names.length) { mine[0].row.br = '<td class="br" rowspan="' + e0 + '"></td>'; mine.slice(1, e0).forEach(m => { m.row.br = ''; }); }
       const wing = g === 'Sparks' ? names.find(a => /Pilot Wing$/.test(a)) : '', mate = wing && names.length === 2 ? names.find(a => a !== wing) : '';
-      if (mate) { mine[0].row.rail = awardTds('Wings/' + railName(mate, code, emblem), combineState(recState(L, wing), recState(L, mate)), e0); mine.slice(1, e0).forEach(m => { m.row.rail = ''; }); }      // N56: Wings/Red 1
-      else if (names.length === 1) { mine[0].row.rail = awardTds(railName(names[0], code, emblem), recState(L, names[0]), e0); mine.slice(1, e0).forEach(m => { m.row.rail = ''; }); }
-      else names.forEach((nm, j) => { if (mine[j]) mine[j].row.rail = awardTds(railName(nm, code, emblem), recState(L, nm), 1); });
+      if (mate) { mine[0].row.rail = awardTds('Wings/' + railName(mate, code, emblem), combineState(awardState(wing), awardState(mate)), e0); mine.slice(1, e0).forEach(m => { m.row.rail = ''; }); }      // N56: Wings/Red 1
+      else if (names.length === 1) { mine[0].row.rail = awardTds(railName(names[0], code, emblem), awardState(names[0]), e0); mine.slice(1, e0).forEach(m => { m.row.rail = ''; }); }
+      else names.forEach((nm, j) => { if (mine[j]) mine[j].row.rail = awardTds(railName(nm, code, emblem), awardState(nm), 1); });
       mine.forEach(m => { m.row.rv = m.rev; (m.rev ? revRows : rows).push(m.row); });
     };
-    const textRow = (key, label, text, award) => { const r = newRow(key); r.name = '<td class="nm"><b>' + esc(label) + '</b></td>'; r.boxes = '<td class="txt" colspan="4">' + esc(text) + '</td>'; if (award) r.rail = awardTds(recName(award, book, emblem), recState(L, award), 1); rows.push(r); };
+    const textRow = (key, label, text, award) => { const r = newRow(key); r.name = '<td class="nm"><b>' + esc(label) + '</b></td>'; r.boxes = '<td class="txt" colspan="4">' + esc(text) + '</td>'; if (award) r.rail = awardTds(recName(award, book, emblem), awardState(award), 1); rows.push(r); };
     if (common) t.common.forEach(b => addBlock(b, 'common'));
     t.perBook.forEach(b => addBlock(b, book));
     revRows.forEach(r => rows.push(r));
@@ -127,7 +134,7 @@
     if (g === 'Sparks') {      // Blue Jewels: four cells in two rows (earned from nights present; then Given)
       const weeks = Season.blueJewelRequirements(s, ctx.calendar || [], blank ? undefined : id), r1 = newRow('BJ'), r2 = newRow('BJ'); r1.name = '<td class="nm"><b>Blue Jewels</b></td>'; r2.name = '<td class="nm rvn">given</td>';
       r1.boxes = r2.boxes = '';
-      [1, 2, 3, 4].forEach(n => { const j = jewels.find(x => x.n === n), nm = book + ' Blue Jewel ' + n, st = recState(L, nm);
+      [1, 2, 3, 4].forEach(n => { const j = jewels.find(x => x.n === n), nm = book + ' Blue Jewel ' + n, st = awardState(nm);
         r1.boxes += '<td class="bj"><i class="n">' + n + ' · ' + esc(String(j?.threshold ?? weeks[n - 1] ?? '?')) + ' nights</i><span class="v">' + (j ? esc(mdyFull(j.date)) : '') + '</span></td>';
         r2.boxes += '<td class="so bg' + (st.state === 'earned' ? ' e' : '') + '"><i class="n">' + n + '</i><span class="ini"></span>' + LABELS + '<span class="dt">' + (st.state === 'given' ? esc(mdyFull(st.date)) : st.state === 'nodate' ? '✓' : '') + '</span></td>'; });
       rows.push(r1, r2);
@@ -150,18 +157,16 @@
   }
   // One page: the child's name, class and club year as the title, then the record body. The Progress Sheets report prints the current book.
   function recordSheet(ctx, p, book, opts) {
-    // BEGIN PLAYTEST
     const cancelled = R.cancelledDates(ctx);
     if (cancelled.length) {
       return '<section class="sheet portrait rec punch"><h2>' + esc(M.fullName(p) + ' — ' + M.room(p) + ' · ' + ctx.season.year) +
         '</h2>' + recordBody(ctx, p, book, opts) + cancelledNotice(cancelled) + '</section>';
     }
-    // END PLAYTEST
     return '<section class="sheet portrait rec punch"><h2>' + esc(M.fullName(p) + ' — ' + M.room(p) + ' · ' + ctx.season.year) + '</h2>' + recordBody(ctx, p, book, opts) + '</section>';
   }
   // N57: a blank sheet for a class: the class and the club year are printed, the name and the book are written in, nothing else is filled.
-  function blankSheet(ctx, room) {
-    return '<section class="sheet portrait rec punch"><h2>' + esc('______________ \u2014 ' + room + ' \u00b7 ' + ctx.season.year) + '</h2>' + recordBody(ctx, null, '', { blank: true, group: M.groupOf(room) }) + '</section>';
+  function blankSheet(ctx, room, opts) {
+    return '<section class="sheet portrait rec punch"' + (opts?.packet ? ' data-blank-form="true"' : '') + '><h2>' + esc('______________ \u2014 ' + room + ' \u00b7 ' + ctx.season.year) + '</h2>' + recordBody(ctx, null, '', { blank: true, group: M.groupOf(room) }) + '</section>';
   }
   // The books a child has started (the handbook's book first, then every book with a sign-off), for the "every book" choice; a child with none gets one page for the current book.
   function startedBooks(ctx, p) { const books = Season.booksStarted(ctx.season, idOf(p), M.groupOf(M.room(p))); return books.length ? books : ['']; }
@@ -231,13 +236,10 @@
   }
 
   // ---------- dates attended, by class: one row per child, the nights they were marked present (attendance mark 'a') ----------
-  // BEGIN PLAYTEST
   const cancelledNotice = dates => '<p class="sub">Cancelled club nights: ' + dates.map(d => esc(paper(d))).join(', ') + '</p>';
-  // END PLAYTEST
   function attendDates(ctx) {
     const { master, season, calendar, opts } = ctx; if (!season) return need;
     const g = opts.group || 'Sparks', kids = inGroup(master, g).filter(p => !opts.room || M.room(p) === opts.room), nights = Season.heldNights(season, calendar || season.calendar || []);      // club nights only, the same rule as every total (an Event date with a present mark is not a night)
-    // BEGIN PLAYTEST
     const cancelled = R.cancelledDates(ctx);
     if (cancelled.length) {
       const closed = new Set(cancelled);
@@ -251,7 +253,6 @@
       return sheet('Dates attended — ' + (opts.room || g), cancelledNotice(cancelled) +
         R.table(['Name', 'Class', 'Nights', 'Dates attended'], rows, 'wrap'), 'landscape');
     }
-    // END PLAYTEST
     const rows = kids.map(p => { const id = idOf(p), got = nights.filter(d => ((season.attendance[d] || {})[id] || {}).a);
       return [esc(M.fullName(p)), esc(M.room(p)), String(got.length), got.length ? got.map(d => esc(paper(d))).join(', ') : '<span class="status">none yet</span>']; });
     const body = rows.length ? R.table(['Name', 'Class', 'Nights', 'Dates attended'], rows, 'wrap') : '<p class="empty">No children in ' + esc(g) + '.</p>';

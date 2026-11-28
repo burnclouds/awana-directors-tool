@@ -18,6 +18,7 @@ code=$?
 last=$(grep -E '[0-9]+ passed, [0-9]+ failed' "$out/$f.log" | tail -1)
 if [ "$code" != 0 ]; then
   status=FAIL; detail="exit $code $last"
+  [ -n "$keep" ] && cp "$out/$f.log" "$keep/$f.log"      # kept so the failure can be identified after the run
 elif grep -q 'SKIP: needs real files' "$out/$f.log"; then
   status=SKIP; detail="needs real files"
 else

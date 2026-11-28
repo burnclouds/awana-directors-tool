@@ -735,6 +735,20 @@ table.tg select.tgsel.tgproj { background-color:var(--panel); color:var(--ink); 
 [data-myclass] { max-width:100%; }
 .tonightstrip button, .myclassbar button { min-height:32px; max-width:100%; white-space:normal; overflow-wrap:anywhere; }
 #myClassPages ol { margin-top:4px; }
+#coverPicker { margin:8px 12px; }
+#coverPicker .cover-controls { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin:4px 0; }
+#coverPicker .cover-controls[hidden], #coverPicker label[hidden] { display:none; }
+#coverPicker fieldset { min-width:0; }
+#coverPicker label, #coverPicker summary { overflow-wrap:anywhere; }
+#coverPicker label { display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px; }
+#coverPicker select { max-width:100%; }
+#coverEmergencyChoices > div { margin:4px 0; }
+#coverPicker p:empty { display:none; }
+@media (max-width:600px) {
+  #coverPicker button, #coverPicker select, #coverPicker label, #coverPicker summary,
+  #btnCoverPacket, .tonightstrip [data-tonight="cover"] { min-height:44px; }
+  #coverPicker summary { align-content:center; }
+}
 @media (max-width: 760px) {
   .tonightstrip button, .myclassbar button, [data-myclass] { min-height:44px; min-width:44px; }
 }

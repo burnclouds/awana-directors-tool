@@ -233,6 +233,11 @@ NODE_PATH=<dir with playwright> node test/update-autosave-browser.test.js   # ve
 NODE_PATH=<dir with playwright> node test/splash-update-check-browser.test.js   # the start screen's version line checks for updates and says what it found (latest, newer with Update now, unreachable)
 node test/deploy-stamp.test.js                # make-deploy.sh stamps ?v=<version> on the published page and still refuses an unbumped change
 node test/make-deploy.test.js                 # make-deploy.sh checks release IDs and privacy in temporary copies
+node test/make-deploy-transaction.test.js     # make-deploy.sh candidate validation and rollback in temporary copies
+node test/make-deploy-transaction-2.test.js   # make-deploy.sh recovery after failed or killed renames in temporary copies
+node test/make-deploy-transaction-3.test.js   # make-deploy.sh swap renames and TERM handling in temporary copies
+node test/make-deploy-transaction-4.test.js   # make-deploy.sh recovery journals, orphans, published commits and cleanup in temporary copies
+node test/make-deploy-transaction-5.test.js   # make-deploy.sh sync failures, locking and first deployment in temporary copies
 node test/make-deploy-channel.test.js         # make-deploy.sh checks channels, scratch and detached builds in temporary copies
 node test/anonymizer-atomic.test.js           # the anonymizer writes its files only when every check passes (on the TEST data; the real-file test is anonymized-data.test.js), and stops on any key it does not know
 NODE_PATH=<dir with playwright> node test/pc-capture-browser.test.js   # the import keeps every column and row through save and reopen, is one History entry (one undo step), the same export twice changes nothing, an export opened before a data file is applied after it as its own entry
@@ -384,6 +389,13 @@ NODE_PATH=<dir with playwright> node test/not-awards-browser.test.js     # N23 o
 NODE_PATH=<dir with playwright> node test/announce-list-browser.test.js  # N29: the Announce page prints the club-night list
 NODE_PATH=<dir with playwright> node test/tnt-extra-credit-browser.test.js  # N32: the Silver and Gold heading on a T&T progress page
 NODE_PATH=<dir with playwright> node test/sticky-headers-browser.test.js   # sticky headers on the report tables, no horizontal scroll
+node test/cover-packet.test.js              # substitute packet page selection, order and ordinary report compatibility
+NODE_PATH=<dir with playwright> node test/cover-packet-browser.test.js   # substitute packet preview, printing and session safety
+node test/save-receipt.test.js              # count saved changes and compare the saved copy
+NODE_PATH=<dir with playwright> node test/save-receipt-browser.test.js   # save receipt and saved-copy checks
+node test/save-outcome.test.js              # local save outcomes and download fallback
+NODE_PATH=<dir with playwright> node test/tonight-class-browser.test.js  # Tonight, My class and the Class binder
+node test/run-one-test-classification.test.js   # a failed test that prints the skip marker is still a failure
 node test/reports-season.test.js <export.csv> <calendar.csv> <season.json>
 NODE_PATH=<dir with playwright> node test/browser.test.js <export.csv> <calendar.csv> <season.json> <old-master.csv>   # real Chromium, optional
 # (the one-time migration tools and tests, migrate.test.js and migrate-db.test.js, are retired: see dev/retired/migration/README.md)
@@ -398,7 +410,7 @@ NODE_PATH=<dir with playwright> node test/browser.test.js <export.csv> <calendar
 5. Hard-refresh the page. The splash screen and the header show the version; the Debug tab shows every file's version and date.
 6. **After a deploy, update the private version history artifact.** Publish the same history file with the Artifact tool to the private link https://claude.ai/artifact/DSVoBfFjNvpxf1WcYdeyT5 (only the owner can open it until shared).
 
-Script load order matters and is enforced by `versions.test.js`: `csv, info, model, planning-center, planning-center-identity, pc-registrations, calendar, rotation, teams, catalog, season, datamerge, flagtrail, location-code, teamplan, calendar-safety, pace, signoff-review, intake, check, validate, todo, reports, reports-season, slides, stats, store, app, app-ask, app-season, app-calendar-maker, app-person, app-signoff-review, app-todo, app-teamgrid, app-stats, app-store, app-options, app-update, app-sw, app-info, app-flagpop, app-help, app-trail, app-merge, app-flagmode, app-flagmarks, app-tools, app-search, app-topbar`, then the optional Drive files `drive-config, drive, app-drive`.
+Script load order matters and is enforced by `versions.test.js`: `csv, info, model, planning-center, planning-center-identity, pc-registrations, calendar, rotation, teams, catalog, season, datamerge, flagtrail, location-code, teamplan, calendar-safety, pace, signoff-review, intake, check, validate, todo, reports, reports-season, slides, stats, store, save-receipt, app, app-ask, app-season, app-calendar-maker, app-person, app-signoff-review, app-todo, app-teamgrid, app-stats, app-store, app-options, app-update, app-sw, app-info, app-flagpop, app-help, app-trail, app-merge, app-flagmode, app-flagmarks, app-tools, app-search, app-topbar`, then the optional Drive files `drive-config, drive, app-drive`.
 
 ## Known open items
 

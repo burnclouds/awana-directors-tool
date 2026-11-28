@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-season.js'] = '1.99.10';
+(this.AwanaVersions = this.AwanaVersions || {})['app-season.js'] = '1.99.11';
 // Season tabs: Attendance, Games, Awards, Progress, History. Talks to app.js through window.App.
 // The data JSON is the only file we write: season records, roster extras, calendar and rotation. Every edit goes through touchSeason().
 (function () {
@@ -27,7 +27,7 @@
   }
   // Take the current state as the starting point without logging it or marking anything unsaved (opening a file, refreshing from the export).
   function rebase() { syncData(); snap = season ? Season.snapshot(season) : null; }
-  function clearReceipt() { fileGeneration++; App.saveReceipt.clear(); }
+  function clearReceipt() { fileGeneration++; App.closeCoverPacket?.('file'); App.saveReceipt.clear(); }
   function setSeason(s, opts) { if (!opts?.refresh) { clearReceipt(); clearMyClass('file'); } seq++; season = s; App.season = s; draftTab = ''; draftStarted = null; pendingEdits = []; dirty = false; edits = 0; unsavedSince = null; savedAt = null; undo.length = redo.length = 0; App.loadData(s, opts); rebase();
     // An export opened earlier this session is applied AFTER the opened file is the starting point, so the import is its own History entry against that file (R17), never absorbed or logged against the previous file.
     if (App.pendingReapply) { const re = App.pendingReapply; App.pendingReapply = null; App.reapplyExport(re.text, re.name); }
@@ -74,14 +74,18 @@
   }
   // True when it is fine to carry on right now (nothing pending). When changes are pending it returns false ("stay here") and asks in the app's dialog; the answer re-runs the action that was asked for (`again`):
   // Apply and continue, Discard and continue, or Stay here. A caller with no `again` just gets the false and a message (UX-20: the dialog is asynchronous, so the answer cannot be waited for).
-  function resolveDraft(again) {
+  function resolveDraft(again, stillCurrent) {
     if (!draftTab) return true;
     const n = draftChanges().length;
     if (!n) { discardDraft(); return true; }
     const tab = DRAFT_TABS[draftTab];
     if (typeof again !== 'function') { App.flash('The ' + tab + ' tab has ' + n + ' change' + (n === 1 ? '' : 's') + ' you have not applied yet. Apply or discard them first.', 'warn'); return false; }
     App.ask.choose('The ' + tab + ' tab has ' + n + ' change' + (n === 1 ? '' : 's') + ' that you have not applied yet.', { title: 'Unapplied changes', buttons: [{ id: 'apply', label: 'Apply and continue', primary: true }, { id: 'discard', label: 'Discard and continue', danger: true }, { id: 'stay', label: 'Stay here' }], cancel: 'stay' })
-      .then(id => { if (id === 'apply') { applyDraft(); again(); } else if (id === 'discard') { discardDraft(); drawDraftBar(); again(); } });
+      .then(id => {
+        if (stillCurrent && !stillCurrent()) return;
+        if (id === 'apply') { applyDraft(); again(); }
+        else if (id === 'discard') { discardDraft(); drawDraftBar(); again(); }
+      });
     return false;
   }
   App.resolveDraft = resolveDraft;
@@ -333,10 +337,10 @@
     });
   };
   function openParsed(s, fixed, opts) {
-    setSeason(s, opts?.refresh ? { refresh: true } : undefined); App.seasonSource = { season: s, text: openingText }; if (App.applyStartTab) App.applyStartTab();
+    setSeason(s, opts?.refresh ? { refresh: true } : undefined); App.seasonSource = { season: s, text: openingText }; if (App.applyStartTab && !(opts?.refresh && App.isCoverPacketOpen?.())) App.applyStartTab();
     if (fixed) { markEdit('Corrected file dates'); status(); App.updateStatus(); }                // the repaired copy is not on disk yet
     // An older season-only file has no roster, colors or calendar of its own; say so instead of leaving empty tabs unexplained.
-    if (!Object.keys(season.roster.people).length && !(App.master && App.master.people.length)) App.ask.alert('This is an older season-only data file: it holds attendance, games and awards, but no roster, color teams, calendar or rotation.\n\nOpen your newest awana-…-yyyymmdd-hhmmss.json instead (it has everything), or add a Planning Center export now to supply the roster.');
+    if (!(opts?.refresh && App.hasCoverPacket?.()) && !Object.keys(season.roster.people).length && !(App.master && App.master.people.length)) App.ask.alert('This is an older season-only data file: it holds attendance, games and awards, but no roster, color teams, calendar or rotation.\n\nOpen your newest awana-…-yyyymmdd-hhmmss.json instead (it has everything), or add a Planning Center export now to supply the roster.');
   }
   // Save the data file the way the Save button does (the computer, or Drive in the chosen style). Resolves true when it was sent, false when it was not (cancelled, no year, a held draft).
   // opts.auto is the automatic save: it never asks anything (no club year, no Planning Center warning) and skips a file with a draft waiting to be applied.
@@ -813,7 +817,11 @@
   }
   const eoy = (p, award) => Season.isEndOfYear(season, grpOf(p), award);
   // An award's type, for the filter: see typeOf above. The next club night on or after today (awards are announced at the next opening); else the latest night there is.
-  function nextNight() { const n = nightList().map(x => x.date), t = App.today(); return n.find(d => d >= t) || n[n.length - 1] || ''; }
+  function nextNight(n = nightList().map(x => x.date)) {
+    return n.find(d => d >= App.today()) || n[n.length - 1] || '';
+  }
+  const coverNights = () => [...new Set(App.calendar.filter(Calendar.countsNight).map(r => r.Date))]
+    .filter(date => App.calendar.some(r => r.Date === date && Calendar.isNight(r))).sort();
   const tally = items => { const t = {}; items.forEach(i => { const k = Season.baseAward(season, i.award); t[k] = (t[k] || 0) + 1; }); return Object.keys(t).sort().map(a => t[a] + ' &times; ' + esc(a)).join(', '); };
   const nameCell = p => esc(Model.fullName(p));
   // On the Hand out and Ceremony lists a name opens that child's Progress sub-tab on the Person tab, where Given is entered.
@@ -1613,7 +1621,9 @@
     quarterNow, flagsChanged: () => { App.onRefresh.forEach(f => f()); const t = App.tabs && App.tabs[App.tab]; if (t && App.tab !== 'todo') t(); if (App.updateTodoBadge) App.updateTodoBadge(); }, addNote: text => { Season.addFlag(season, { level: 'general', note: text }); touchSeason(); }, nightList, quarterOf, markCols: MARK_COLS,
     awardsToGive: () => App.master && season ? toGive(giveKids(), App.today()) : [],
     awardsToAnnounce: () => App.master && season ? giveKids().reduce((n, p) => n + announceDue(p, Model.groupOf(Model.room(p)), App.today()).length, 0) : 0,      // earned and not announced yet: the number on the Awards tab
-    nextNight, nightLabel,
+    nextNight: () => nextNight(), nightLabel,
+    coverContext: { generation: () => fileGeneration, rooms: classRooms, nights: coverNights,
+      next: nextNight, dateLabel: myClassNightLabel, closedLabel },
     // From a child's Awards tab: open the Awards tab on the Announce page for the child's class (and the slide pictures if asked).
     awardsFor: (id, slide) => { const p = personOf(id); if (!p) return; ui.awSub = 'announce'; ui.awGroup = grpOf(p); ui.awRoom = Model.room(p); ui.awType = ''; App.showTab('awards'); if (slide) $('btnAwImages').click(); },
     // Open a child's Progress sub-tab on the Person tab (the Progress tab no longer exists).

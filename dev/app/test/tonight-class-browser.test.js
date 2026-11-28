@@ -1,5 +1,6 @@
 // N85: Tonight's class, attendance and sign-offs, and the standard Class binder. Invented TEST data only.
 const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path');
+require('./lib/app-dialogs'); // This test drives the app dialogs directly.
 const { chromium } = require('playwright');
 const app = path.join(__dirname, '..'), fixtures = path.join(app, '..', 'test-data');
 const data = path.join(fixtures, fs.readdirSync(fixtures).find(f => /TEST.*\.json$/.test(f)));
@@ -38,12 +39,23 @@ const setClosed = (page, date, state, mark = false) => syncFile(page, (s, { date
   const browser = await chromium.launch();
   const logUnexpectedDisconnect = () => console.error('N85 diagnostic: browser disconnected unexpectedly');
   browser.on('disconnected', logUnexpectedDisconnect);
+  const nativeDialogs = [];
+  process.on('exit', () => {
+    if (nativeDialogs.length && process.env.AWANA_NATIVE_DIALOGS !== 'allow') {
+      console.error('Unexpected native dialogs: ' + nativeDialogs.join(', '));
+      process.exitCode = 1;
+    }
+  });
   const run = async (today, width = 1280) => {
     const ctx = await browser.newContext({ viewport: { width, height: 900 }, serviceWorkers: 'block' });
     const page = await ctx.newPage(), errors = [];
     let update = false;
     page.on('pageerror', e => errors.push(e.message));
-    page.on('dialog', d => d.type() === 'beforeunload' ? d.accept() : d.dismiss());
+    page.on('dialog', d => {
+      if (d.type() === 'beforeunload') return d.accept();
+      if (['alert', 'confirm', 'prompt'].includes(d.type())) nativeDialogs.push(d.type());
+      return d.dismiss();
+    });
     await page.route('http://127.0.0.1:8765/**', route => {
       const request = new URL(route.request().url()), ext = path.extname(request.pathname);
       if (!contentTypes[ext]) return route.fulfill({ status: 404, body: '' });

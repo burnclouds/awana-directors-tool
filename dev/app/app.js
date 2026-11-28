@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app.js'] = '1.77.17';
+(this.AwanaVersions = this.AwanaVersions || {})['app.js'] = '1.77.18';
 (function () {
   // BEGIN PLAYTEST
   const playtest = window.Playtest;
@@ -478,7 +478,10 @@
     const asked = [name, wantSub]; let sub = App.sub;
     if (name === 'teams') { name = 'games'; sub = 'teams'; } else if (name === 'games' && wantSub) sub = wantSub;
     if (viewOf(name, sub) !== viewOf(App.tab, App.sub) && App.resolveDraft && !App.resolveDraft(() => showTab(asked[0], asked[1]))) return;       // changes held on this tab are applied or discarded (or you stay) before you leave it; the answer opens the tab you asked for
-    if (App.tab === 'reports' && name !== 'reports') App.closeClassPrint?.(false);
+    if (App.tab === 'reports' && name !== 'reports') {
+      App.closeClassPrint?.(false);
+      closeCoverPacket('hide');
+    }
     App.tab = name; App.sub = sub;
     const teamsView = name === 'games' && sub === 'teams';
     $('subGames').hidden = teamsView; $('subTeams').hidden = !teamsView;
@@ -982,7 +985,21 @@
   const subOf = v => /^bundle:/.test(v) ? 'binders' : Object.keys(RSUBS).find(k => RSUBS[k].includes(v)) || 'other';      // everything else (uniforms, lessons, Planning Center changes) is "Other"
   let rsub = 'attend'; const lastIn = {};
   let classPrint = null;
-  const classPrintId = 'bundle:myclass';
+  const classPrintId = 'bundle:myclass', coverId = 'bundle:cover';
+  let coverPacket = null, coverPrevious = null, coverDraw = null, coverLock = null;
+  const isCover = () => !!coverPrevious && sel.value === coverId;
+  const coverIsCurrent = () => !!coverPacket && coverPacket.gen === App.coverContext.generation();
+  const coverActiveRooms = () => App.coverContext.rooms();
+  const coverRooms = () => coverPacket.scope === 'all' ? coverActiveRooms() : [coverPacket.room].filter(Boolean);
+  const coverRoom = () => {
+    const rooms = coverRooms();
+    return rooms.includes(coverPacket.current) ? coverPacket.current : rooms[0] || '';
+  };
+  const coverNightValid = () => coverIsCurrent() && App.coverContext.nights().includes(coverPacket.date);
+  const coverItems = (room, first) => Reports.coverItems({ master, room, first, include: coverPacket.include });
+  const coverBundle = () => ({ name: 'Cover a class', items: coverNightValid() ? coverItems(coverRoom(), coverRoom() === coverRooms()[0]) : [] });
+  const coverQuarter = () => App.quarterOf(coverPacket.date);
+  const coverKey = room => coverPacket.date + '|' + room;
   const standardClassBinder = Reports.DEFAULT_BUNDLES().find(b => b.perClass);
   const isClassPrint = () => classPrint && sel.value === classPrintId;
   const classPrintLabels = {
@@ -996,12 +1013,14 @@
     [...sel.options].forEach(o => { o.hidden = subOf(o.value) !== rsub; });
     sel.querySelectorAll('optgroup').forEach(g => { g.hidden = rsub !== 'binders'; });
     document.querySelectorAll('#rSubs button[data-rsub]').forEach(b => { const on = b.dataset.rsub === rsub; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    $('btnCoverPacket').hidden = rsub !== 'binders' || isCover();
+    $('btnCoverPacket').disabled = !App.season;
     $('btnBinders').hidden = rsub !== 'binders';      // the Binders button belongs to the Binders group (its progress-sheet tick is in its pop-up)
   }
   // Reports, then the club's report bundles (several reports printed as one job; defined on Options). Rebuilt when the data changes because the bundles live in the data file.
   function fillReportSel() {
     const keep = sel.value, bs = Reports.bundlesOf(App.season);
-    sel.innerHTML = Reports.LIST.filter(r => !r.hidden).map(r => '<option value="' + r.id + '">' + esc(r.title) + '</option>').join('') + '<optgroup label="Print several at once">' + (classPrint ? '<option value="' + classPrintId + '">My class · Class binder</option>' : '') + (binderSel ? '<option value="bundle:picked">Last made in Print class binders: ' + esc(binderSel.name) + '</option>' : '') + bs.map((b, i) => '<option value="bundle:' + i + '">' + esc(b.name) + ' (bundle)</option>').join('') + '</optgroup>';
+    sel.innerHTML = Reports.LIST.filter(r => !r.hidden).map(r => '<option value="' + r.id + '">' + esc(r.title) + '</option>').join('') + '<optgroup label="Print several at once">' + (coverPrevious ? '<option value="' + coverId + '">Cover a class · Packet</option>' : '') + (classPrint ? '<option value="' + classPrintId + '">My class · Class binder</option>' : '') + (binderSel ? '<option value="bundle:picked">Last made in Print class binders: ' + esc(binderSel.name) + '</option>' : '') + bs.map((b, i) => '<option value="bundle:' + i + '">' + esc(b.name) + ' (bundle)</option>').join('') + '</optgroup>';
     sel.value = [...sel.options].some(o => o.value === keep) ? keep : (Reports.LIST[0] || {}).id;
     rsub = subOf(sel.value); applySub();
   }
@@ -1009,8 +1028,8 @@
   let bundleQ = '';      // the quarter chosen for a bundle; empty until chosen, then it is the next quarter
   const reportQuarter = () => locationReportQuarter?.report === sel.value ? locationReportQuarter.quarter : settings.quarter;
   $('sQuarter').value = settings.quarter;
-  const bundleOf = () => isClassPrint() ? standardClassBinder : sel.value === 'bundle:picked' ? binderSel : /^bundle:\d+$/.test(sel.value) ? Reports.bundlesOf(App.season)[+sel.value.slice(7)] || null : null;
-  const printQuarter = () => isClassPrint() ? classPrint.quarter : bundleQ;
+  const bundleOf = () => isCover() ? coverBundle() : isClassPrint() ? standardClassBinder : sel.value === 'bundle:picked' ? binderSel : /^bundle:\d+$/.test(sel.value) ? Reports.bundlesOf(App.season)[+sel.value.slice(7)] || null : null;
+  const printQuarter = () => isCover() ? coverQuarter() : isClassPrint() ? classPrint.quarter : bundleQ;
   const validClassPrint = () => {
     const current = App.myClass?.get();
     return current && !current.missing && master &&
@@ -1020,10 +1039,16 @@
     $('myClassPages').replaceChildren();
     $('myClassPages').hidden = true;
   }
-  function tagClassSheets(html, id) {
+  function tagClassSheets(html, id, item) {
     const template = document.createElement('template');
     template.innerHTML = html;
-    template.content.querySelectorAll('.sheet').forEach(sheet => { sheet.dataset.binderReport = id; });
+    template.content.querySelectorAll('.sheet').forEach(sheet => {
+      sheet.dataset.binderReport = id;
+      if (isCover()) {
+        sheet.dataset.binderRoom = item.room;
+        sheet.dataset.blankForm ||= 'false';
+      }
+    });
     return template.innerHTML;
   }
   const isNightPack = b => b && b.name === 'Club night pack' && ['announceList', 'handOut'].every(id => b.items.some(i => i.report === id));
@@ -1044,8 +1069,58 @@
         sheets.map(s => '<li>' + esc(s.group + (s.lesson ? ' · ' + s.lesson : '')) + ' · ' + (counts[s.group] || 0) + ' suggested <a href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer">Open PDF</a></li>').join('') + '</ul>' :
         '<p class="status">Add a PDF link under a group’s lesson in Calendar → Lessons by week.</p>');
   }
+  function coverSelect(id, options, value) {
+    const select = $(id);
+    const current = [...select.options];
+    if (options.length !== current.length || options.some(([v, label], i) => current[i].value !== v || current[i].textContent !== label)) {
+      select.replaceChildren(...options.map(([v, label]) => new Option(label, v)));
+    }
+    select.value = value;
+  }
+  function drawCoverPicker() {
+    const { date, scope, room, include, printed } = coverPacket;
+    const rooms = coverRooms(), active = coverActiveRooms(), current = coverRoom(), at = rooms.indexOf(current);
+    if (scope === 'all') coverPacket.current = current;
+    const nights = App.coverContext.nights();
+    const dates = date && !nights.includes(date) ? [...nights, date].sort() : nights;
+    coverSelect('coverNight', dates.map(d => [d, nights.includes(d) ? App.coverContext.dateLabel(d) : App.coverContext.closedLabel(d)]), date);
+    $('coverNight').disabled = !dates.length;
+    $('coverScope').value = scope;
+    $('coverRoomLabel').hidden = scope === 'all';
+    const choices = room && !active.includes(room) ? [room, ...active] : active;
+    coverSelect('coverRoom', choices.map(r => [r, r]), room);
+    $('coverRoom').disabled = !choices.length;
+    $('coverNavigation').hidden = rooms.length < 2;
+    $('coverPrevious').disabled = at <= 0;
+    $('coverNext').disabled = at >= rooms.length - 1;
+    coverSelect('coverCurrent', rooms.map((r, i) => [r, 'Packet ' + (i + 1) + ' of ' + rooms.length + ' · ' + r + (printed.has(coverKey(r)) ? ' · Printed' : '')]), current);
+    $('coverEveryLabel').hidden = rooms.length < 2;
+    $('coverNotesLabel').textContent = 'Coaches notes, whole quarter (' + coverQuarter() + ')' +
+      (rooms.length > 1 && !include.notesEvery ? ', once in the first packet' : '');
+    $('coverPicker').querySelectorAll('[data-cover-include]').forEach(box => { box.checked = include[box.dataset.coverInclude]; });
+    const emergency = rooms.filter(r => active.includes(r));
+    $('coverEmergency').hidden = !emergency.length;
+    $('coverEmergencyChoices').innerHTML = emergency.map(r => '<div><label><input type="checkbox" data-cover-emergency="' +
+      esc(r) + '"' + (include.emergency.includes(r) ? ' checked' : '') + '> Emergency, medical and photos · ' + esc(r) +
+      '</label><div' + (include.emergency.includes(r) ? '' : ' hidden') + '>Contact and medical details for ' + esc(r) + ' will print.</div></div>').join('');
+    const status = !nights.includes(date) ? (date ? App.coverContext.closedLabel(date) + '. Choose a club night.' : 'No club nights on the calendar.') :
+      !current ? 'No classes available.' : !active.includes(current) ? current + ' has no active children. Blank forms will print if selected.' : '';
+    $('coverStatus').textContent = status;
+    $('coverPicker').hidden = false;
+  }
+  const bundleContext = (packNight = '') => ({ master, settings, calendar, rotation, season: App.season, today: App.today(),
+    progressSheet: (p, bk) => App.sheets.html(p, bk), opts: { order: $('oOrderSel').value, group: $('oGroupSel').value, packNight } });
+  function renderCover(b) {
+    drawCoverPicker();
+    $('dateBar').hidden = $('qWrap').hidden = true;
+    $('report').innerHTML = coverNightValid() ? Reports.runBundle(bundleContext(), b, coverQuarter(), tagClassSheets) : '';
+    setPageStyle();
+    coverDraw = { packet: coverPacket, key: coverKey(coverRoom()),
+      pages: printableSheets().map(sheet => [sheet.dataset.binderReport, sheet.dataset.blankForm, sheet.querySelector('h2')?.textContent]) };
+  }
   function renderBundle(b) {
     ['oRoom', 'oGroup', 'oKid', 'calNote', 'oNoBook', 'oShowLessons', 'oBooks', 'oBlanks'].forEach(id => { $(id).hidden = true; });
+    if (isCover()) return renderCover(b);
     // Bundle options come from the reports in it. Its quarter is independent of the app-wide quarter.
     const bundleOptions = new Set(b.items.flatMap(item => Reports.LIST.find(r => r.id === item.report)?.opts || []));
     const order = bundleOptions.has('order'), title = bundleOptions.has('title'), perClass = !!b.perClass && b !== binderSel;
@@ -1071,7 +1146,7 @@
     const items = bundleItems(b);
     $('bNote').textContent = pack ? (packNight ? 'Club night ' + packNight : 'Add a club night to make dated slides.') : reportOptionSummary();
     if (!master) { $('report').innerHTML = '<p class="status">Load a roster first.</p>'; return; }
-    $('report').innerHTML = Reports.runBundle({ master, settings, calendar, rotation, season: App.season, today: App.today(), progressSheet: (p, bk) => App.sheets.html(p, bk), opts: { order: $('oOrderSel').value, group: $('oGroupSel').value, packNight: pack ? packNight : '' } }, Object.assign({}, b, { items }), printQuarter(), isClassPrint() ? tagClassSheets : undefined) || '<p class="status">This bundle has no reports. Add some on the Options tab.</p>';
+    $('report').innerHTML = Reports.runBundle(bundleContext(packNight), Object.assign({}, b, { items }), printQuarter(), isClassPrint() ? tagClassSheets : undefined) || '<p class="status">This bundle has no reports. Add some on the Options tab.</p>';
     setPageStyle();
   }
   // The paper: the first sheet decides the page (so the printout does not start with a blank page, which a named page on the very first sheet causes); a sheet of the other orientation gets its own named page.
@@ -1097,45 +1172,104 @@
     const b = bundleOf();
     if (isClassPrint() && !validClassPrint()) return 0;
     if (!b) return sel.value === 'progressSheets' ? sheetCount(effectiveRoom()) : 0;
-    return bundleItems(b).filter(i => i.report === 'progressSheets').reduce((s, i) => s + sheetCount(i.room || ''), 0);
+    return bundleItems(b).filter(i => i.report === 'progressSheets').reduce((s, i) =>
+      s + (isCover() ? Reports.coverPageCount({ master, calendar, quarter: coverQuarter() }, i) : sheetCount(i.room || '')), 0);
   }
   function renderReport() {
     if (classPrint && !isClassPrint()) closeClassPrint(false);
-    if (isClassPrint()) {
+    if (coverPrevious && !isCover()) closeCoverPacket('hide');
+    if (isCover()) {
+      coverDraw = coverLock = null;
+      $('lockAsk').hidden = true;
+      $('coverSummary').textContent = '';
+      $('report').replaceChildren();
+    }
+    if (isClassPrint() || isCover()) {
       clearClassPages();
       $('btnPrint').disabled = true;
-      if (!validClassPrint()) $('report').replaceChildren();
+      if (isClassPrint() && !validClassPrint()) $('report').replaceChildren();
     }
     App.drawMyClassBar?.();
     if (locationReportQuarter?.report !== sel.value) locationReportQuarter = null;
     if (reportOptionsDialog.open) { reportOptionChanged(); return; }
     if (drawingBig) return;      // another change while it is being drawn: the drawing in progress picks up the pickers as they are now
     const n = bigCount();
-    if (n > BIG_DRAW) {
-      drawingBig = true; $('pageSum').textContent = ''; $('btnReportOptions').disabled = true; const busy = $('busy');      // the old report stays on screen under the pop-up until the new one is drawn
-      $('busyTxt').textContent = 'Drawing ' + n + ' progress sheets' + (bundleOf() ? ' for the binders' : '') + '…'; busy.showModal();
-      requestAnimationFrame(() => setTimeout(() => {
-        const t0 = performance.now();
-        try { renderReportCore(); pagePick(); App.drawStats = { what: 'progress sheets', n, ms: Math.round(performance.now() - t0), at: Date.now() }; }
-        finally { drawingBig = false; $('btnReportOptions').disabled = false; busy.close(); }      // always: Esc is blocked, so a throw must not leave the pop-up on screen
-      }, 0));
-      return;
-    }
+    if (n > BIG_DRAW) { renderBigReport(n); return; }
     renderReportCore(); pagePick();
+  }
+  function renderBigReport(n) {
+    drawingBig = true; $('pageSum').textContent = ''; $('btnReportOptions').disabled = true; const busy = $('busy');      // the old report stays on screen under the pop-up until the new one is drawn
+    $('busyTxt').textContent = 'Drawing ' + n + ' progress sheets' + (bundleOf() ? ' for the binders' : '') + '…'; busy.showModal();
+    const coverGeneration = isCover() ? coverPacket.gen : null;
+    requestAnimationFrame(() => setTimeout(() => {
+      if (coverGeneration !== null && coverGeneration !== App.coverContext.generation()) {
+        drawingBig = false; $('btnReportOptions').disabled = false; busy.close();
+        if (App.tab === 'reports') renderReport();
+        return;
+      }
+      const t0 = performance.now();
+      try { renderReportCore(); pagePick(); App.drawStats = { what: 'progress sheets', n, ms: Math.round(performance.now() - t0), at: Date.now() }; }
+      finally { drawingBig = false; $('btnReportOptions').disabled = false; busy.close(); }      // always: Esc is blocked, so a throw must not leave the pop-up on screen
+    }, 0));
   }
   $('busy').addEventListener('cancel', e => e.preventDefault());      // the draw is one synchronous block: it cannot be cancelled
   const printableSheets = () => [...$('report').querySelectorAll('.sheet:not(.emptysheet)')];
   let printAfterLock = null;
+  function coverLabels(sheets) {
+    const group = sheet => sheet.dataset.binderReport + ':' + sheet.dataset.blankForm;
+    const totals = new Map(), seen = new Map();
+    sheets.forEach(sheet => totals.set(group(sheet), (totals.get(group(sheet)) || 0) + 1));
+    return sheets.map(sheet => {
+      const { binderReport: id, binderRoom: room, blankForm } = sheet.dataset;
+      const key = group(sheet), n = (seen.get(key) || 0) + 1, total = totals.get(key);
+      seen.set(key, n);
+      if (id === 'noteSheets') return 'Coaches notes, ' + coverQuarter() + ', page ' + n + ' of ' + total;
+      const label = id === 'binderClass' ? 'Emergency, medical and photos' :
+        (blankForm === 'true' ? 'Blank ' : '') + (id === 'attendance' ? 'attendance' : 'progress') + (blankForm === 'true' ? ' form' : ' sheet');
+      return room + ' · ' + label.charAt(0).toUpperCase() + label.slice(1) + (total > 1 ? ' ' + n + ' of ' + total : '');
+    });
+  }
+  function drawCoverPages(sheets, count) {
+    const rooms = coverRooms(), room = coverRoom(), at = rooms.indexOf(room), quarter = coverQuarter();
+    const context = { master, calendar, quarter };
+    $('coverSummary').textContent = !coverNightValid() ? '' : rooms.map((r, i) => {
+      const pages = r === room ? count : coverItems(r, i === 0).reduce((n, item) => n + Reports.coverPageCount(context, item), 0);
+      return r + ' · ' + pages + (pages === 1 ? ' page' : ' pages') + (coverPacket.printed.has(coverKey(r)) ? ' · Printed' : '');
+    }).join(' / ');
+    if (!count) { clearClassPages(); return; }
+    const labels = coverLabels(sheets);
+    $('myClassPages').innerHTML = '<b>Included pages, packet ' + (at + 1) + ' of ' + rooms.length + ' · ' + esc(room) + '</b><ol>' +
+      labels.filter((_, i) => !sheets[i].classList.contains('skip')).map(label => '<li>' + esc(label) + '</li>').join('') + '</ol>';
+    $('myClassPages').hidden = false;
+  }
+  const coverPrintReady = () => isCover() && coverIsCurrent() && coverNightValid() && coverDraw?.packet === coverPacket &&
+    coverDraw.key === coverKey(coverRoom()) && !$('myClassPages').hidden && !$('btnPrint').disabled;
+  function invokePrint() {
+    if (isCover()) {
+      if (!coverPrintReady()) return;
+      coverPacket.printed.add(coverKey(coverRoom()));
+      drawCoverPicker();
+      const sheets = printableSheets();
+      drawCoverPages(sheets, sheets.filter(s => !s.classList.contains('skip')).length);
+    }
+    window.print();
+  }
   function pagePick() {
     const sheets = printableSheets(), selection = printAfterLock;
     printAfterLock = null;
-    if (selection) {
-      sheets.forEach((sheet, i) => sheet.classList.toggle('skip', !!selection[i]));
+    const matches = selection && (selection.cover
+      ? isCover() && coverIsCurrent() && coverDraw?.packet === selection.cover.packet &&
+        coverDraw.key === selection.cover.key && JSON.stringify(coverDraw.pages) === JSON.stringify(selection.cover.pages)
+      : !isCover());
+    if (matches) {
+      const skips = selection.skips || selection;
+      sheets.forEach((sheet, i) => sheet.classList.toggle('skip', !!skips[i]));
       setPageStyle();
     }
     const count = sheets.filter(sheet => !sheet.classList.contains('skip')).length;
     $('pageSum').textContent = !sheets.length ? 'No pages' : 'Pages to print: ' + (count === sheets.length ? 'all ' + count : count + ' of ' + sheets.length);
-    if (isClassPrint() && count) {
+    if (isCover()) drawCoverPages(sheets, count);
+    else if (isClassPrint() && count) {
       const included = sheets.filter(sheet => !sheet.classList.contains('skip'));
       const totals = {}, seen = {};
       included.forEach(sheet => { const id = sheet.dataset.binderReport; totals[id] = (totals[id] || 0) + 1; });
@@ -1149,7 +1283,16 @@
     App.drawMyClassBar?.();
     $('btnPrint').disabled = !count;
     $('btnPrint').title = count ? '' : 'No pages selected to print.';
-    if (selection && count) setTimeout(() => window.print(), 0);
+    if (matches && count) {
+      const drawn = coverDraw;
+      setTimeout(() => {
+        if (selection.cover) {
+          if (drawn !== coverDraw || !coverPrintReady() ||
+            printableSheets().some((sheet, i) => sheet.classList.contains('skip') !== selection.skips[i])) return;
+        } else if (isCover()) return;
+        invokePrint();
+      }, 0);
+    }
   }
   function reportOptionSummary() {
     const group = $('oGroupSel'), room = $('oRoomSel'), kid = $('oKidSel');
@@ -1166,9 +1309,10 @@
   function showReportPages() {
     const sheets = printableSheets(), panel = $('reportPageOptions');
     if (!sheets.length) { panel.textContent = 'No pages to print.'; return; }
-    if (sheets.length === 1) { panel.textContent = '1 page to print.'; return; }
+    if (sheets.length === 1 && !isCover()) { panel.textContent = '1 page to print.'; return; }
+    const labels = isCover() ? coverLabels(sheets) : sheets.map(sheet => sheet.querySelector('h2')?.textContent);
     panel.innerHTML = '<fieldset><legend>Choose pages</legend><div class="bar"><button type="button" id="pgAll">Select all</button> <button type="button" id="pgNone">Select none</button> <span id="pgCount" class="status"></span></div>' +
-      '<div class="pglist">' + sheets.map((sheet, i) => '<label><input type="checkbox" data-pg="' + i + '"' + (sheet.classList.contains('skip') ? '' : ' checked') + '> ' + esc(sheet.querySelector('h2')?.textContent || 'Page ' + (i + 1)) + '</label>').join('') + '</div></fieldset>';
+      '<div class="pglist">' + sheets.map((sheet, i) => '<label><input type="checkbox" data-pg="' + i + '"' + (sheet.classList.contains('skip') ? '' : ' checked') + '> ' + esc(labels[i] || 'Page ' + (i + 1)) + '</label>').join('') + '</div></fieldset>';
     const boxes = [...panel.querySelectorAll('input[data-pg]')];
     const count = () => { $('pgCount').textContent = boxes.filter(box => box.checked).length + ' of ' + boxes.length + ' selected'; };
     const select = checked => { boxes.forEach(box => { box.checked = checked; }); count(); };
@@ -1180,7 +1324,7 @@
   function reportOptionChanged() {
     if (!reportOptionsDialog.open) { renderReport(); return; }
     reportFiltersChanged = true;
-    if (isClassPrint()) { clearClassPages(); $('btnPrint').disabled = true; }
+    if (isClassPrint() || isCover()) { clearClassPages(); $('btnPrint').disabled = true; }
     const bundle = bundleOf();
     if (!bundle) configureReportControls(Reports.LIST.find(r => r.id === sel.value) || Reports.LIST[0]);
     $('reportPageOptions').textContent = 'The page list will update after you close Options.';
@@ -1240,7 +1384,7 @@
     $('btnPackSlides').hidden = true;
     $('packColoringSheets').hidden = true;
     syncQ();
-    rsub = subOf(sel.value); if (!isClassPrint()) lastIn[rsub] = sel.value; applySub();      // the group follows the report (a report chosen from elsewhere, such as the To do page, opens in its own group)
+    rsub = subOf(sel.value); if (!isClassPrint() && !isCover()) lastIn[rsub] = sel.value; applySub();      // the group follows the report (a report chosen from elsewhere, such as the To do page, opens in its own group)
     const bk = Reports.bundlesOf(App.season).map(b => b.name).join('|') + '|' + (binderSel ? binderSel.name : ''); if (bk !== bundleKey) { bundleKey = bk; fillReportSel(); }      // another file, or the bundles were edited on Options
     $('bNote').textContent = ''; $('qLabel').textContent = 'Quarter'; const bundle = bundleOf();
     if (bundle) return renderBundle(bundle);
@@ -1278,6 +1422,7 @@
       const def = Reports.LIST.find(r => r.id === view.report && !r.hidden);
       if (!def || ![...sel.options].some(o => o.value === def.id)) return Object.keys(view);
       closeClassPrint(false);
+      closeCoverPacket('hide');
       sel.value = def.id;
       locationReportQuarter = null;
       $('oKidSel').value = '';
@@ -1348,6 +1493,75 @@
     ks.value = o.kid || '';
     renderReport();
   };
+  function closeCoverPacket(reason) {
+    if (reason !== 'hide') coverPacket = null;
+    if (!coverPrevious) return;
+    const saved = coverPrevious, active = isCover();
+    coverPrevious = coverDraw = coverLock = null;
+    printAfterLock = null;
+    if (active) {
+      sel.value = saved.report;
+      locationReportQuarter = saved.quarter;
+    }
+    fillReportSel();
+    $('coverPicker').hidden = $('lockAsk').hidden = true;
+    $('report').replaceChildren();
+    clearClassPages();
+    $('myClassPages').setAttribute('aria-label', 'Included Class binder pages');
+    $('btnPrint').disabled = true;
+    if (reason === 'done' && App.tab === 'reports') renderReport();
+  }
+  App.closeCoverPacket = closeCoverPacket;
+  App.isCoverPacketOpen = isCover;
+  App.hasCoverPacket = coverIsCurrent;
+  App.openCoverPacket = ({ room, date } = {}, gen = App.coverContext.generation()) => {
+    const currentFile = () => gen === App.coverContext.generation();
+    if (!App.season || !currentFile()) return;
+    if (!App.resolveDraft(() => App.openCoverPacket({ room, date }, gen), currentFile)) return;
+    if (isCover()) return;
+    closeClassPrint(false);
+    const kept = App.myClass?.get(), tonight = App.tonightStrip?.();
+    if (!coverIsCurrent() || (!room && !date)) {
+      const chosenRoom = room || kept?.room || coverActiveRooms()[0] || '';
+      const nights = App.coverContext.nights();
+      const seed = [tonight?.date, kept?.date].find(night => nights.includes(night));
+      coverPacket = { gen, date: date || seed || App.coverContext.next(nights),
+        scope: 'one', room: chosenRoom, current: '',
+        include: { notes: true, notesEvery: false, attendance: true, progress: true, emergency: [] },
+        printed: new Set() };
+      $('coverEmergency').open = false;
+    }
+    coverPrevious = { report: sel.value, quarter: locationReportQuarter };
+    fillReportSel();
+    sel.value = coverId;
+    $('myClassPages').setAttribute('aria-label', 'Included packet pages');
+    showTab('reports');
+  };
+  $('btnCoverPacket').addEventListener('click', () => App.openCoverPacket());
+  $('coverPicker').addEventListener('change', e => {
+    if (!isCover() || !coverIsCurrent()) return;
+    const input = e.target, { coverInclude, coverEmergency } = input.dataset;
+    const key = { coverNight: 'date', coverScope: 'scope', coverRoom: 'room', coverCurrent: 'current' }[input.id];
+    if (key) coverPacket[key] = input.value;
+    if (coverInclude) coverPacket.include[coverInclude] = input.checked;
+    if (coverEmergency) {
+      const selected = coverPacket.include.emergency.filter(room => room !== coverEmergency);
+      if (input.checked) selected.push(coverEmergency);
+      coverPacket.include.emergency = selected;
+    }
+    const emergencyFocused = coverEmergency && document.activeElement === input;
+    renderReport();
+    if (emergencyFocused) [...$('coverEmergencyChoices').querySelectorAll('input')].find(box => box.dataset.coverEmergency === coverEmergency)?.focus();
+  });
+  $('coverPicker').addEventListener('click', e => {
+    if (!isCover() || !coverIsCurrent()) return;
+    if (e.target.id === 'coverDone') closeCoverPacket('done');
+    if (e.target.id === 'coverPrevious' || e.target.id === 'coverNext') {
+      const rooms = coverRooms(), step = e.target.id === 'coverPrevious' ? -1 : 1;
+      const room = rooms[rooms.indexOf(coverRoom()) + step];
+      if (room) { coverPacket.current = room; renderReport(); }
+    }
+  });
   function closeClassPrint(redraw = true) {
     if (!classPrint) return;
     const saved = classPrint, active = isClassPrint();
@@ -1367,6 +1581,7 @@
   App.openClassPrint = room => {
     const current = App.myClass?.get();
     if (!current || current.missing || current.room !== room) return;
+    closeCoverPacket('hide');
     if (!classPrint) classPrint = { report: sel.value, previousRoom: $('oRoomSel').value,
       locationQuarter: locationReportQuarter, quarter: '' };
     classPrint.room = room;
@@ -1388,7 +1603,7 @@
   // A group button shows that group's reports: the one used last in it, or its first.
   $('rSubs').addEventListener('click', e => {
     const b = e.target.closest('button[data-rsub]'); if (!b) return;
-    const k = b.dataset.rsub, opts = [...sel.options].filter(o => subOf(o.value) === k), pick = opts.find(o => o.value === lastIn[k]) || opts[0];
+    const k = b.dataset.rsub, opts = [...sel.options].filter(o => o.value !== coverId && subOf(o.value) === k), pick = opts.find(o => o.value === lastIn[k]) || opts[0];
     if (pick) sel.value = pick.value; rsub = k; renderReport();
   });
   document.addEventListener('click', e => { const b = e.target.closest('.optsubs button[data-optsub]'); if (b) showTab(b.dataset.optsub); });
@@ -1404,23 +1619,28 @@
   // The binder pages (attendance sheets, team lists) are printed shortly before a quarter starts, which is when it should lock. Printing one for a quarter that is not locked asks first; it never locks silently.
   let lockQ = '';
   $('btnPrint').addEventListener('click', () => {
+    if (isCover() && !coverPrintReady()) return;
     if (isClassPrint() && (!validClassPrint() || $('myClassPages').hidden)) return;
     const b = bundleOf(), q = b ? printQuarter() : reportQuarter(); lockQ = q;
     const TEAM_PAGES = ['attendance', 'teams', 'binderTeams'], binder = b ? (b.items || []).some(i => TEAM_PAGES.includes(i.report)) : TEAM_PAGES.includes(sel.value);      // pages that depend on a quarter's colors, the coaches' team list too
     if (App.season && binder && Teams.QUARTERS.includes(q) && TeamPlan.stateOf(App.season, calendar, q, App.today()) !== 'locked') {
       $('lockAskBody').innerHTML = '<h3>Lock ' + esc(q) + ' now?</h3><p>' + esc(q) + ' is not locked yet. Locking makes its team colors final, so the pages you print now match what is played. You can unlock it again on the Color teams tab.</p>' +
         '<div class="dlgbtns"><button type="button" id="lockAskCancel">Cancel</button><button type="button" id="lockAskPrint">Print without locking</button><button type="button" id="lockAskLock" class="primary">Lock and print</button></div>';
+      coverLock = isCover() ? coverDraw : null;
       $('lockAsk').hidden = false; return;
     }
-    window.print();
+    invokePrint();
   });
   $('lockAsk').addEventListener('click', e => {
-    const id = e.target.id; if (!id || !/^lockAsk(Cancel|Print|Lock)$/.test(id)) return;
+    const id = e.target.id; if ($('lockAsk').hidden || !id || !/^lockAsk(Cancel|Print|Lock)$/.test(id)) return;
     $('lockAsk').hidden = true;
+    if (isCover() && (coverLock !== coverDraw || !coverPrintReady())) return;
+    coverLock = null;
     if (id === 'lockAskLock') {
-      printAfterLock = printableSheets().map(sheet => sheet.classList.contains('skip'));
+      const skips = printableSheets().map(sheet => sheet.classList.contains('skip'));
+      printAfterLock = isCover() ? { cover: coverDraw, skips } : skips;
       TeamPlan.lock(App.season, lockQ || settings.quarter, App.today()); touch(); refresh();
-    } else if (id === 'lockAskPrint') window.print();
+    } else if (id === 'lockAskPrint') invokePrint();
   });
 
   // ---------- color teams tab ----------
@@ -1662,7 +1882,6 @@
   }
   const CAL_TEXT = ['Theme', 'Notes', 'Puggles Lesson', 'Cubbies Lesson', 'Sparks Lesson', 'T&T Lesson'];
   let calSub = 'dates';      // N2: the Calendar tab has two views of the same rows: Dates (everything about a night) and Lessons by week (the lesson for each group, night by night)
-  // BEGIN PLAYTEST
   const cancelBoxRows = new WeakSet();
   function cancelBox(row) {
     const state = Calendar.stateOf(row);
@@ -1670,7 +1889,6 @@
     return '<label><input type="checkbox" data-cancel-box="1"' +
       (state === 'cancelled' ? ' checked' : '') + disabled + '> Cancelled</label>';
   }
-  // END PLAYTEST
   function renderCalendar() {
     if (applyQuarter()) { renderRoster(); renderReport(); }
     renderCalStatus();
@@ -1691,11 +1909,9 @@
         ['Start Time', 'End Time'].map(c => '<td><input type="time" data-c="' + c + '" value="' + esc(r[c] || '') + '"></td>').join('') +
         CAL_TEXT.map(c => '<td><input type="text" data-c="' + esc(c) + '" value="' + esc(r[c]) + '" size="' + (c === 'Theme' || c === 'Notes' ? 26 : 14) + '"></td>').join('') +
         '<td><button data-del="' + i + '">Delete</button></td></tr>').join('') + '</tbody></table>';
-    // BEGIN PLAYTEST
     $('calWrap').querySelectorAll('tr[data-i] [data-c="State"]').forEach(select => {
       select.insertAdjacentHTML('afterend', cancelBox(calendar[+select.closest('tr').dataset.i]));
     });
-    // END PLAYTEST
   }
   // Only the Calendar maker calls this after checking a fresh proposal inside commitScope.
   App.applyCalendarProposal = (rows, settings, cutoffReason) => {
@@ -1802,12 +2018,10 @@
     return person ? Model.fullName(person) || id : id;
   };
   let calendarNoticeTimer;
-  // BEGIN PLAYTEST
   App.onRefresh.push(() => {
     clearTimeout(calendarNoticeTimer);
     $('calEditNotices').replaceChildren();
   });
-  // END PLAYTEST
   async function structuralCalendarEdit(index, field, row, apply) {
     const noticeBox = $('calEditNotices');
     clearTimeout(calendarNoticeTimer);
@@ -1840,9 +2054,7 @@
         App.importChanged(commit);
         refresh();
       } else apply();
-      // BEGIN PLAYTEST
       if (cancelBoxRows.has(row)) return;
-      // END PLAYTEST
       showSeasonStartNotices();
       if (lessons.length && field !== 'Delete') App.flash(lessons.length + ' weekly lesson' + (lessons.length === 1 ? ' is' : 's are') + ' affected. Review Lessons by week.', 'info');
     };
@@ -1876,7 +2088,6 @@
         list: recordedList(n)
       };
     };
-    // BEGIN PLAYTEST
     if (cancelBoxRows.has(row)) {
       const { needsDialog, title, ok, danger, lines, list, label } =
         CalendarSafety.cancellationSummary(openFile, calendar, candidate, index, App.today(), App.calendarChildName);
@@ -1902,7 +2113,6 @@
       });
       return;
     }
-    // END PLAYTEST
     if (stateEdit && activity.recorded && Calendar.isExcused(row)) {
       renderCalendar();
       const before = snapshot(), date = row.Date;
@@ -1980,7 +2190,6 @@
     });
   }
   function commitCal(t) {
-    // BEGIN PLAYTEST
     if (t.dataset.cancelBox) {
       const index = +t.closest('tr')?.dataset.i, row = calendar[index];
       if (!row || t.disabled || !['meets', 'cancelled'].includes(Calendar.stateOf(row))) return;
@@ -1993,7 +2202,6 @@
       });
       return;
     }
-    // END PLAYTEST
     const c = t.dataset.c, tr = t.closest('tr'); if (!c || !tr) return;
     const r = calendar[+tr.dataset.i]; if (!r) return;
     const input = t.type === 'checkbox' ? (t.checked ? '1' : '') : t.value;
@@ -2081,7 +2289,7 @@
     calendar = Calendar.sort(s.calendar.map(r => Object.assign({}, r)));
     rotation = s.rotation.map(r => r.slice());
     const hasRoster = Object.keys(s.roster.people).length > 0;
-    if (hasRoster || !master) setMaster(Model.fromRoster(s.roster));
+    if (hasRoster || !master || (opts?.refresh && coverPacket)) setMaster(Model.fromRoster(s.roster));
     if (lastPc && !lastPc.declined && !(opts && opts.noImport) && hasRoster) App.pendingReapply = { text: lastPc.text, name: lastPc.name };     // an export opened earlier this session is still applied to the file just opened, but after the open (setSeason), so it is logged against that file
     renderCalendar();
   };

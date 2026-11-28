@@ -2,6 +2,7 @@
 // the file is shown as saved only after Drive confirms and only if nothing was edited meanwhile, and a merged save that was edited over merges again before the next upload.
 // Usage: NODE_PATH=<dir with playwright> node test/drive-autosave-browser.test.js        (uses ../../test-data, which holds only invented people)
 const assert = require('assert'), fs = require('fs'), http = require('http'), path = require('path');
+require('./lib/pw-dialog-compat');
 const { chromium } = require('playwright');
 const app = path.join(__dirname, '..'), td = path.join(app, '..', 'test-data');
 const DATA = fs.readdirSync(td).find(f => /TEST.*\.json$/.test(f)), EXPORT = fs.readdirSync(td).filter(f => /TEST.*\.csv$/.test(f)).sort()[0];
@@ -46,7 +47,7 @@ async function session(browser, base, d, opts) {
   opts = opts || {};
   const ctx = await browser.newContext({ acceptDownloads: true }), p = await ctx.newPage(), seen = { errors: [], dialogs: [], downloads: 0 };
   p.on('pageerror', e => seen.errors.push(e.message)); p.on('download', () => seen.downloads++);
-  p.on('dialog', dlg => { seen.dialogs.push(dlg.message()); if (dlg.type() === 'prompt' && opts.promptAnswer) dlg.accept(opts.promptAnswer); else if (dlg.type() === 'confirm' && opts.acceptConfirm) dlg.accept(); else dlg.dismiss(); });
+  p.on('dialog', dlg => { seen.dialogs.push(dlg.message()); if (opts.handleDriveSaveDialog && dlg.title?.() === 'Google Drive save') return; if (opts.applyDraft && dlg.title?.() === 'Unapplied changes') return dlg.press('apply'); return dlg.dismiss(); });
   await p.route(/accounts\.google\.com|apis\.google\.com|googleapis\.com/, async r => {
     const u = r.request().url(), method = r.request().method(), json = o => r.fulfill({ contentType: 'application/json', body: JSON.stringify(o) });
     if (/gsi\/client/.test(u)) return r.fulfill({ contentType: 'application/javascript', body: GSI });
@@ -73,7 +74,7 @@ async function session(browser, base, d, opts) {
   });
   await p.goto(base); return { p, seen, ctx };
 }
-const openF = async (p, ids) => { await p.evaluate(x => { window.__pick = x.map(i => ({ id: i, name: i, mimeType: 'x' })); }, ids); await p.click('#splashDrive'); await p.waitForFunction(() => /\d+ active/.test(document.getElementById('status').textContent), null, { timeout: 8000 }); };
+const openF = async (p, ids) => { await p.evaluate(x => { window.__pick = x.map(i => ({ id: i, name: i, mimeType: 'x' })); }, ids); await p.click('#splashDrive'); await p.waitForFunction(() => App.driveSave.active() && /\d+ active/.test(document.getElementById('status').textContent), null, { timeout: 8000 }); };
 const save = async p => { await p.evaluate(() => App.testFiles().length ? 0 : 0); await p.evaluate(() => { document.getElementById('btnSeasonSave').click(); }); if (await p.evaluate(() => App.testFiles().length)) await p.evaluate(() => { document.getElementById('btnSeasonSave').click(); }); };
 // A save that finds someone else's changes on Drive shows the merge screen (the same one as File > Merge a data file); this presses through it.
 const applyMerge = async (p, pick) => { await p.waitForSelector('#mergeDlg[open]', { timeout: 8000 }); if (await p.locator('#mergeDlg [data-mg="next"]').count()) { await p.click('#mergeDlg [data-mg="next"]'); await p.check('#mergeDlg input[type=radio][value="' + (pick || 'mine') + '"]'); await p.click('#mgNext'); } await p.click('#mergeDlg [data-mg="apply"]'); };
@@ -139,7 +140,7 @@ const kids = p => p.evaluate(() => Object.keys(App.season.roster.people).slice(0
 
   for (const retry of [false, true]) {
     await test('Drive 403 and folder-picker cancel download once, then ' + (retry ? 'a successful retry confirms Drive' : 'Close offers a check'), async () => {
-      const d = fresh(), { p, seen, ctx } = await prep(d);
+      const d = fresh(), { p, seen, ctx } = await prep(d, { handleDriveSaveDialog: true });
       try {
         await p.evaluate(() => { App.driveStyle.set('dated'); delete window.__folder; });
         d.refuseUpload = true;
@@ -303,7 +304,7 @@ const kids = p => p.evaluate(() => Object.keys(App.season.roster.people).slice(0
     assert.deepStrictEqual(await p.evaluate(i => App.season.attendance['2026-10-28'][i], k[2]), B_MARK, 'A\'s screen shows B'); assert.deepStrictEqual(seen.errors, []); await ctx.close();
   });
   await test('D an edit held on a tab (an unapplied draft) during a Drive save stays held and unsaved; applying it and saving sends it', async () => {
-    const d = fresh(), { p, seen, ctx } = await prep(d, { acceptConfirm: true }); await inplace(p); const k = await kids(p);
+    const d = fresh(), { p, seen, ctx } = await prep(d, { applyDraft: true }); await inplace(p); const k = await kids(p);
     await mark(p, '2026-10-28', k[0], 'h');      // X, committed
     d.beforePatch = async () => { await p.evaluate(id => { App.showTab('roster'); Season.setMark(App.season, '2026-10-28', id, 'a', 1); App.changed(); }, k[1]); };      // Y, a draft made on the Roster tab while the upload is in flight
     await save(p); await settle(p); await p.waitForTimeout(500);

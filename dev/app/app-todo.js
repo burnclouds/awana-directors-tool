@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-todo.js'] = '1.24.1';
+(this.AwanaVersions = this.AwanaVersions || {})['app-todo.js'] = '1.24.2';
 // To do tab: opens when a Planning Center export has been imported. Shows the file check for that export, what the import did,
 // and everything that still needs doing (todo.js computes it from the roster, so it stays right as you fix things).
 // An item can be ignored (accepted as it is): it is hidden and not counted until you bring it back. Ignored items are kept in the data file (config.todoIgnored), so they stay ignored next week; without a data file they last for the session.
@@ -120,6 +120,7 @@
       ' <button type="button" data-tonight="myclass"' + (choose ? ' disabled' : '') + '>Open my class' +
       (choose ? '' : ' (' + esc(current.room) + ')') + '</button>' +
       (choose ? '' : ' <button type="button" data-tonight="change">Change</button>') +
+      ' <button type="button" data-tonight="cover"' + (choose ? ' disabled' : '') + '>Cover this class tonight</button>' +
       '<span role="status" data-myclass-error></span>';
     const go = kind => ' <button type="button" data-tonight="' + kind + '">Go</button>';
     const summary = closed
@@ -179,7 +180,9 @@
     if (e.target.id === 'tdShowHidNotes') { if (App.season) { if (e.target.checked) App.season.config.showHiddenNotes = true; else delete App.season.config.showHiddenNotes; App.commitScope(() => App.changed()); } render(); return; }
     const t = e.target;
     if (t.matches('[data-myclass]')) {
-      t.closest('.tonightstrip').querySelector('[data-tonight="myclass"]').disabled = !t.value;
+      t.closest('.tonightstrip').querySelectorAll('[data-tonight="myclass"], [data-tonight="cover"]').forEach(button => {
+        button.disabled = !t.value;
+      });
       return;
     }
     // A corrected handbook code: kept only if it is one of the books; otherwise the reason is shown and the typed text stays in the box.
@@ -250,9 +253,11 @@
     if (tg) {
       const kind = tg.dataset.tonight;
       if (kind === 'change') { changingClass = true; render(); $('todoWrap').querySelector('[data-myclass]').focus(); }
-      else if (kind === 'myclass') {
+      else if (kind === 'myclass' || kind === 'cover') {
         const picker = tg.closest('.tonightstrip').querySelector('[data-myclass]');
-        App.myClass.open(picker ? picker.value : App.myClass.get()?.room);
+        const room = picker ? picker.value : App.myClass.get()?.room;
+        if (kind === 'cover') App.openCoverPacket({ room, date: App.tonightStrip()?.date });
+        else App.myClass.open(room);
         if (App.tab !== 'todo') changingClass = false;
       } else App.tonightGo(kind);
       return;

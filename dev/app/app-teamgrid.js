@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-teamgrid.js'] = '1.14.1';
+(this.AwanaVersions = this.AwanaVersions || {})['app-teamgrid.js'] = '1.14.2';
 // Color teams: the year grid. One row per child, one column per quarter. A quarter reads as locked (played or locked by hand), ready to lock
 // (the next one, printed shortly before it starts) or projected (a guess that can still change). A color set by hand is drawn solid (it is never moved); a suggested one has a dashed outline.
 // Under the grid: team sizes and expected turnout for the whole group (the group plays together, so a class shows only its part of each team).

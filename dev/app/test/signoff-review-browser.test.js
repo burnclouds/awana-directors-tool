@@ -38,14 +38,20 @@ const { open } = require('./lib/app-page');
     assert.deepEqual(await state(), before);
   });
   await t.test('Progress review excludes unapplied edits and leaves the draft intact', async () => {
+    await page.evaluate(id => App.showPerson(id, { sub: 'progress' }), child);
+    const openReview = page.locator('#progressWrap [data-sign-review]');
+    await openReview.click();
+    await review.getByRole('button', { name: 'Close', exact: true }).click();
+    await page.evaluate(id => App.showPerson(id, { sub: 'registration' }), child);
+    assert.equal(await page.evaluate(() => App.isDraftView()), true);
     await page.evaluate(id => {
-      App.showPerson(id, { sub: 'progress' });
       Season.setProgress(App.season, id, 'HG', 'R.1', '');
       App.changed();
     }, child);
     const before = await state();
     assert.equal(before.pending, true);
-    await page.locator('#progressWrap [data-sign-review]').click();
+    // Invoke the rendered Progress entry point while Registration holds the draft.
+    await openReview.evaluate(button => button.click());
     assert.match(await review.textContent(), /Unapplied edits are excluded/);
     assert.match(await review.textContent(), /club night with no Present mark/);
     await review.getByRole('button', { name: 'Close', exact: true }).click();

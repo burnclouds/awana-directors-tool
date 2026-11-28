@@ -29,7 +29,7 @@ function appContext(storage, playtest) {
     localStorage: storage,
     Model: require('../model.js'),
     Calendar: require('../calendar.js'),
-    Reports: { esc: String, LIST: [], bundlesOf: () => [] },
+    Reports: require('../reports.js'),
     navigator: {},
     document: {
       getElementById: element, querySelector: element, querySelectorAll: () => [], createElement: () => ({ replaceChildren() {}, appendChild() {} }),

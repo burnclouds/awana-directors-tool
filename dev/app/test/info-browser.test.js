@@ -17,10 +17,16 @@ const server = http.createServer((req, res) => {
 (async () => {
   await new Promise(r => server.listen(0, r));
   const browser = await chromium.launch(), url = 'http://localhost:' + server.address().port + '/index.html';
-  const open = async () => {
+  const open = async ({ loadFixture = true } = {}) => {
     const ctx = await browser.newContext({ acceptDownloads: true }), page = await ctx.newPage(), msgs = [];
     page.on('dialog', d => { msgs.push(d.message()); d.accept(); }); page.on('pageerror', e => msgs.push('PAGE ERROR ' + e.message));
-    await page.goto(url); await page.setInputFiles('#splashFiles', [DATA]); await page.waitForFunction(() => /\d+ active/.test(document.getElementById('status').textContent));
+    await page.goto(url);
+    if (loadFixture) {
+      await page.setInputFiles('#splashFiles', [DATA]);
+      await page.waitForFunction(() => /\d+ active/.test(document.getElementById('status').textContent));
+    } else {
+      await page.click('#splashSkip');
+    }
     return { page, msgs };
   };
   const tab = (page, n) => page.evaluate(x => document.querySelector('.tabs button[data-tab="' + x + '"]').click(), n);
@@ -110,11 +116,13 @@ const server = http.createServer((req, res) => {
     const dl = page.waitForEvent('download'); await page.click('#m-ex-calendar [data-exdl]'); const d = await dl; assert.strictEqual(d.suggestedFilename(), 'calendar-example.csv');
     const text = fs.readFileSync(await d.path(), 'utf8'); assert.strictEqual(text, await page.$eval('#m-ex-calendar pre', e => e.textContent)); assert(/^Date,Type,Quarter/.test(text)); await page.close();
   });
-  await test('the examples work as templates: the downloaded calendar example imports into the app and replaces the calendar; a rotation file is politely left out', async () => {
-    const { page } = await open(); await tab(page, 'help'); await page.waitForTimeout(200); const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'awana-ex-')); const files = [];
+  await test('the downloaded calendar example imports with no data file open', async () => {
+    const { page } = await open({ loadFixture: false });
+    assert(!await page.evaluate(() => App.season), 'no data file is open before import');
+    await tab(page, 'help'); await page.waitForTimeout(200); const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'awana-ex-')); const files = [];
     for (const k of ['calendar']) { await page.evaluate(i => document.getElementById('m-ex-' + i).open = true, k); const dl = page.waitForEvent('download'); await page.click('#m-ex-' + k + ' [data-exdl]'); const d = await dl, f = path.join(dir, d.suggestedFilename()); await d.saveAs(f); files.push(f); }
     await page.setInputFiles('#fileAny', files); await page.waitForTimeout(700);
-    assert.strictEqual(await page.evaluate(() => App.calendar.length), 4, 'the example calendar replaced the calendar'); await page.close();
+    assert.strictEqual(await page.evaluate(() => App.calendar.length), 4, 'all four example calendar rows were imported'); await page.close();
   });
   await test('search finds text inside an example and opens it; a contents link into a folded example opens it', async () => {
     const { page } = await open(); await tab(page, 'help'); await page.waitForTimeout(200); await page.fill('#helpQ', 'Unique ID'); await page.waitForTimeout(150);
