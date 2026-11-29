@@ -6,7 +6,9 @@
   const App = window.App, esc = App.esc;
   // The public OAuth client ID (PKCE: no client secret in the browser). Connecting is refused while this is empty.
   const PC_CLIENT_ID = 'ca0192ca05131f01e6da5de783ec7bc5e7739c9a129ed71081bb0a7116a74c9e843d82a3';
-  const PC_REDIRECT = 'https://burnclouds.github.io/awana-directors-tool/app/';
+  // The redirect is this page's own address, so the live site and each playtest build return to themselves.
+  // Each address must be registered on the OAuth app; the sign-in refuses any other.
+  const redirectUri = () => location.origin + location.pathname;
   const PC_SCOPES = ['registrations', 'check_ins'];
   const PENDING = 'pcOauthPending';
   const REASON = {
@@ -34,7 +36,7 @@
   async function connect() {
     if (!PC_CLIENT_ID) return say('Planning Center is not registered for this app yet.');
     try {
-      const { url, pending } = await PlanningCenter.authorize({ clientId: PC_CLIENT_ID, redirectUri: PC_REDIRECT, scopes: PC_SCOPES });
+      const { url, pending } = await PlanningCenter.authorize({ clientId: PC_CLIENT_ID, redirectUri: redirectUri(), scopes: PC_SCOPES });
       sessionStorage.setItem(PENDING, JSON.stringify(pending));
       location.assign(url);
     } catch { say('Could not start the sign-in.'); }
