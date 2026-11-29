@@ -4,20 +4,14 @@
   const S = root.Season || require('./season.js'), Calendar = root.Calendar || require('./calendar.js');
   const marks = night => Object.values(night).some(mark => mark && S.MARKS.some(key => mark[key]));
 
-  function standardWindow(year) {
-    const match = /^(\d{4})-(\d{2})$/.exec(year || '');
-    if (!match || +match[2] !== (+match[1] + 1) % 100) return null;
-    const from = match[1] + '-08-01', through = String(+match[1] + 1).padStart(4, '0') + '-07-31';
-    return S.isRealDate(from) && S.isRealDate(through) ? { from, through } : null;
-  }
-
+  // No season dates are built in. The window starts at the season's own first counted night and ends only at a
+  // season end the leader confirmed (options.seasonEnd). Without one, the review is held as "season-end-needed".
   function schedule(season, options = {}) {
-    const standard = standardWindow(season.year);
-    const through = options.seasonEnd || (standard && standard.through) || '';
+    const through = options.seasonEnd || '';
     const cutoff = (season.config || {}).carriedThrough;
     const dates = new Map();
     const calendar = Array.isArray(season.calendar) ? season.calendar : [];
-    const current = calendar.filter(row => row && S.isRealDate(row.Date) && (!standard || row.Date >= standard.from) &&
+    const current = calendar.filter(row => row && S.isRealDate(row.Date) &&
       (!S.isRealDate(cutoff) || row.Date > cutoff) && (!S.isRealDate(through) || row.Date <= through));
     current.forEach(row => {
       const day = dates.get(row.Date) || { meetings: 0, closures: 0 };
@@ -26,7 +20,7 @@
       dates.set(row.Date, day);
     });
     const start = S.seasonStart(Object.assign({}, season, { calendar: current }));
-    const from = standard && start < standard.from ? standard.from : start;
+    const from = start;
     const hasMeeting = current.some(Calendar.isNight);
     const status = !S.isRealDate(through) || (from && through < from) ? 'season-end-needed' : !hasMeeting ? 'calendar-needed' : 'ready';
     const coverage = options.coverage;
@@ -118,6 +112,17 @@
     return { status: 'complete', date, agreements, warnings, unresolved };
   }
 
+  // Club nights are scheduled in the club's local time. Default: Eastern (New York). The setting may also be
+  // 'system' to use the device zone. Anything that is not a valid IANA zone falls back to the default.
+  const DEFAULT_TIME_ZONE = 'America/New_York';
+  function resolveTimeZone(setting) {
+    if (setting === 'system') {
+      try { return Intl.DateTimeFormat().resolvedOptions().timeZone || DEFAULT_TIME_ZONE; } catch { return DEFAULT_TIME_ZONE; }
+    }
+    if (typeof setting !== 'string' || !setting) return DEFAULT_TIME_ZONE;
+    try { new Intl.DateTimeFormat('en-US', { timeZone: setting }); return setting; } catch { return DEFAULT_TIME_ZONE; }
+  }
+
   function localDate(timestamp, timeZone) {
     if (typeof timestamp !== 'string' || !/T.*(?:Z|[+-]\d{2}:\d{2})$/.test(timestamp) || !timeZone) return '';
     try {
@@ -145,8 +150,9 @@
     const canceled = () => (signal && signal.aborted) || (isCurrent && !isCurrent());
     const state = dateStatus(schedule(season, options), date);
     if (state !== 'club') return { status: 'out-of-scope', reason: state };
+    const zone = resolveTimeZone(timeZone);
     if (!organizationId || !eventId || !Array.isArray(selected) || !selected.length ||
-        selected.some(s => !s || !/^\d+$/.test(s.id || '') || s.eventId !== eventId || localDate(s.startsAt, timeZone) !== date) ||
+        selected.some(s => !s || !/^\d+$/.test(s.id || '') || s.eventId !== eventId || localDate(s.startsAt, zone) !== date) ||
         new Set(selected.map(s => s.id)).size !== selected.length) return unavailable('scope-unconfirmed');
     if (!client || typeof client.readPages !== 'function') return unavailable('authorization-required');
     const sessions = [];
@@ -167,6 +173,39 @@
     return { status: 'complete', sessions };
   }
 
-  const api = { schedule, dateStatus, local, checkIns, readCheckIns };
+  // The event times that start on the club night (in the club's zone). Every candidate is returned; with more than
+  // one on the date the leader chooses, and nothing is picked here. The listing path is unverified against a live
+  // account (see the N72 plan); the docs' shapes are in test/pc-checkins-responses.test.js.
+  function eventTimeRow(resource) {
+    if (!resource || resource.type !== 'EventTime' || typeof resource.id !== 'string' || !/^\d+$/.test(resource.id)) {
+      throw new Error('Expected an EventTime record.');
+    }
+    const attrs = resource.attributes || {};
+    return { id: resource.id, startsAt: typeof attrs.starts_at === 'string' ? attrs.starts_at : '', name: typeof attrs.name === 'string' ? attrs.name : '' };
+  }
+  async function readEventTimes({ client, eventId, date, timeZone, signal, isCurrent }) {
+    const unavailable = reason => ({ status: 'unavailable', reason });
+    const canceled = () => (signal && signal.aborted) || (isCurrent && !isCurrent());
+    if (!/^\d+$/.test(String(eventId || '')) || !/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return unavailable('scope-unconfirmed');
+    if (!client || typeof client.readPages !== 'function') return unavailable('authorization-required');
+    const zone = resolveTimeZone(timeZone);
+    let result;
+    try {
+      result = await client.readPages('/check-ins/v2/events/' + eventId + '/current_event_times?per_page=100',
+        { version: '2025-05-28', signal, project: eventTimeRow });
+    } catch { return unavailable(canceled() ? 'canceled' : 'request-failed'); }
+    if (canceled()) return unavailable('canceled');
+    if (!result || result.status !== 'complete' || !Array.isArray(result.rows)) {
+      if (result && result.status === 'unavailable') {
+        return result.retryAfter ? { status: 'unavailable', reason: result.reason, retryAfter: result.retryAfter } : unavailable(result.reason);
+      }
+      return unavailable('invalid-response');
+    }
+    const candidates = result.rows.filter(r => localDate(r.startsAt, zone) === date)
+      .map(r => ({ id: r.id, eventId: String(eventId), startsAt: r.startsAt, name: r.name }));
+    return { status: 'complete', date, timeZone: zone, candidates };
+  }
+
+  const api = { schedule, dateStatus, local, checkIns, readCheckIns, readEventTimes, resolveTimeZone, DEFAULT_TIME_ZONE };
   if (typeof module !== 'undefined') module.exports = api; else root.SignoffReview = api;
 })(this);

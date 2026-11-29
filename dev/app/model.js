@@ -572,7 +572,7 @@
   }
 
   const api = {
-    hasPhoneDigits, parentPhone, regContactPhone, C, X, UNI, uniHasGivenDate, setUniformField, uniGiven, uniToOrder, uniToReceive, canon, normalizePc, readExport, columnReport, PC_ROLES, PC_KNOWN, uniformItems, uniformKind, wantsUniform, uniformLegacy, BASE_USER_COLS, ROOM_ORDER, IMPORTANT_COLS, isUserCol, norm, eff, setField, clubPhone, emergencyPhone,
+    hasPhoneDigits, parentPhone, regContactPhone, C, X, UNI, setField, uniHasGivenDate, setUniformField, uniGiven, uniToOrder, uniToReceive, canon, normalizePc, readExport, columnReport, PC_ROLES, PC_KNOWN, uniformItems, uniformKind, wantsUniform, uniformLegacy, BASE_USER_COLS, ROOM_ORDER, IMPORTANT_COLS, isUserCol, norm, eff, setField, clubPhone, emergencyPhone,
     HIDDEN_COLS, ROSTER_KEYS, isGuest, unlinkedRecords, linkToPc, emptyMaster, loadMaster, pendingChanges, pendingText, toRows, toCsv, toRoster, fromRoster, hashText, captureExport, exportBack, CAPTURE_KEYS, exportDate, olderExport, needsReview, setActive, TRACKED, addUserCol, planImport, applyPlan, addManualPerson,
     isActive, isVolunteer, isClubber, childTestOf, room, fullName, groupOf, hasColorTeams, roomRank,
     md, esc, byRoomThenName, byFirstName, medicalText, noPhotos, teamOf, NO_TEAM, noTeam, setTeamChoice, photoRequest, matchKey, similarity,

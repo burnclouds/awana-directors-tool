@@ -97,6 +97,13 @@
     return '<section class="pcard" id="optStart"><h3>Start on</h3><p><label>After a data file opens, show <select id="optStartTab">' + opt('roster', 'Roster') + opt('tonight', 'Tonight\'s tab (Attendance on a club night or the day after, otherwise To do)') + opt('todo', 'To do') + '</select></label></p>' +
       '<p class="status">Shared by everyone who opens this file. It applies once when a file opens; it never moves you after Update now.</p></section>';
   }
+  // The Planning Center organization for this file (config.pcOrganizationId). Digits only; absent = not set. Kept in the data file.
+  function pcOrgHtml() {
+    if (!App.season) return '';
+    const cur = App.season.config.pcOrganizationId || '';
+    return '<section class="pcard" id="optPcOrg"><h3>Planning Center organization</h3><p><label>Organization ID <input type="text" id="optPcOrgId" inputmode="numeric" value="' + App.esc(cur) + '"></label></p>' +
+      '<p class="status">Shared by everyone who opens this file. Connect to Planning Center first; the connection status shows the ID to enter here. Signup reads need it.</p></section>';
+  }
   function updatesHtml() {
     if (!App.updates) return '';
     const u = App.updates.state(), a = App.autosave.state(), sel = (id, list, cur) => '<select id="' + id + '">' + list.map(m => '<option value="' + m + '"' + (+cur === m ? ' selected' : '') + '>' + m + '</option>').join('') + '</select>';
@@ -196,7 +203,7 @@
   function render() {
     const el = $('optionsWrap'); if (!el) return;
     if (!App.master) { el.innerHTML = '<p class="status">Load a roster first (Import&hellip;).</p>' + updatesHtml() + driveHtml(); return; }      // the Google Drive card is about this browser, so it is here even with nothing open
-    el.innerHTML = '<section class="pcard" id="optBooksTop"><h3>Books' + Info.html('options.books') + '</h3>' + booksHtml() + tntOrderHtml() + '</section><section class="pcard"><h3>Club settings' + Info.html('options.clubnight') + '</h3>' + settingsHtml() + '</section><section class="pcard"><h3>Awana store points</h3>' + storeHtml() + '</section>' + bundlesHtml() + pastHtml() + newSeasonHtml() + updatesHtml() + bugsHtml() + startHtml() + driveHtml() + '<section class="pcard" id="optChecks"><h3>Data checks' + Info.html('tools.checks') + '</h3>' + checksHtml() + '</section>';
+    el.innerHTML = '<section class="pcard" id="optBooksTop"><h3>Books' + Info.html('options.books') + '</h3>' + booksHtml() + tntOrderHtml() + '</section><section class="pcard"><h3>Club settings' + Info.html('options.clubnight') + '</h3>' + settingsHtml() + '</section><section class="pcard"><h3>Awana store points</h3>' + storeHtml() + '</section>' + bundlesHtml() + pastHtml() + newSeasonHtml() + updatesHtml() + bugsHtml() + startHtml() + pcOrgHtml() + driveHtml() + '<section class="pcard" id="optChecks"><h3>Data checks' + Info.html('tools.checks') + '</h3>' + checksHtml() + '</section>';
     decorate(el);
   }
   // UX-29: every section is a clearly separated card with a heading bar, and a sticky index at the top moves focus to the section you pick (a "Go to section" list on a phone). Validate and Debug are the index's last entry.
@@ -259,6 +266,13 @@
       else if (f === 'emblem') b[old].emblem = v;
       else if (f === 'group') { b[old].group = v; const yb = App.season.config.yearBook || {}; Object.keys(yb).forEach(g => { if (yb[g] === old && g !== v) yb[g] = ''; }); }      // a book moved to another group is no longer this year's book for the old one
       App.touch(); render();
+    }
+    if (t.id === 'optPcOrgId' && App.season) {
+      const v = t.value.trim();
+      if (!v) delete App.season.config.pcOrganizationId;
+      else if (/^\d{1,40}$/.test(v)) App.season.config.pcOrganizationId = v;
+      else { t.value = App.season.config.pcOrganizationId || ''; return say('An organization ID is digits only. The old ID was kept.'); }
+      App.touch(); return render();
     }
     if (t.id === 'optStartTab' && App.season) { if (t.value === 'roster') delete App.season.config.startTab; else App.season.config.startTab = t.value; App.touch(); return render(); }
     if (t.id === 'optBugOn' && App.season) { if (t.checked) App.season.config.bugButton = true; else delete App.season.config.bugButton; App.touch(); if (App.syncBugButton) App.syncBugButton(); return render(); }

@@ -247,6 +247,11 @@ NODE_PATH=<dir with playwright> node test/pc-capture-browser.test.js   # the imp
 node test/pc-capture.test.js                  # nothing from a Planning Center export is lost: every column, row, blank row, extra cell and spaces-only value is kept, a club-like column name is stored as pc:, and the whole export can be rebuilt from the data file (R17; uses test/pc-fixture.js)
 node test/planning-center.test.js             # disabled Planning Center OAuth and API reader, browser load without network or storage, and verified identity links
 node test/pc-registrations.test.js            # mocked signup reads, field coverage and roster preview without changing stored records
+node test/pc-registrations-responses.test.js  # mocked Registrations responses replicated from the 2025-05-01 docs
+node test/pc-checkins-responses.test.js       # mocked Check-Ins responses replicated from the 2025-05-28 docs, incl. sensitive fields kept out
+node test/pc-roster-links.test.js             # N71 roster review: confirmed links, re-links, refusals and unlinks (pure)
+node test/pc-roster-browser.test.js           # N71 roster review in the browser: read a mocked signup, link, unlink, no change to the season
+node test/pc-connect-browser.test.js          # N71 connection step: not registered yet, sign-in return with mocked token (memory only), organization ID on Options
 node test/anon-pc.test.js                     # the anonymizer's rule for every Planning Center column, the unknown-key list, and how the kept export record is scrubbed (dev/tools/anon-pc.js)
 node test/validate.test.js                    # the file check (Validate tab): every section and every config key has a check, a section that would be emptied on open is an error, and a new section or setting cannot be added without a check
 node test/check-file.test.js                  # dev/tools/check-file.js <data.json>: the Validate tab's result as counts only ("error held 1"), safe to paste; exit 0/1/2
@@ -348,7 +353,7 @@ NODE_PATH=<dir with playwright> node test/told-no-date-browser.test.js   # "Anno
 NODE_PATH=<dir with playwright> node test/unchecked-features-browser.test.js   # To do Ignore, and two other features that had no test
 node test/ceremony-list.test.js            # the end-of-year awards list: every group, sorted Sparks, T&T, Cubbies
 node test/not-awards.test.js                 # N23: Flight 3:16, Start Zone and Apple Acres are not awards
-node test/no-book-warning.test.js            # N33: no no-book warning for a child with no progress
+node test/no-book-warning.test.js            # N33: a child with no progress is not given a missing-book warning
 node test/section-rules.test.js              # N9 point 6: every section has a make-test-data rule; drop sections are empty in TEST data
 node test/drive-errors.test.js               # N9 point 9: each Drive failure has a kind (signin, folder, busy, offline, other)
 NODE_PATH=<dir with playwright> node test/calendar-correction-browser.test.js   # calendar corrections and cancellations: confirmations, History and Undo
@@ -415,7 +420,7 @@ NODE_PATH=<dir with playwright> node test/browser.test.js <export.csv> <calendar
 5. Hard-refresh the page. The splash screen and the header show the version; the Debug tab shows every file's version and date.
 6. **After a deploy, update the private version history artifact.** Publish the same history file with the Artifact tool to the private link https://claude.ai/artifact/DSVoBfFjNvpxf1WcYdeyT5 (only the owner can open it until shared).
 
-Script load order matters and is enforced by `versions.test.js`: `csv, info, model, planning-center, planning-center-identity, pc-registrations, calendar, rotation, teams, catalog, season, datamerge, flagtrail, location-code, teamplan, calendar-safety, pace, signoff-review, attendance-followup, intake, check, validate, todo, reports, reports-season, slides, stats, store, save-receipt, app, app-reports, app-ask, app-season, app-calendar-maker, app-person, app-signoff-review, app-attendance-followup, app-todo, app-teamgrid, app-stats, app-store, app-options, app-update, app-sw, app-info, app-flagpop, app-help, app-trail, app-merge, app-flagmode, app-flagmarks, app-tools, app-search, app-topbar`, then the optional Drive files `drive-config, drive, app-drive`.
+Script load order matters and is enforced by `versions.test.js`: `csv, info, model, planning-center, planning-center-identity, pc-registrations, calendar, rotation, teams, catalog, season, datamerge, flagtrail, location-code, teamplan, calendar-safety, pace, signoff-review, attendance-followup, intake, check, validate, todo, reports, reports-season, slides, stats, store, save-receipt, app, app-reports, app-ask, app-season, app-calendar-maker, app-person, app-signoff-review, app-pc-connect, app-pc-roster, app-attendance-followup, app-todo, app-teamgrid, app-stats, app-store, app-options, app-update, app-sw, app-info, app-flagpop, app-help, app-trail, app-merge, app-flagmode, app-flagmarks, app-tools, app-search, app-topbar`, then the optional Drive files `drive-config, drive, app-drive`.
 
 ## Known open items
 

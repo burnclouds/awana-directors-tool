@@ -30,7 +30,7 @@
   // What the data-file check covers. test/validate.test.js fails when a section (Season.SECTIONS) or a config key the code uses is missing here, so a new
   // one cannot be added without a check; each entry is exercised by a mutation test there.
   const CHECKED_SECTIONS = ['config', 'handbooks', 'attendance', 'awards', 'given', 'givenNoDate', 'held', 'flags', 'doneBooks', 'doneReviews', 'received', 'adults', 'teamMoves', 'games', 'progress', 'progressNoDate', 'extraSheets', 'announcedNoDate', 'blueWings', 'blueOverrides', 'blueDrops', 'pastTurnout', 'absences', 'roster', 'calendar', 'rotation'];      // (history is checked too, but is not one of Season.SECTIONS: it is the record of changes to them)
-  const CHECKED_CONFIG = ['clubDay', 'blueJewelWeeks', 'teamOrder', 'saveStyleDrive', 'saveStyleLocal', 'autoUpdate', 'autoSave', 'drivePinDays', 'sparksBooks', 'yearBook', 'placePoints', 'books', 'progress', 'awardLists', 'exclude', 'completion', 'endOfYear', 'store', 'teamPlan', 'teamsOk', 'todoIgnored', 'driveDirs', 'bundles', 'bookOrder', 'slideNames', 'medRead', 'medPrinted', 'clubTitle', 'driveKeepName', 'cubbiesDetail', 'tntBook', 'carriedThrough', 'bugButton', 'startTab', 'lessons', 'showHiddenNotes', 'breaks', 'easterFlag', 'clubTagline', 'lastYearCalendar'];
+  const CHECKED_CONFIG = ['clubDay', 'blueJewelWeeks', 'teamOrder', 'saveStyleDrive', 'saveStyleLocal', 'autoUpdate', 'autoSave', 'drivePinDays', 'sparksBooks', 'yearBook', 'placePoints', 'books', 'progress', 'awardLists', 'exclude', 'completion', 'endOfYear', 'store', 'teamPlan', 'teamsOk', 'todoIgnored', 'driveDirs', 'bundles', 'bookOrder', 'slideNames', 'medRead', 'medPrinted', 'clubTitle', 'driveKeepName', 'cubbiesDetail', 'tntBook', 'carriedThrough', 'bugButton', 'startTab', 'timeZone', 'pcOrganizationId', 'lessons', 'showHiddenNotes', 'breaks', 'easterFlag', 'clubTagline', 'lastYearCalendar'];
 
   // ---------- the data file ----------
   function validateData(text, name, out) {
@@ -66,7 +66,9 @@
     if (cfg.teamOrder !== undefined && !(Array.isArray(cfg.teamOrder) && cfg.teamOrder.length === TEAMS.length && TEAMS.every(t => cfg.teamOrder.includes(t)))) err('The team color order must list Red, Blue, Green and Yellow once each (it is ' + JSON.stringify(cfg.teamOrder) + ').');
     if (cfg.saveStyleDrive !== undefined && !['inplace', 'dated'].includes(cfg.saveStyleDrive)) err('The Drive save style is ' + JSON.stringify(cfg.saveStyleDrive) + ' (inplace or dated).');
     if (cfg.saveStyleLocal !== undefined && !['single', 'dated'].includes(cfg.saveStyleLocal)) err('The local save style is ' + JSON.stringify(cfg.saveStyleLocal) + ' (single or dated).');
-    if (cfg.startTab !== undefined && !['roster', 'tonight', 'todo'].includes(cfg.startTab)) err('The startTab setting should be roster, tonight or todo.');      // which tab a file opens on (absent means Roster)
+    if (cfg.startTab !== undefined && !['roster', 'tonight', 'todo'].includes(cfg.startTab)) err('The startTab setting should be roster, tonight or todo.');
+    if (cfg.pcOrganizationId !== undefined && !(typeof cfg.pcOrganizationId === 'string' && /^\d{1,40}$/.test(cfg.pcOrganizationId))) err('The Planning Center organization ID should be digits only.');  // set on Options; absent means not set
+    if (cfg.timeZone !== undefined && !(cfg.timeZone === 'system' || (typeof cfg.timeZone === 'string' && (() => { try { new Intl.DateTimeFormat('en-US', { timeZone: cfg.timeZone }); return true; } catch { return false; } })()))) err('The time zone setting should be a time zone name such as America/New_York, or system.');  // the club's clock for club-night matching (absent means Eastern, America/New_York)      // which tab a file opens on (absent means Roster)
     if (cfg.lessons !== undefined) {      // Lessons by week (N2): { on: true | false, groups: { Puggles: { on }, Cubbies, Sparks, 'T&T' } }
       const L = cfg.lessons;
       if (!isObj(L)) err('The lessons setting should be a record with on and groups.');
@@ -139,7 +141,7 @@
       if (o.roster.pcSource !== undefined && typeof o.roster.pcSource !== 'string') warn('The Planning Center source name (pcSource) is not text; the "as of" line cannot show it.');
     }
     const FLAG_V = /^(x_Active|x_NoPhotos|x_Uni_GivenFlag|x_noteam:Q[1-4])$/, DATE_V = /^(x_FirstSeen|x_LastSeen|x_Uni_(Ordered|Received|Given)Date)$/;
-    const KNOWN_V = /^(x_(Active|InactiveBy|NoPhotos|Notes|FirstSeen|LastSeen|Uni_.*|noteam:Q[1-4])|team:(\d{4}-\d{2}:)?Q[1-4]|(ov|att|prog|award):.*)$/;
+    const KNOWN_V = /^(x_(Active|InactiveBy|NoPhotos|Notes|FirstSeen|LastSeen|Uni_.*|noteam:Q[1-4])|team:(\d{4}-\d{2}:)?Q[1-4]|x_PcAttendee:\d+:\d+|(ov|att|prog|award):.*)$/;
     const unknownV = new Set(); let oldId = 0, diffId = 0;
     if (people) Object.keys(people).forEach(id => {
       const e = people[id];
