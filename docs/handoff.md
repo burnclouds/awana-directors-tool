@@ -31,3 +31,7 @@ Use one handoff file in `handoff/` per task. Name it `<ID>-<YYYY-MM-DD>.md` usin
 ## Names check
 
 - 2026-11-29 01:57 UTC, HEAD d1727e3, checkpoint A, mode default, scope tracked+staged+untracked, 394 name patterns, 688 tracked files, result clean.
+
+## Detached builds
+
+2026-11-29 detached build: channel=live sha=1a27282685ca3d6438a8049ae08a5942adb852cd
