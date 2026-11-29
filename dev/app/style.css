@@ -64,6 +64,13 @@ code { background:var(--head); padding:0 4px; border-radius:3px; }
 .chg.minor { color:var(--mute); }
 dialog { background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:16px 20px; width:min(720px,94vw); max-height:90vh; overflow:auto; }
 dialog::backdrop { background:rgba(0,0,0,.4); }
+#attendFollowup .followup-filters { display:flex; flex-wrap:wrap; gap:8px 12px; min-width:0; }
+#attendFollowup .followup-filters label { display:grid; gap:4px; min-width:0; max-width:100%; }
+#attendFollowup .followup-filters :is(select,input) { min-width:0; max-width:100%; }
+#attendFollowup .followup-table { overflow:auto; }
+#attendFollowup table { width:100%; }
+#attendFollowup table :is(th,td) { white-space:normal; overflow-wrap:anywhere; }
+#attendFollowup { overflow-wrap:anywhere; }
 @media (max-width: 760px) { #oRoomSel { min-height:44px; } }      /* N4: the Class picker is the phone's main control for the Progress sheets */
 #busy { width:min(360px, calc(100vw - 32px)); text-align:center; } #busy p { margin:0; font-size:16px; }      /* N4: the "Drawing N progress sheets" pop-up */
 .fields { display:grid; grid-template-columns:230px 1fr auto; gap:4px 8px; align-items:center; }
@@ -375,6 +382,7 @@ button.armed { background:#b00020; color:#fff; border-color:#b00020; }
   /* club night: Night and Room side by side, the two buttons below them, then the table */
   #attendBar label { flex:1 1 150px; } #attendBar select { width:100%; } #attendBar button { flex:1 1 140px; } #btnNewSeason, #attendBar .grow, #attendBar label.hold { display:none; }
   #attendBar { margin-bottom:4px; }
+  #attendBar #attCount { display:none; }
   table.att, table.roster.att { width:100%; min-width:0; table-layout:auto; }      /* N8 scoping: the on-screen night table is table.roster.att, so the phone rule must match it too */ table.att td:nth-child(2), table.att th:nth-child(2) { padding-right:4px; padding-left:4px; white-space:normal; }
   table.att th, table.att td { font-size:13px; padding:0 2px; }
   table.att th .lg { display:none; } table.att th .sh { display:inline; } table.att th { font-size:11px; }
@@ -386,6 +394,10 @@ button.armed { background:#b00020; color:#fff; border-color:#b00020; }
   .prfoot { display:flex; gap:8px; margin-top:12px; } .prfoot button { flex:1; min-height:48px; font-size:16px; font-weight:600; }
   .fields { grid-template-columns:1fr; } .awgroup { grid-template-columns:1fr; }
   dialog { width:96vw; padding:12px; max-height:94vh; }
+  #attendFollowup .followup-filters label { flex:1 1 44%; }
+  #attendFollowup .followup-filters :is(select,input), #attendFollowup button,
+  #attendFollowup summary, #attendBar [data-attend-followup] { min-height:44px; }
+  #attendFollowup summary { display:list-item; align-content:center; }
   .modal-wrap { padding:8px; } .modal { padding:12px; }
   .pgrid { grid-template-columns:1fr; } .pcard { padding:8px 10px; }
   .months, .manual nav.toc ol { columns:1; }

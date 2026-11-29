@@ -31,6 +31,54 @@ setTimeout(() => { console.log('timed out'); process.exit(2); }, 120000).unref()
     await page.evaluate(() => App.showReport('pcChanges')); await page.waitForTimeout(200); assert.strictEqual(await on(), 'other');
     await page.evaluate(() => App.showReport('attendance')); await page.waitForTimeout(200); assert.strictEqual(await on(), 'attend');
   });
+  await test('report locations restore their filters without changing the app-wide quarter', async () => {
+    const state = await page.evaluate(() => {
+      const quarter = App.settings.quarter, next = quarter === 'Q4' ? 'Q1' : 'Q4';
+      const room = Reports.roomsOf(Reports.kids(App.master)).find(r => Model.groupOf(r) === 'Sparks');
+      const views = [
+        { report: 'attendDates', group: 'Sparks', room },
+        { report: 'teams', order: 'colorLast', quarter: next },
+        { report: 'progressSheets', room, books: 'blank', blanks: '2' },
+        { report: 'handbooks', noBook: 'yes' },
+        { report: 'clubCalendar', lessons: 'yes' }
+      ];
+      const results = views.map(view => {
+        const skipped = App.locationViews.reports.open(view);
+        return { skipped, actual: App.locationViews.reports.get() };
+      });
+      return { room, quarter, finalQuarter: App.settings.quarter, views, results };
+    });
+    assert(state.room, 'the TEST fixture has a Sparks class');
+    assert.strictEqual(state.finalQuarter, state.quarter);
+    assert.deepStrictEqual(state.results, state.views.map(actual => ({ skipped: [], actual })));
+  });
+  await test('the Roster quarter picker updates the Reports quarter and pills', async () => {
+    const next = await page.evaluate(() => {
+      App.showTab('roster');
+      return App.settings.quarter === 'Q4' ? 'Q1' : 'Q4';
+    });
+    await page.selectOption('#fQuarter', next);
+    assert.strictEqual(await page.inputValue('#sQuarter'), next);
+    assert.strictEqual(await page.getAttribute('#qWrap button[data-q="' + next + '"]', 'aria-pressed'), 'true');
+    await page.evaluate(() => App.showReport('attendance'));
+    assert.strictEqual(await page.evaluate(() => App.locationViews.reports.get().quarter), next);
+  });
+  await test('the Planning Center warning link closes the warning and opens its report', async () => {
+    await page.evaluate(() => {
+      App.showTab('roster');
+      const pendingChanges = Model.pendingChanges;
+      try {
+        Model.pendingChanges = () => [{ person: App.master.people[0], col: 'Class', to: 'TEST class' }];
+        App.guardedSave(() => { throw new Error('Unexpected save'); });
+      } finally {
+        Model.pendingChanges = pendingChanges;
+      }
+    });
+    await page.click('#warnLink');
+    assert.strictEqual(await page.isVisible('#warn'), false);
+    assert.strictEqual(await page.inputValue('#rSel'), 'pcChanges');
+    assert.strictEqual(await on(), 'other');
+  });
   await test('the progress-sheet tick in the Print class binders pop-up leaves the progress sheets out of a class binder, and ticking puts them back', async () => {
     await page.click('#rSubs button[data-rsub="binders"]');
     const run = async tick => {

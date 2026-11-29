@@ -6,6 +6,7 @@ What changed in each app version (the `app-version` in `dev/app/index.html`, sho
 
 ## 1.51.22 (unreleased)
 - **Save receipt and saved-copy check (N86).** After a manual save, see where it went and how many edits are still unsaved. Check a download’s club year and recorded change count in memory. Downloading a copy while using Drive keeps pending edits unsaved.
+- **Internal (N84).** Moved the Reports tab’s drawing and printing code from `app.js` to `app-reports.js`.
 
 ## 1.51.21b (built 2026-11-23; in origin/main as b678106)
 - **Options.** AppleSeed appears above HoneyComb in Books. One help button covers book codes and this year’s book.

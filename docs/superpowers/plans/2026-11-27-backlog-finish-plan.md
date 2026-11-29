@@ -31,7 +31,7 @@ Model roles follow `AGENTS.md` and the backlog workflow: Codex Astra plans, Code
 |---|---|---|---|
 | N87 substitute packet (`app.js`, `app-season.js`, `app-todo.js`, `reports.js`, `reports-season.js`, `index.html`, `style.css`, two new tests) | worktree | Built; Node `cover-packet` 11/11 after the progress-rule fix; browser test has 3 open failures under diagnosis | Astra diagnoses, Sol fixes; owner runs `cover-packet-browser` and the plan's browser regressions; Sonnet verifies; Opus privacy review (emergency and medical excluded by default, nothing persisted); owner asks for the commit |
 | N87 plans (master, impl) | worktree, untracked | Written | Names check `--untracked`, then commit with N87 |
-| `docs/handoff.md` N87 sections | worktree | Written | Commit with N87 |
+| [Frozen N87 substitute packet](../../retired/handoff-full-2026-11-27.md#n87-substitute-packet-2026-11-26) and [sign-off rule](../../retired/handoff-full-2026-11-27.md#n87-sign-off-rule-2026-11-27) | worktree | Written | Commit with N87 |
 | BACKLOG N91 entry | worktree | Written | Commit with the backlog reconciliation (T1) |
 | 8 `deploy/playtest/` files | worktree | Stale copy of `ff445aa` | Discard at T2; the release build regenerates `deploy/` |
 | Restructured `BACKLOG.md` | main checkout | Uncommitted | Folded into the single reconciled copy (T1), which lands on `public` with the release |
@@ -66,9 +66,9 @@ Model roles follow `AGENTS.md` and the backlog workflow: Codex Astra plans, Code
 | N81 named demo fixtures | P3 | After 1.51.22 (D8) | Manifest with named roles; one selection function; test |
 | N82 generated docs | P3 | After 1.51.22 (D9) | Docs test fails when a script or test is added without regenerating |
 | N83 content-hash cache identity | P3, W | Deferred (D7) | — |
-| N84 report controller | P3 | After 1.51.22 (D5) | Report and print tests unchanged |
+| N84 report controller | P3 | In 1.51.22 (D5) | Report and print tests unchanged |
 | N88 attendance follow-up | P3 | Not now (D6) | — |
-| N90 handoff directory | P3 | Opus proposal, owner decision (D4) | Directory plus index; AGENTS.md and release prep note updated |
+| N90 handoff directory | P3 | Approved for 1.51.22 | Directory plus index and D8 workflow wording |
 | N91 volunteer list | P3 | Owner scope (D12), Opus privacy review | Review accepted before design |
 
 ## (b) Dependencies and order
@@ -82,11 +82,11 @@ N78 on public ──────────────────────
 D3 names check ready (hook, data path outside repo) ───────────────────────────────────┴─> merge playtest into public ─> 1.51.22
 N79 + N80 verified ─> N83 (deferred)
 N89 verified ─> N81 (both touch demo selection in make-deploy.sh)
-N85 + N87 committed ─> N84 (both touch app.js) ─> N82
+N85 + N87 committed (met at 889d31c) ─> N84 (both touch app.js) ─> N82
 N71 phase 1 ─> N71 enabled; N72 Phase B enabled;  N72 Phase A in use ─> N88
 ```
 
-Order: T3 and T1 (records), N87 finish, T4 (gating inventory), owner test sitting, T2, release candidate, N78, 1.51.22, then the post-release items.
+Order: T3 and T1 (records), N87 finish, T4 (gating inventory), N84, owner test sitting, T2, release candidate, N78, 1.51.22, then the post-release items.
 
 ## (c) Release path
 
@@ -107,7 +107,7 @@ Reconcile both copies into the main checkout's 2026-11-25 layout, as a working-c
 
 Classify each of the 44 markers as **channel safety** (playtest save copy, playtest update channel, playtest-only demo: stays gated) or **feature gate** (N3, N70, N72 and the cancellation and first-night work: promoted to plain code so the live build keeps it). Acceptance: a scratch-mode `make-deploy.sh live` build contains every shipping feature, and the existing playtest-channel tests still prove the live build never writes to a playtest copy.
 
-### Owner's test sitting (one terminal session, after N87's fixes and T4)
+### Owner's test sitting (one terminal session, after N87's fixes, T4 and N84)
 
 - Node: `sh dev/tools/run-tests.sh check-docs` (N75).
 - Browser: N80; N85 `tonight-class-browser`; N86 save receipt and Drive; N87 `cover-packet-browser`; N3 `calendar-maker-browser`, `calendar-correction-browser`, `drive-inplace-browser`, `drive-autosave-browser`; the N70 and N72 browser files.
@@ -117,7 +117,7 @@ Classify each of the 44 markers as **channel safety** (playtest save copy, playt
 ### Release steps
 
 1. **T2 (Sonnet, Astra on conflicts):** merge `public` into `playtest` (brings `76a1c6f`, `ff445aa`, `e6b698b`); `pages.yml` from `public`; discard the 8 stale `deploy/playtest/` files. The owner asks for the merge commit.
-2. **Commit A (playtest), on the owner's word:** N87, T1, T3 and T4 changes. Full suite first, after the owner confirms.
+2. **Commit A (playtest), on the owner's word:** N87, T1, T3 and T4 changes. Complete the N90 cutover before Commit A. Full suite first, after the owner confirms.
 3. **Release candidate:** `sh make-deploy.sh playtest` on `playtest`, committed as build output. On `public`, a "Playtest build" commit that changes only `deploy/playtest/` (the `ff445aa` pattern). Owner runs the names check against the real data, then authorizes the push. The owner tries N3, N70, N72 Phase A and N85–N87 on the invented TEST club at the playtest URL; this is also the N89 check.
 4. **N78 on `public`** (Opus plan, Astra, Sol, Sonnet), so the 1.51.22 push produces a correct deploy record.
 5. **Merge `playtest` into `public`** (Sonnet; Opus release review of the diff): no ignored files, no demo files outside the allowlist, `dev/app/drive-config.js` empty, no inbox content, `pages.yml` is `public`'s plus N78.
@@ -125,7 +125,7 @@ Classify each of the 44 markers as **channel safety** (playtest save copy, playt
 7. **Owner runs, in order:** the full suite (after confirming); `AWANA_STRICT_DEPLOY=1 sh dev/tools/run-tests.sh --node-only`; then **the names check against the real data**: `node dev/tools/check-docs-for-names.js --untracked <real-data.json>`, with the data file kept outside every repository folder (the tool refuses a copy inside). Every hit is resolved before going on.
 8. **Commit C (public), on the owner's word:** code, docs and `sh make-deploy.sh live` output in one commit; `deploy/` is regenerated by the build, never by hand.
 9. **Push, owner authorizes:** the pre-push hook (D3 applied) re-runs the node tests and the names check on the exact commit, reading the data path from the environment variable that points outside the repository.
-10. **Deploy record:** after the Pages run, Sonnet records in the release prep note and `docs/handoff.md`: commit, version, build, which deploy attempt succeeded (N78), node-test result, and names-check scope counts (counts only, no names, no path). Then the State block in `BACKLOG.md` matches it (N76), and the version history artifact is republished (D14).
+10. **Deploy record:** after the Pages run, Sonnet records in the release prep note and `docs/handoff/release-1.51.22-<date>.md`: commit, version, build, which deploy attempt succeeded (N78), node-test result, and names-check scope counts (counts only, no names, no path). Then the State block in `BACKLOG.md` matches it (N76), and the version history artifact is republished (D14).
 
 ## (d) Decisions
 
@@ -144,8 +144,8 @@ The first one gates every push.
 | **D3** | **Names-check readiness (N75 D6)** | Owner runs the N75 tests, applies the hook edit (blocking; fail closed when the data variable is unset; `--no-verify` is the explicit bypass), sets the data variable to the local copy outside every repository folder, and confirms a dry-run push is refused when the variable is empty. Another machine without the copy is blocked, not warned. |
 | **DR** | **Retiring the merged branches and worktrees (T3)** | Yes, after T3's ancestry checks; local only. |
 | **DT** | **T4 classification** | Owner approves Astra's list of which PLAYTEST blocks stay channel-only. |
-| D4 | N90 handoff directory | Yes: `docs/handoff/<ID>-<date>.md` plus an index; adopt after 1.51.22. |
-| D5 | N84 report controller | After 1.51.22. |
+| D4 | N90 handoff directory | Yes: `docs/handoff/<ID>-<date>.md` plus an index; cut over before Commit A for 1.51.22. |
+| D5 | N84 report controller | In 1.51.22 (approved 2026-11-27). |
 | D6 | N88 attendance follow-up | Not now; revisit after N72 Phase A has been used for a quarter. |
 | D7 | N83 content-hash cache | Defer. |
 | D8 | N81 named demo fixtures | After 1.51.22. |
@@ -164,8 +164,9 @@ The first one gates every push.
 5. **Opus:** privacy reviews of N87, N70, N72 and the disabled N71 code; release and data-safety review of N3's merge and Drive paths.
 6. **Opus, then Astra:** N78 plan against `public`'s `pages.yml`. Sol builds only on the owner's word (public-branch change).
 7. **Haiku:** CHANGELOG 1.51.22 draft, `DATA-FORMAT.md` additions for N3, release prep note skeleton.
-8. **Opus:** N90 layout proposal.
-9. **After 1.51.22, as approved:** N81, N84, N82.
+8. **Sol:** Complete the approved N90 cutover before Commit A.
+9. **Sol:** N84 before release verification.
+10. **After 1.51.22, as approved:** N81, N82.
 
 ## (f) Stopping rule
 
@@ -177,7 +178,7 @@ Finished for this round when:
 - N71 and N72 Phase B are in the release, verified off, with their open phase recorded;
 - N78 is closed; there is one `BACKLOG.md`, on `public`.
 
-Deliberately left open: N71 phase 1 and enabling (Planning Center access and an independent privacy review), N72 Phase B enabling (after N71 phase 1), the N68 review (owner's sign-off history), N81, N82 and N84 (after 1.51.22), N83 (deferred), N88 (not now), N90 (decision), N91 (privacy review). Each stays `[ ]` with a Stage line naming what restarts it.
+Deliberately left open: N71 phase 1 and enabling (Planning Center access and an independent privacy review), N72 Phase B enabling (after N71 phase 1), the N68 review (owner's sign-off history), N81 and N82 (after 1.51.22), N83 (deferred), N91 (scope decision and privacy review). Each stays `[ ]` with a Stage line naming what restarts it.
 
 ## (g) Risks
 
@@ -190,4 +191,4 @@ Deliberately left open: N71 phase 1 and enabling (Planning Center access and an 
 7. **Stale or hand-edited deploy output.** Only the builder writes `deploy/`; the 8 stale files are discarded.
 8. **Child data on paper and in codes (N87, N70, N91).** Default exclusions, Opus privacy reviews, no names in location codes.
 9. **Test gaps.** Several items were committed "without further testing at the owner's direction"; the owner's test sitting must happen before Commit C.
-10. **Parallel handoff edits.** Until N90 lands, keep one active writer per checkout.
+10. **Parallel handoff edits.** Keep one active writer per checkout until the cutover. The cutover resolved this risk by giving each task its own checkpoint file.

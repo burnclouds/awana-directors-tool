@@ -50,7 +50,7 @@ serial_files=""
 parallel_files=""
 for f in $files; do
   case "$f" in
-    make-deploy-channel.test.js|make-deploy-transaction-3.test.js|make-deploy-transaction-4.test.js|make-deploy-transaction-5.test.js) serial_files="$serial_files $f" ;;
+    make-deploy-channel.test.js|make-deploy-channel-2.test.js|make-deploy-channel-3.test.js|make-deploy-transaction-3.test.js|make-deploy-transaction-4.test.js|make-deploy-transaction-5.test.js) serial_files="$serial_files $f" ;;
     *) parallel_files="$parallel_files $f" ;;
   esac
 done

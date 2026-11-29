@@ -9,6 +9,8 @@ This is the only place open work is tracked. The two review files in `docs/revie
 - Open items that can be checked without a browser have a check in `dev/app/test/backlog-open-items.test.js`. That file lists them in `OPEN`; the run stays green while they are open and goes RED ("now passes: close it in BACKLOG.md") the day one is fixed. When you fix an item: remove it from `OPEN`, tick it here.
 - Priority: **P0** before the next club night; **P1** a leader can be hurt by it (privacy, wrong paper); **P2** wrong or missing content on a printout or screen; **P3** polish and cleanup; **W** waiting on a date or an answer.
 
+- Record the current stage on the item's Stage line and in the item's handoff file (`docs/handoff/`). At Stage 3, resume from the item's handoff file.
+
 ## State on 2026-11-26
 
 - **Branch:** this worktree is on `playtest` at `2946cf0`.
@@ -55,9 +57,17 @@ See the [unified implementation and test plan](docs/superpowers/plans/2026-11-23
   <!-- publish: private -->
   - Stage, 2026-11-25. Builder and callers implemented. The live-only CI content check follows the N73 commit. Verification uses `make-deploy.test.js` and `deploy-stamp.test.js`.
 
+- [ ] **N84. Extract the report controller from `app.js`. P3, approved for 1.51.22.** Move the report rendering path (`renderBundle`, `renderReport`) behind the existing `App` entry points, keeping IDs and selected filters. Acceptance requires the report and print checks to pass with the existing buttons and IDs.
+  <!-- publish: private -->
+  - **Stage:** 3 implemented 2026-11-28 for 1.51.22. Stage 4 browser verification and acceptance pending.
+
 - [x] **N86. Save receipt and saved-copy check. P1.** Closed 2026-11-26 on playtest (48eed0f). At save time show a compact receipt: destination type, time, unsaved drafts, and the outcome the app can establish. A browser download cannot confirm where the file landed, so offer **Check saved copy**: the leader picks the downloaded file and the app checks the club year and change count in memory, without storing anything. A cancelled picker keeps the unsaved state. Acceptance: download, picker cancel, Drive refusal and the playtest sibling-copy case. Estimate 3–5 days.
   <!-- publish: Save receipt and saved-copy check | After a save, show where the file went and let the leader check a downloaded copy in memory before relying on it. -->
   - **Stage:** 3 implementation and focused tests. Stage 4 owns review and closure.
+
+- [x] **N90. One handoff file per task. P3.**
+  <!-- publish: private -->
+  - **Stage:** Cutover complete for 1.51.22. See the [handoff index](docs/handoff.md).
 
 The 2026-11-21 screenshot references are filenames in the local, Git-ignored `backlog screeshots/` folder.
 

@@ -152,6 +152,7 @@
       <button id="btnAllPresent">Mark everyone present</button>
       <button id="btnClearRoom">Clear this room</button>
       <button type="button" data-sign-review>Review sign-off dates</button>
+      <button type="button" class="noprint" data-attend-followup>Attendance follow-up</button>
       <span id="attFlagWrap"></span>
       <label class="hold" title="Off: every tick is kept as you tap it. On: the night waits until you press Apply changes."><input type="checkbox" id="attHold"> Hold changes until I apply them</label><i class="info" data-info="attend.hold"></i>
       <span class="grow"></span>
@@ -508,6 +509,7 @@
       <h3 id="m-t-attend">Attendance</h3>
       <ul>
         <li>Choose the night and room, or step with the <b>&lsaquo;</b> and <b>&rsaquo;</b> buttons beside each box (previous and next club night, previous and next room; they are greyed out at the ends of the list). Columns depend on the group: <b>Puggles</b> have Present; <b>Cubbies</b> have Present and Extra; <b>Sparks</b> and <b>T&amp;T</b> have Present, Handbook, Participation and Extra. Sparks and T&amp;T also show the child&rsquo;s color team for that quarter. The boxes come right after the name, and the whole cell is the target, so on a phone a tap anywhere in the cell ticks it. Present also remembers the group the child was in that night, so a child who later moves from Sparks to T&amp;T keeps the Sparks game points of the earlier nights (nights ticked before this was added use the group the child is in now). On a phone the top bar shrinks to Undo, Redo and Download, with a dot that is orange while there are unsaved changes; the other buttons scroll sideways in the same row.</li>
+        <li><b>Attendance follow-up</b> privately previews consecutive absences for one class through yesterday, using applied attendance. The preview stays on screen until you close it.</li>
         <li><b>Volunteers:</b> adults are marked present too, under the room <i>Volunteers</i> (the Statistics tab totals them). Only <i>Present</i> is kept for adults.</li>
         <li><b>Volunteer absences:</b> in the room <i>Volunteers</i>, above the presence boxes, is the list of volunteers who will be out. Add one with a volunteer, a From and To date and a reason: only club nights from the Calendar are recorded, one line per night. Each night can be cleared on its own (<i>Clear this night</i>), the whole absence can be cleared (<i>Clear whole absence</i>), or only the nights from today on (<i>Clear remaining nights</i>). Choose <i>Upcoming</i> to see only the nights from today. A <i>Planned out</i> column shows each planned volunteer's reason for that night. The statuses are <i>Present</i>, <i>Planned out</i>, <i>Present (was planned out)</i> and <i>Not marked</i>: a blank is never shown as absent. Ticking Present on a planned night leaves the absence in place as a record, and that night never counts against the volunteer. A volunteer's Person page has the same night-by-night table, with a line for present of expected <i>held</i> club nights (a held night is one a child was marked on; planned-out nights are taken away only when the volunteer was not present). A night nobody&rsquo;s child was marked on is listed in grey as <i>not held</i> and is not counted. Entering an absence is the acknowledgement; nothing is ticked. A volunteer's own Attendance page shows the same absences, and the To do tab shows the next two club nights with their absences.</li>
         <li>Nights are named the same way on Attendance, Games, Awards and Reports: <i>Wed 11/11 (Q2)</i>, with <i>&middot; today</i>, <i>&middot; last</i> (the night Attendance and Games open on) or <i>&middot; next</i> (the night Awards opens on) beside the right one, and a tick once the night has been entered.</li>
@@ -855,6 +857,7 @@
 <script src="calendar-safety.js"></script>
 <script src="pace.js"></script>
 <script src="signoff-review.js"></script>
+<script src="attendance-followup.js"></script>
 <script src="intake.js"></script>
 <script src="check.js"></script>
 <script src="validate.js"></script>
@@ -866,11 +869,13 @@
 <script src="store.js"></script>
 <script src="save-receipt.js"></script>
 <script src="app.js"></script>
+<script src="app-reports.js"></script>
 <script src="app-ask.js"></script>
 <script src="app-season.js"></script>
 <script src="app-calendar-maker.js"></script>
 <script src="app-person.js"></script>
 <script src="app-signoff-review.js"></script>
+<script src="app-attendance-followup.js"></script>
 <script src="app-todo.js"></script>
 <script src="app-teamgrid.js"></script>
 <script src="app-stats.js"></script>

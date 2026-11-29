@@ -2,7 +2,7 @@
 
 Stage 1 · 2026-11-27 · `playtest` at `eeb9bc7` **plus the uncommitted working tree** (app.js, index.html, reports.js and others are modified, and `cover-packet*.test.js` are new). Line numbers refer to that working tree, not to the commit. Re-check them before the first edit if anything is committed or rebased first.
 
-**Item (P3), from BACKLOG.md line 84:** move the report rendering path (`renderBundle`, `renderReport`) behind the existing `App` entry points, keeping IDs and selected filters. Acceptance: every report and print test passes unchanged, and no button or ID changes. Mike's decision (relayed 2026-11-27): in scope for 1.51.22. Note: `docs/superpowers/plans/2026-11-27-backlog-finish-plan.md` still records D5 as "After 1.51.22" (lines 69, 148, 168), and the BACKLOG entry still says "needs Mike's decision". Both are updated when N84 lands (step 7).
+**Item (P3), from BACKLOG.md lines 58–60:** move the report rendering path (`renderBundle`, `renderReport`) behind the existing `App` entry points, keeping IDs and selected filters. Acceptance requires the report and print checks to pass with the existing buttons and IDs. Approved for 1.51.22 on 2026-11-27 (backlog-finish plan D5).
 
 **Ground rules:** a pure move. No new button, ID, class, report, option, text or stored field. Nothing is written to the data file, settings or browser storage. Tests use only the invented TEST fixtures in `dev/test-data/`. No real data folder is opened. `deploy/` is not regenerated. Nothing is committed or pushed by the implementer without Mike.
 

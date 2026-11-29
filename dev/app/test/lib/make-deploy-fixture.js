@@ -12,25 +12,26 @@ function makeDeployFixture() {
   let template = null;
   function deployCopy(parent = os.tmpdir()) {
     if (!template) {
-      template = fs.mkdtempSync(path.join(os.tmpdir(), 'awana-md-')); tmps.push(template);
-      const sh = c => checkedOutput('/bin/sh', ['-c', c], { cwd: template });
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'awana-md-')); tmps.push(dir);
+      const sh = c => checkedOutput('/bin/sh', ['-c', c], { cwd: dir });
       sh('mkdir -p dev/tools deploy');
-      fs.copyFileSync(path.join(root, 'make-deploy.sh'), path.join(template, 'make-deploy.sh'));
+      fs.copyFileSync(path.join(root, 'make-deploy.sh'), path.join(dir, 'make-deploy.sh'));
       sh('cp -r "' + root + '/dev/app" dev/app && rm -rf dev/app/test');
-      fs.mkdirSync(path.join(template, 'dev/app/test'));
-      fs.copyFileSync(path.join(root, 'dev/app/test/deploy-contents.test.js'), path.join(template, 'dev/app/test/deploy-contents.test.js'));
-      fs.mkdirSync(path.join(template, 'dev/test-data'));
-      fs.writeFileSync(path.join(template, 'dev/test-data/club-TEST.json'), '{"fake":true}');
+      fs.mkdirSync(path.join(dir, 'dev/app/test'));
+      fs.copyFileSync(path.join(root, 'dev/app/test/deploy-contents.test.js'), path.join(dir, 'dev/app/test/deploy-contents.test.js'));
+      fs.mkdirSync(path.join(dir, 'dev/test-data'));
+      fs.writeFileSync(path.join(dir, 'dev/test-data/club-TEST.json'), '{"fake":true}');
       sh('cp "' + root + '/dev/tools/minify.js" dev/tools/');
       sh('cp "' + root + '/dev/tools/backlog-html.js" dev/tools/');
       sh('cp "' + root + '/BACKLOG.md" "' + root + '/version-history.html" .');
       sh('cp "' + root + '/dev/tools/stamp-source.sh" dev/tools/');      // N9 point 7: the deploy stamps the source commit with this script
       sh('ln -s "' + root + '/node_modules" node_modules');
-      const r = run(template, 'live'); assert.strictEqual(r.code, 0, 'first deploy of the copy: ' + r.out.slice(0, 300));
-      const playtest = run(template, 'playtest');
+      const r = run(dir, 'live'); assert.strictEqual(r.code, 0, 'first deploy of the copy: ' + r.out.slice(0, 300));
+      const playtest = run(dir, 'playtest');
       assert.strictEqual(playtest.code, 0, 'first playtest deploy: ' + playtest.out);
-      fs.mkdirSync(path.join(template, 'docs'));
-      fs.writeFileSync(path.join(template, 'docs/handoff.md'), '# TEST handoff\n');
+      fs.mkdirSync(path.join(dir, 'docs'));
+      fs.writeFileSync(path.join(dir, 'docs/handoff.md'), '# TEST handoff\n');
+      template = dir;
     }
     const tmp = fs.mkdtempSync(path.join(parent, 'awana-md-')); tmps.push(tmp);
     checkedOutput('cp', ['-a', template + '/.', tmp + '/']);

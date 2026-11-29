@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-season.js'] = '1.99.11';
+(this.AwanaVersions = this.AwanaVersions || {})['app-season.js'] = '1.99.12';
 // Season tabs: Attendance, Games, Awards, Progress, History. Talks to app.js through window.App.
 // The data JSON is the only file we write: season records, roster extras, calendar and rotation. Every edit goes through touchSeason().
 (function () {
@@ -440,7 +440,7 @@
     else if (kind === 'games') { ui.gameDate = n.date; App.showTab('games'); }
     else App.showTab('awards');
   };
-  const classRooms = () => [...new Set((App.master?.people || [])
+  const classRooms = (people = App.master?.people || []) => [...new Set(people
     .filter(p => Model.isActive(p) && Model.isClubber(p)).map(Model.room).filter(Boolean))]
     .sort((a, b) => Model.roomRank(a) - Model.roomRank(b) || a.localeCompare(b));
   App.tonightStrip = () => {
@@ -461,8 +461,10 @@
     if (!date) return 'No club night selected';
     return myClassNightLabel(date) + (reason ? ' is cancelled (' + reason + ')' : ' has no club');
   };
+  const keptClass = () => season && myClass?.gen === fileGeneration ? myClass : null;
+  App.attendanceFollowupClasses = people => ({ rooms: classRooms(people), keptRoom: keptClass()?.room });
   function getMyClass() {
-    if (!myClass || !season || myClass.gen !== fileGeneration) return null;
+    if (!keptClass()) return null;
     if (myClass.date && (closedRow(myClass.date) || !nightList().some(n => n.date === myClass.date))) {
       closedClassDate = myClass.date;
       myClass.date = '';
