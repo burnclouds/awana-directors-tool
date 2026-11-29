@@ -103,7 +103,7 @@ setTimeout(() => { console.log('timed out'); process.exit(2); }, 150000).unref()
   });
   await test('N52: the compact toolbar keeps report, summary, Options and Print; filters stay inside Options', async () => {
     await page.evaluate(() => App.showReport('attendance'));
-    assert.deepStrictEqual(await page.locator('#rBar select, #rBar span.status, #rBar button').evaluateAll(elements => elements.map(el => el.id)), ['rSel', 'bNote', 'pageSum', 'btnReportOptions', 'btnPrint']);
+    assert.deepStrictEqual(await page.locator('#rBar select, #rBar span.status, #rBar button').evaluateAll(elements => elements.map(el => el.id)), ['rSel', 'btnCoverPacket', 'bNote', 'pageSum', 'btnReportOptions', 'btnPrint']);
     await page.click('#btnReportOptions');
     assert(await page.isVisible('#qWrap'));
     assert(await page.isVisible('#oRoom'));

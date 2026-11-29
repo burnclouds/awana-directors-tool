@@ -36,6 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
+      # The environment URL reads only the first deploy step's page_url output.
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4

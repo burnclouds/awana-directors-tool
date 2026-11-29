@@ -20,7 +20,12 @@ const dir = path.join(__dirname, '..', '..', 'test-data'), file = fs.readdirSync
 const load = () => { const s = Season.fromJson(fs.readFileSync(path.join(dir, file), 'utf8')); return { s, master: M.fromRoster(s.roster), calendar: s.calendar }; };
 const run = (x, report, opts) => Reports.LIST.find(r => r.id === report).render({ master: x.master, settings: { quarter: 'Q2', club: 'AWANA Club', dates: '' }, calendar: x.calendar, season: x.s, opts: opts || {} });
 const text = h => String(h).replace(/<[^>]*>/g, ' ');
-const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+const app = fs.readFileSync(path.join(__dirname, '..', 'app-reports.js'), 'utf8') + fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+
+check('N86', 'save receipt can fingerprint a season file', () => {
+  const receipt = require('../save-receipt.js');
+  assert.deepStrictEqual(receipt.fingerprint(Season.toJson(Season.blank('2026-27'))), { ok: true, year: '2026-27', changes: 0 });
+});
 
 // ---- B2: the Puggles attendance sheet has boxes to tick under each date ----
 check('B2', 'Puggles attendance sheet has mark cells under the dates', () => {

@@ -1,38 +1,33 @@
-# Handoff Note
+# Handoff index
 
-Owner updates the Codex usage lines at each checkpoint. Codex and Claude update everything else.
+Use one handoff file in `handoff/` per task. Name it `<ID>-<YYYY-MM-DD>.md` using the task ID or a short lowercase slug and the creation date. Append dated checkpoints in the task file and update its index row when its state changes.
 
-## Active work
+## Open
 
-- **Task inbox:** `BACKLOG-add.md` (git-ignored, owner's offline inbox). Check it at each session start. Entries are removed only after their work is reviewed and accepted.
+| Task | Branch and worktree | Stage | State |
+|---|---|---|---|
+| [N3 Club calendar](handoff/N3-2026-11-28.md) | `playtest` / `n-backlog-integration` | Paused since 2026-11-18 | paused |
+| [N68 Pace thresholds](handoff/N68-2026-11-28.md) | `playtest` / `n-backlog-integration` | Awaiting review after sign-off history collection | active |
+| [N70 Shareable bug location code](handoff/N70-2026-11-28.md) | `playtest` / `n-backlog-integration` | Deferred for planning | paused |
+| [N71 Planning Center roster updates](handoff/N71-2026-11-28.md) | `playtest` / `n-backlog-integration` | Planned | active |
+| [N72 Planning Center Check-Ins and sign-offs](handoff/N72-2026-11-28.md) | `playtest` / `n-backlog-integration` | Planned | active |
+| [N74 Explicit deployment channel](handoff/N74-2026-11-28.md) | `playtest` / `n-backlog-integration` | Builder and callers implemented 2026-11-25 | active |
+| [N84 Report controller extraction](handoff/N84-2026-11-28.md) | `playtest` / `n-backlog-integration` | Stage 3 implemented for 1.51.22 on 2026-11-28 | active |
+| [N91 Volunteer list by assignment or group](handoff/N91-2026-11-28.md) | `playtest` / `n-backlog-integration` | P3 proposed, before Stage 1 | waiting on owner scope decision |
 
-- **Backlog item / plan:** none set. Starting state recorded 2026-11-18 (from planning notes; verify before resuming):
-  - Version 1.51.16 built, including N19 and N20. Not committed or pushed.
-  - Full test sweep not yet run.
-  - Open: N3 paused, N9 parked, N21–N26 not started.
-- **Branch:** unknown; check `git status` and `git branch` before starting.
-- **Checkpoint commit:** none.
+## Closed
 
-## Changes made
+- N88 Attendance follow-up. Implemented for 1.51.22 in the working tree at `889d31c`. The prior checkpoint recorded 8 attendance follow-up and 5 version checks passing. Browser verification and independent review were pending. [Earlier handoff](retired/handoff-full-2026-11-27.md)
+- N90 Handoff directory. Cutover for 1.51.22 in the working tree at `889d31c`. Cutover checks passed with 7 documentation checks and 14 builder channel checks, including the detached-record case. Other tests were skipped. [Earlier handoff](retired/handoff-full-2026-11-27.md)
+- N79 runner classification, N89 demo assets, N86 save receipt, N85 Tonight and My class, N87 substitute packet, T4 marker promotion, B3 and other release checkpoints. [Frozen handoff](retired/handoff-full-2026-11-27.md#n79-runner-classification-2026-11-26)
+- N80 candidate builder. Implementation is recorded in the [frozen N80 checkpoint](retired/handoff-full-2026-11-27.md#n80-candidate-build-2026-11-26), which also records the pending browser check and deployment documentation follow-up.
 
-- None recorded for the current session.
+## Earlier notes
 
-## Tests run and skipped
+[Frozen handoff through the deployment transaction test split](retired/handoff-full-2026-11-27.md)
 
-- Full suite: not run since 1.51.16.
+## Detached builds
 
-## Open decisions
+## Names check
 
-- Which backlog item Codex takes next (owner to choose).
-
-## Next concrete step
-
-- Owner confirms the next backlog item. Codex then checks the branch and this note, and runs `sh dev/tools/run-tests.sh --node-only` before changing code.
-
-## Codex usage
-
-| Timestamp | Five-hour window (if shown) | Weekly used | Weekly reset | Source |
-|-----------|-----------------------------|-------------|--------------|--------|
-| (not yet recorded) | | | | Paste `/status` output |
-
-Stop at 90% weekly usage (10% remaining). Mark stale readings as stale.
+- 2026-11-29 01:57 UTC, HEAD d1727e3, checkpoint A, mode default, scope tracked+staged+untracked, 394 name patterns, 688 tracked files, result clean.

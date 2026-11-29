@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-options.js'] = '1.23.2';
+(this.AwanaVersions = this.AwanaVersions || {})['app-options.js'] = '1.23.3';
 // Options tab: the list of books, the club settings in one place (including the team color order, this year's T&T book, game points, the store settings and the Drive folders), and the data checks. Changes to the books are held as a draft like the other record-editing tabs (Apply changes / Discard).
 // The club settings here are the same settings as on the Reports and Calendar tabs (this tab changes those controls), so nothing is stored twice.
 (function () {
@@ -87,8 +87,8 @@
   function bugsHtml() {
     if (!App.season) return '';
     const on = App.season.config.bugButton === true, n = Season.bugList(App.season).length;
-    return '<section class="pcard" id="optBugs"><h3>Bug reports and feature requests</h3><p><label><input type="checkbox" id="optBugOn"' + (on ? ' checked' : '') + '> Show the Bug button (report a problem with the app, or ask for a feature)</label></p>' +
-      '<p class="status">The Bug button sits beside Flag. A report goes on the Debug tab (Options, then Debug), where it can be replied to; it never goes on To do. Turning this off only hides the button: the ' + n + ' report' + (n === 1 ? '' : 's') + ' in this file stay. Everyone who opens this file sees the same setting and the same reports.</p></section>';
+    return '<section class="pcard" id="optBugs"><h3>Bug reports and feature requests</h3><p><label><input type="checkbox" id="optBugOn"' + (on ? ' checked' : '') + '> Show the Bug button for sharing locations</label></p>' +
+      '<p class="status">The Bug button copies a location code for you to share. Open received codes in Debug. This file contains ' + n + ' report' + (n === 1 ? '' : 's') + ' saved from the earlier bug report workflow.</p></section>';
   }
   // Start on (config.startTab): which tab opens after a data file is opened. Absent = Roster. Kept in the data file, so every leader of that file gets it.
   function startHtml() {
@@ -144,7 +144,7 @@
   const past = { n: null, kids: 0 };
   function pastHtml() {
     if (!App.season) return '';
-    const cut = Season.firstNight(App.season), shown = cut ? new Date(cut + 'T12:00').toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' }) : '';
+    const cut = Season.seasonStart(App.season), shown = cut ? new Date(cut + 'T12:00').toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' }) : '';
     return '<section class="pcard" id="optPastYears"><h3>Earlier years</h3><p class="status">Progress sheets from earlier club years are entered with their real dates. An award finished before this season\'s first club night' + (shown ? ' (' + shown + ')' : '') + ' belongs to an earlier year. ' +
       'This marks all of those <b>given, with no date</b> (the child has them; the day is not shown or printed anywhere), (so the Achievement Record shows them). Earlier-year awards are never offered to announce, marked or not. Awards already given, and this year\'s, are not touched. Undo takes it back.</p>' +
       (!cut ? '<p class="status">Add this year\'s club nights to the Calendar first: the first one is where this season starts.</p>' :

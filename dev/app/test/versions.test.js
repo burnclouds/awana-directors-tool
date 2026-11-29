@@ -20,7 +20,8 @@ test('every script registers its own file name and a version on its first line',
 });
 test('the page has a version and a build date', () => {
   const v = /<meta name="app-version" content="([^"]*)">/.exec(html), b = /<meta name="app-build" content="([^"]*)">/.exec(html);
-  assert(v && /^\d+\.\d+\.\d+[a-z]?$/.test(v[1]), 'app-version meta');      // a release may carry a letter (1.50.45d) assert(b && /^\d{4}-\d{2}-\d{2}$/.test(b[1]), 'app-build meta');
+  assert(v && /^\d+\.\d+\.\d+[a-z]?$/.test(v[1]), 'app-version meta');      // a release may carry a letter (1.50.45d)
+  assert(b && /^\d{4}-\d{2}-\d{2}$/.test(b[1]), 'app-build meta');
 });
 test('the page loads every script that exists, once, and nothing that does not', () => {
   const tags = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m => m[1]);
@@ -29,7 +30,9 @@ test('the page loads every script that exists, once, and nothing that does not',
 });
 test('a script is loaded after the scripts it uses', () => {
   const tags = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m => m[1]), at = f => tags.indexOf(f);
-  [['model.js', 'csv.js'], ['season.js', 'catalog.js'], ['datamerge.js', 'season.js'], ['app-flagmode.js', 'flagtrail.js'], ['app-flagmode.js', 'app-season.js'], ['app-merge.js', 'datamerge.js'], ['app-merge.js', 'app-season.js'], ['validate.js', 'season.js'], ['validate.js', 'intake.js'], ['todo.js', 'intake.js'], ['check.js', 'intake.js'], ['check.js', 'model.js'], ['todo.js', 'check.js'], ['app-options.js', 'check.js'], ['app-options.js', 'app.js'], ['todo.js', 'season.js'], ['app-todo.js', 'app-person.js'], ['app-todo.js', 'todo.js'], ['app.js', 'validate.js'], ['app-stats.js', 'stats.js'], ['app-store.js', 'store.js'], ['app-drive.js', 'drive.js'], ['app-drive.js', 'drive-config.js'], ['app-drive.js', 'app.js'], ['validate.js', 'calendar.js'], ['reports-season.js', 'reports.js'], ['reports.js', 'season.js'], ['slides.js', 'reports-season.js'], ['app-season.js', 'slides.js'], ['app-person.js', 'app-season.js'], ['app.js', 'reports-season.js'], ['app-season.js', 'app.js'], ['app-tools.js', 'app-season.js'], ['app-tools.js', 'validate.js']]
+  [['attendance-followup.js', 'season.js'], ['attendance-followup.js', 'calendar.js'],
+    ['app-attendance-followup.js', 'attendance-followup.js'], ['app-attendance-followup.js', 'app-season.js'], ['model.js', 'csv.js'], ['pc-registrations.js', 'model.js'], ['signoff-review.js', 'season.js'], ['app-signoff-review.js', 'app-season.js'], ['season.js', 'catalog.js'], ['datamerge.js', 'season.js'], ['app-flagmode.js', 'flagtrail.js'], ['location-code.js', 'model.js'], ['app-flagmode.js', 'location-code.js'], ['app-tools.js', 'location-code.js'], ['app-flagmode.js', 'app-season.js'], ['app-merge.js', 'datamerge.js'], ['app-merge.js', 'app-season.js'], ['validate.js', 'season.js'], ['validate.js', 'intake.js'], ['todo.js', 'intake.js'], ['check.js', 'intake.js'], ['check.js', 'model.js'], ['todo.js', 'check.js'], ['app-options.js', 'check.js'], ['app-options.js', 'app.js'], ['todo.js', 'season.js'], ['app-todo.js', 'app-person.js'], ['app-todo.js', 'todo.js'], ['app.js', 'validate.js'],
+    ['app-reports.js', 'app.js'], ['app-stats.js', 'app-reports.js'], ['app-flagpop.js', 'app-reports.js'], ['app-stats.js', 'stats.js'], ['app-store.js', 'store.js'], ['app-drive.js', 'drive.js'], ['app-drive.js', 'drive-config.js'], ['app-drive.js', 'app.js'], ['validate.js', 'calendar.js'], ['reports-season.js', 'reports.js'], ['reports.js', 'season.js'], ['slides.js', 'reports-season.js'], ['app-season.js', 'slides.js'], ['app-person.js', 'app-season.js'], ['app.js', 'reports-season.js'], ['app-season.js', 'app.js'], ['app-tools.js', 'app-season.js'], ['app-tools.js', 'validate.js']]
     .forEach(([a, b]) => assert(at(a) > at(b), a + ' must come after ' + b));
 });
 

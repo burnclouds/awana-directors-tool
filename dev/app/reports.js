@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['reports.js'] = '1.26.2';
+(this.AwanaVersions = this.AwanaVersions || {})['reports.js'] = '1.26.7';
 // Print reports. Each render(ctx) returns HTML; ctx = { master, settings, opts }.
 (function (root) {
   const M = root.Model || (typeof require !== 'undefined' ? require('./model.js') : null);
@@ -9,6 +9,10 @@
   const esc = M.esc;      // shared (model.js)
   const TEAM_COLORS = ['Red', 'Blue', 'Green', 'Yellow'];
   const ROWS_PER_PAGE = 20;      // attendance rows on one printed page (N11: the top of the page is left clear for the three punch holes)
+
+  const attendancePages = n => Math.max(1, Math.ceil(n / ROWS_PER_PAGE));
+  const progressRoom = r => ['Cubbies', 'Sparks', 'T&T'].includes(M.groupOf(r));
+  const DEFAULT_BLANKS = 3;
 
   const kids = m => m.people.filter(p => M.isActive(p) && M.isClubber(p));
   const adults = m => m.people.filter(p => M.isActive(p) && M.isVolunteer(p));
@@ -23,8 +27,8 @@
       '</tr></thead><tbody>' + rows.map(r => '<tr>' + r.map(c => '<td>' + c + '</td>').join('') + '</tr>').join('') + '</tbody></table>';
   }
   // right: optional text set at the right end of the title line (N53: "Printed 11/20/26"); it is an attribute drawn by CSS, so it is not part of the title that Choose pages lists.
-  const sheet = (title, body, orient, sub, right) =>
-    '<section class="sheet ' + (orient || 'portrait') + '"><h2' + (right ? ' data-right="' + esc(right) + '"' : '') + '>' + esc(title) + '</h2>' + (sub ? '<p class="sub">' + sub + '</p>' : '') + body + '</section>';
+  const sheet = (title, body, orient, sub, right, blankForm) =>
+    '<section class="sheet ' + (orient || 'portrait') + '"' + (blankForm ? ' data-blank-form="true"' : '') + '><h2' + (right ? ' data-right="' + esc(right) + '"' : '') + '>' + esc(title) + '</h2>' + (sub ? '<p class="sub">' + sub + '</p>' : '') + body + '</section>';
   const teamCell = t => t ? '<span class="team team-' + esc(t) + '">' + esc(t) + '</span>' : '';
 
   // Team on the sheet's night: a move or one-night exception in the data file wins over the quarter color. * marks a child who changes team this quarter.
@@ -59,12 +63,17 @@
     const ctx = quarterCtx(ctx0), { master, settings: s, opts } = ctx;
     let list = kids(master);
     if (opts.room) list = list.filter(p => M.room(p) === opts.room);
-    return roomsOf(list).map(r => {
+    return (opts.blankForms && opts.room ? [opts.room] : roomsOf(list)).map(r => {
+      const reportNights = (ctx.calendar || []).filter(row => (!s.quarter || row.Quarter === s.quarter) &&
+        (Cal.isNight(row) || Cal.stateOf(row) === 'cancelled'));
       const g = M.groupOf(r), marks = MARKS[g] || [], dates = nightDates(ctx), withTeam = M.hasColorTeams(g);
       const people = list.filter(p => M.room(p) === r).sort(byFirst);
       const span = Math.max(1, marks.length), oneMark = marks.length === 1;      // N8: one box a night (Puggles): the date alone heads the column, no rotated word
-      const pages = Math.max(1, Math.ceil(people.length / ROWS_PER_PAGE));      // N11: 20 rows a page (room for the punch holes); a bigger class goes on to a second page
+      const pages = attendancePages(people.length);      // N11: 20 rows a page (room for the punch holes); a bigger class goes on to a second page
       const isoNights = ctx.calendar && ctx.calendar.length ? Cal.nights(ctx.calendar, ctx.settings.quarter).map(x => x.Date) : [];
+      dates.splice(0, dates.length, ...reportNights.map(row =>
+        Cal.short(row.Date) + (Cal.stateOf(row) === 'cancelled' ? ' (Cancelled)' : '')));
+      isoNights.splice(0, isoNights.length, ...reportNights.map(row => row.Date));
       const MARK_KEY = { Attendance: 'a', Handbook: 'h', Participation: 'p', Extra: 'x' };
       const markTick = (p, iso, key) => { const night = ctx.season && iso ? (ctx.season.attendance || {})[iso] : null; if (!night || !p) return ''; const m = night[p[M.X.ID]] || {}; return m[key] ? '&#10003;' : ''; };
       const hrows = marks.length && !oneMark ? 2 : 1;
@@ -88,7 +97,7 @@
       const fixed = 23 + (withTeam ? 7 : 0), each = dates.length * span ? ((100 - fixed) / (dates.length * span)).toFixed(3) : 0;
       const cols = '<colgroup><col style="width:3%"><col style="width:20%">' + (withTeam ? '<col style="width:7%">' : '') + dates.map(() => ('<col style="width:' + each + '%">').repeat(span)).join('') + '</colgroup>';
       return Array.from({ length: pages }, (_, pg) => sheet(r + ' — ' + s.quarter + ' Attendance' + (pages > 1 ? ', page ' + (pg + 1) + ' of ' + pages : ''),
-        '<table class="att">' + cols + '<thead>' + head + '</thead><tbody>' + bodyOf(pg) + '</tbody></table>', 'landscape att', [withTeam ? esc(teamNote(ctx, people)) : '', esc(printedOn(ctx))].filter(Boolean).join(' &middot; '))).join('');
+        '<table class="att">' + cols + '<thead>' + head + '</thead><tbody>' + bodyOf(pg) + '</tbody></table>', 'landscape att', [withTeam && !opts.blankForms ? esc(teamNote(ctx, people)) : '', esc(printedOn(ctx))].filter(Boolean).join(' &middot; '), '', opts.blankForms)).join('');
     }).join('') || '<p class="empty">No clubbers to show.</p>';
   }
 
@@ -172,18 +181,27 @@
     const { master, season, opts } = ctx; if (!season) return '<p class="empty">Open or start a data file first.</p>';
     if (!api.recordSheet) return '<p class="empty">Progress sheets are not available here.</p>';
     const mode = opts.books === 'all' ? 'all' : opts.books === 'blank' ? 'blank' : 'current', nBlank = Math.max(0, parseInt(opts.blanks, 10) || 0);
-    let list = kids(master).filter(p => ['Cubbies', 'Sparks', 'T&T'].includes(M.groupOf(M.room(p))));
+    let list = kids(master).filter(p => progressRoom(M.room(p)));
     if (opts.room) list = list.filter(p => M.room(p) === opts.room);
     if (opts._group) list = list.filter(p => M.groupOf(M.room(p)) === opts._group);
     if (opts.kid) list = list.filter(p => p[M.X.ID] === opts.kid);
     const byRoom = []; list.sort((a, b) => M.byRoomThenName(a, b)).forEach(p => { const room = M.room(p), last = byRoom[byRoom.length - 1]; if (last && last.room === room) last.kids.push(p); else byRoom.push({ room, kids: [p] }); });
     // onepage: the print CSS starts each child on a new page (style.css, .onepage); no script is involved.
     const page = html => '<div class="onepage">' + html + '</div>', blanks = (room, n) => Array.from({ length: n }, () => page(api.blankSheet(ctx, room))).join('');
+    const packetBlank = room => api.blankSheet(ctx, room, { packet: true });
+    if (opts.blankForms && !byRoom.length && progressRoom(opts.room)) {
+      return page(packetBlank(opts.room)).repeat(DEFAULT_BLANKS);
+    }
     return byRoom.map(({ room, kids: ks }) => {
-      if (mode === 'blank') return blanks(room, nBlank || 3);
+      if (mode === 'blank') return blanks(room, nBlank || DEFAULT_BLANKS);
       const sheets = ks.map(p => { const g = M.groupOf(M.room(p)), id = p[M.X.ID];
         if (mode === 'all') return api.startedBooks(ctx, p).map((b, n) => page(api.recordSheet(ctx, p, b, { common: n === 0 }))).join('');
-        const book = Season.childBook(season, id) || (Season.sheetsOf(season, id, g) || [])[0] || ''; return page(api.recordSheet(ctx, p, book)); }).join('');
+        const book = Season.childBook(season, id) || (Season.sheetsOf(season, id, g) || [])[0] || '';
+        if (!opts.blankForms) return page(api.recordSheet(ctx, p, book));
+        const progress = { recorded: false };
+        const html = api.recordSheet(ctx, p, book, { progress });
+        return page(progress.recorded ? html : packetBlank(room));
+      }).join('');
       return sheets + (nBlank ? blanks(room, nBlank) : '');
     }).join('');
   }
@@ -223,16 +241,25 @@
   function lessons(ctx) {
     const all = ctx.calendar || [], cal = all.filter(r => r.Type !== 'Event');
     if (!cal.length) return '<p class="empty">Load a calendar on the Calendar tab first.</p>';
-    const L = Cal.lessonSettings(ctx.season && ctx.season.config, all);
+    const config = ctx.season && ctx.season.config, L = Cal.lessonSettings(config, all);
     if (!L.on) return '<p class="empty">Lessons by week are not turned on (Calendar tab, Lessons by week).</p>';
     const enabled = Cal.GROUPS.filter(g => L.groups[g].on);
     if (!enabled.length) return '<p class="empty">Every group is switched off for lessons by week (Calendar tab, Lessons by week).</p>';
-    const clubNights = cal.filter(Cal.isNight);
-    const groups = enabled.filter(g => clubNights.some(r => String(r[Cal.lessonCol(g)] ?? '').trim()));
+    const series = new Map(enabled.map(g => [g, Cal.lessonsFor(all, g, config)]));
+    const groups = enabled.filter(g => cal.some(r => {
+      const value = series.get(g).get(r.Date);
+      return value && value.text && (Cal.isNight(r) || value.kind === 'missed');
+    }));
     const head = '<tr><th>Date</th><th>Theme</th>' + groups.map(g => '<th>' + esc(g) + '</th>').join('') + '</tr>';
-    const body = cal.map(r => r['No Club'] === '1'
-      ? '<tr><td>' + Cal.short(r.Date) + '</td><td colspan="' + (groups.length + 1) + '"><span class="none">NO CLUB</span>' + (r.Theme ? ' <span class="none">' + esc(r.Theme) + '</span>' : '') + '</td></tr>'
-      : '<tr><td>' + Cal.short(r.Date) + '</td><td>' + esc(r.Theme) + '</td>' + groups.map(g => '<td>' + esc(r[Cal.lessonCol(g)]) + '</td>').join('') + '</tr>').join('');
+    const body = cal.map(r => {
+      const pick = g => series.get(g).get(r.Date) || {};
+      const date = '<tr><td>' + Cal.short(r.Date) + '</td>';
+      if (Cal.isNight(r)) return date + '<td>' + esc(r.Theme) + '</td>' + groups.map(g => '<td>' + esc(pick(g).text) + '</td>').join('') + '</tr>';
+      const status = r.Cancelled ? 'CANCELLED' + (r.Cancelled === 'Cancelled' ? '' : ' (' + r.Cancelled + ')') : 'NO CLUB';
+      const label = '<span class="none">' + esc(status) + '</span>' + (r.Theme ? ' <span class="none">' + esc(r.Theme) + '</span>' : '');
+      if (!groups.some(g => pick(g).kind === 'missed')) return date + '<td colspan="' + (groups.length + 1) + '">' + label + '</td></tr>';
+      return date + '<td>' + label + '</td>' + groups.map(g => '<td>' + (pick(g).kind === 'missed' ? '<s>' + esc(pick(g).text) + '</s>' : '') + '</td>').join('') + '</tr>';
+    }).join('');
     return sheet('Lessons by week', '<table class="grid wrap"><thead>' + head + '</thead><tbody>' + body + '</tbody></table>', 'portrait');
   }
 
@@ -258,12 +285,13 @@
       '<thead><tr><th>Night</th><th colspan="2" class="r1">Workers Not Available</th><th class="gp"></th><th class="c3">Item / Size</th><th>Group</th><th>Name</th><th class="r2">Paid</th><th class="gp"></th><th class="c8">Notes</th></tr></thead>' +
       list.map(r => noteNight(r, rows, h)).join('<tbody class="ngap"><tr><td colspan="10"></td></tr></tbody>') + '</table>';      // a 3px gap between nights, as between the column groups
   }
+  const notesPages = n => Math.ceil(n / NIGHTS_PER_PAGE);
   function noteSheets(ctx) {
     const q = ctx.settings.quarter, cal = ctx.calendar || [];
     if (!cal.length) return '<p class="empty">Load a calendar on the Calendar tab first.</p>';
     const nights = Cal.nights(cal, q);
     if (!nights.length) return '<p class="empty">No club nights in ' + esc(q) + ' on the calendar. Add them on the Calendar tab.</p>';
-    const pages = Math.ceil(nights.length / NIGHTS_PER_PAGE), per = Math.ceil(nights.length / pages);
+    const pages = notesPages(nights.length), per = Math.ceil(nights.length / pages);
     return Array.from({ length: pages }, (_, i) => sheet('Coaches notes, ' + q + ', page ' + (i + 1) + ' of ' + pages,
       noteTable(nights.slice(i * per, (i + 1) * per)), 'portrait notes', esc(printedOn(ctx)))).join('');
   }
@@ -305,12 +333,79 @@
       'portrait punch incident');
   }
 
+  function clubCalendar(ctx) {
+    const rows = Cal.sort((ctx.calendar || []).filter(r => r && Season.isRealDate(r.Date)));
+    if (!rows.length) return '<p class="status">Add dates on Calendar to print the club calendar.</p>';
+    const months = new Map(), last = new Map();
+    const dates = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' });
+    const eventDate = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' });
+    const labels = { Q1: 'First', Q2: 'Second', Q3: 'Third' };
+    const config = (ctx.season || {}).config || {}, showLessons = !!(ctx.opts || {}).lessons;
+    const lessonConfig = Cal.lessonSettings(config, rows);
+    const groups = showLessons && lessonConfig.on ? Cal.GROUPS.filter(group => lessonConfig.groups[group].on) : [];
+    const series = new Map(groups.map(g => [g, Cal.lessonsFor(rows, g, config)]));
+    rows.filter(Cal.isNight).forEach(row => last.set(row.Quarter, row));
+    rows.forEach(row => {
+      const month = row.Date.slice(0, 7);
+      if (!months.has(month)) months.set(month, { nights: [], events: [] });
+      const m = months.get(month), when = new Date(row.Date + 'T12:00:00Z');
+      const time = Cal.timeText(row['Start Time'], row['End Time']);
+      if (row.Type === 'Event') {
+        m.events.push({ html: '<div class="calevent"><strong>' + esc(eventDate.format(when)) + '</strong><div>' +
+          esc([row.Theme || 'Event', time].filter(Boolean).join(' · ')) + '</div>' + (row.Notes ? '<div>' + esc(row.Notes) + '</div>' : '') +
+          '</div>', lines: 2 + Math.ceil((row.Notes || '').length / 42) });
+        return;
+      }
+      const cancellation = row.Cancelled && row.Cancelled !== 'Cancelled' ? ' (' + row.Cancelled + ')' : '';
+      const title = !Cal.isNight(row) ? (row.Cancelled ? 'CANCELLED' + cancellation : 'NO CLUB') : row.Theme || 'Club night';
+      const date = Cal.short(row.Date) + '/' + row.Date.slice(0, 4), quarter = labels[row.Quarter] && last.get(row.Quarter) === row;
+      const lessons = groups.map(group => {
+        const value = series.get(group).get(row.Date);
+        return value && value.text && (Cal.isNight(row) || value.kind === 'missed') ? group + ' ' + value.text : '';
+      }).filter(Boolean).join(' · ');
+      const lesson = '<div class="callessons">' + (Cal.isNight(row) ? esc(lessons) : '<s>' + esc(lessons) + '</s>') + '</div>';
+      m.nights.push({ html: '<div class="caldate"><strong>' + esc(date) + '</strong> ' + esc(title) +
+        (time ? ' · ' + esc(time) : '') + (row.Holiday ? ' <small>' + esc(row.Holiday) + '</small>' : '') +
+        (lessons ? lesson : '') + (quarter ? '<div class="calq">End of ' + labels[row.Quarter] + ' Quarter</div>' : '') + '</div>',
+        lines: Math.max(1, Math.ceil((date.length + title.length + time.length + (row.Holiday || '').length) / 42)) + Math.ceil(lessons.length / 42) + Number(!!quarter) });
+    });
+    const maxLines = 46, columns = [{ blocks: [], used: 0 }];
+    const current = () => columns.at(-1);
+    function addBlock(month, items) {
+      const lines = 1 + items.reduce((sum, item) => sum + item.lines, 0);
+      if (current().used && current().used + lines > maxLines) columns.push({ blocks: [], used: 0 });
+      current().blocks.push('<section class="calmonth"><h3>' + esc(dates.format(new Date(month + '-01T12:00:00Z'))) +
+        '</h3>' + items.map(item => item.html).join('') + '</section>');
+      current().used += lines;
+    }
+    for (const [month, parts] of months) {
+      let lines = 1, chunk = [];
+      for (const item of parts.nights.concat(parts.events)) {
+        if (chunk.length && lines + item.lines > maxLines) { addBlock(month, chunk); chunk = []; lines = 1; }
+        chunk.push(item); lines += item.lines;
+      }
+      addBlock(month, chunk);
+    }
+    const history = ((ctx.season || {}).history || []).slice().reverse();
+    const latest = history.find(e => (e.changes || []).some(c => c.p[0] === 'calendar' ||
+      (c.p[0] === 'config' && ['breaks', 'easterFlag', 'lessons', 'clubTagline', 'clubTitle'].includes(c.p[1]))));
+    const date = latest ? String(latest.t || '').slice(0, 10) : ctx.today;
+    const updated = Season.isRealDate(date) ? 'Updated ' + Cal.short(date) + '/' + date.slice(2, 4) : '';
+    const title = (ctx.settings || {}).club || 'Club calendar', pages = [];
+    for (let i = 0; i < columns.length; i += 2) {
+      const body = '<div class="calcols">' + columns.slice(i, i + 2).map(col => '<div>' + col.blocks.join('') + '</div>').join('') + '</div>';
+      pages.push(sheet(title + (i ? ' (continued)' : ''), body, 'portrait clubcal', esc(config.clubTagline || ''), updated));
+    }
+    return pages.join('');
+  }
+
   const LIST = [
     { id: 'attendance', title: 'Attendance sheets (per room)', render: attendance, opts: ['room', 'quarter'] },
     { id: 'teams', title: 'Color teams (Sparks, T&T)', render: colorTeams, opts: ['order', 'quarter'] },
     { id: 'binderClass', title: 'Emergency, medical and photos by class (class binders)', render: binderClass, opts: ['room', 'quarter'] },
     { id: 'binderAll', title: 'Emergency, medical and photos, everyone by name (coaches binder)', render: binderAll, opts: ['quarter'] },
     { id: 'binderTeams', title: 'Color teams by group and color (coaches binder)', render: binderTeams, opts: ['order', 'quarter'] },
+    { id: 'clubCalendar', title: 'Club calendar (families and coaches)', render: clubCalendar, opts: ['lessons'], requiresRoster: false },
     { id: 'noteSheets', title: 'Coaches binder notes (a block for each club night)', render: noteSheets, opts: ['quarter'] },
     { id: 'progressSheets', title: 'Progress sheets, each child, by class (class binder)', render: progressSheets, opts: ['room', 'kid', 'books'] },
     { id: 'photos', title: 'No photos', render: photos },
@@ -324,7 +419,7 @@
   // ---------- report bundles: a named list of reports printed together (for example everything needed at the start of a quarter) ----------
   // A bundle is { name, items: [{ report: <id of a report in LIST>, room?: <one class>, group?: <Sparks or T&T> }] }. config.bundles holds the club's own; until one is saved here the standard bundle is used.
   const DEFAULT_BUNDLES = () => [{ name: 'Quarterly Printables', items: [{ report: 'attendance' }, { report: 'binderClass' }, { report: 'teams' }, { report: 'binderAll' }] },
-    { name: 'Coaches binder', items: [{ report: 'binderClass' }, { report: 'binderAll' }, { report: 'volunteers' }, { report: 'binderTeams' }, { report: 'noteSheets' }] },
+    { name: 'Coaches binder', items: [{ report: 'binderClass' }, { report: 'binderAll' }, { report: 'volunteers' }, { report: 'binderTeams' }, { report: 'clubCalendar' }, { report: 'noteSheets' }] },
     { name: 'Class binder', perClass: true, items: [{ report: 'attendance' }, { report: 'binderClass' }, { report: 'volunteers' }, { report: 'progressSheets' }] },
     { name: 'Club night pack', items: [{ report: 'announceList' }, { report: 'handOut' }] }];      // N9 point 13: the awards read and handed out on the night      // perClass: the Class picker applies to each part (Reports tab and the Print class binders pop-up)      // a starting point: the club edits it under Options > Report bundles
   // Reports that were folded into others or dropped (1.50.35): a saved bundle that names one keeps working. The emergency-contact and medical lists became the class binder (by class) and the coaches binder (everyone by name),
@@ -336,23 +431,58 @@
     return out; };
   const bundlesOf = season => season && Array.isArray(season.config && season.config.bundles) && season.config.bundles.length ? season.config.bundles.map(tidyBundle) : DEFAULT_BUNDLES();
   // The night the quarter's sheets are "as of": its first club night on the calendar (a team move or one-night exception later in the quarter does not change a binder page printed before it starts).
-  const firstNightOf = (calendar, q) => ((calendar || []).filter(r => Cal.isNight(r) && r.Quarter === q).map(r => r.Date).sort()[0]) || '';
+  const firstNightOf = (calendar, q, season) => ((calendar || []).filter(r => Season.isQuarterNight(season, r) && r.Quarter === q).map(r => r.Date).sort()[0]) || '';
   // The quarter after the one we are in; before the first night, Q1; after Q4's start, Q4.
-  function nextQuarter(calendar, today, current) {
-    const Q = ['Q1', 'Q2', 'Q3', 'Q4'], row = (calendar || []).filter(r => Cal.isNight(r) && r.Date <= today).sort((a, b) => a.Date < b.Date ? -1 : 1).pop();
+  function nextQuarter(calendar, today, current, season) {
+    const Q = ['Q1', 'Q2', 'Q3', 'Q4'], row = (calendar || []).filter(r => Season.isQuarterNight(season, r) && r.Date <= today).sort((a, b) => a.Date < b.Date ? -1 : 1).pop();
     const q = row && row.Quarter ? row.Quarter : (calendar || []).length ? '' : current;
     return q ? Q[Math.min(3, Q.indexOf(q) + 1)] : 'Q1';
   }
-  function runBundle(ctx, bundle, quarter) {
+  function coverItems({ master, room, include, first }) {
+    if (!master || !room) return [];
+    const populated = kids(master).some(p => M.room(p) === room);
+    const items = [];
+    if (include.notes && (first || include.notesEvery)) items.push({ report: 'noteSheets', room });
+    if (include.attendance) items.push({ report: 'attendance', room, blankForms: !populated });
+    if (populated && include.emergency.includes(room)) items.push({ report: 'binderClass', room });
+    if (include.progress && progressRoom(room)) items.push({ report: 'progressSheets', room, books: 'current', blankForms: true });
+    return items;
+  }
+  function coverPageCount({ master, calendar, quarter }, item) {
+    if (item.report === 'noteSheets') return notesPages(Cal.nights(calendar || [], quarter).length);
+    if (item.report === 'binderClass') return 1;
+    const n = kids(master).filter(p => M.room(p) === item.room).length;
+    return item.report === 'attendance' ? attendancePages(n) : n || DEFAULT_BLANKS;
+  }
+  function runBundle(ctx, bundle, quarter, format = html => html) {
     // Before the quarter starts its pages are "as of its first night"; once it has started they show the color each child plays now (a move later in the quarter must not print on a binder reprinted mid-quarter).
-    const first = firstNightOf(ctx.calendar, quarter), todayStr = ctx.today || new Date().toLocaleDateString('en-CA');
+    const first = firstNightOf(ctx.calendar, quarter, ctx.season), todayStr = ctx.today || new Date().toLocaleDateString('en-CA');
     const settings = Object.assign({}, ctx.settings, { quarter }), date = first && todayStr < first ? first : '', out = [];
     // "Planning Center data as of" goes only under the pages that carry Planning Center contact and medical data (the same pages as a single report), not under attendance sheets or team lists.
     const CONTACT = ['binderClass', 'binderAll', 'volunteers', 'photos'], asOf = html => ctx.master && ctx.master.pcAsOf ? html.replace(/<\/h2>/g, '</h2><p class="sub asof">Planning Center data as of ' + esc(ctx.master.pcAsOf) + '</p>') : html;
     (bundle.items || []).forEach(it => { const def = LIST.find(r => r.id === it.report); if (!def) return;
-      const h = def.render(Object.assign({}, ctx, { settings, opts: Object.assign({}, ctx.opts, { room: it.room || '', group: it.group || (def.opts && def.opts.includes('groupAll') ? '' : ctx.opts.group), date, asOfFirst: !!date, blanks: it.blanks || 0, books: it.books || '' }) })); out.push(CONTACT.includes(def.id) ? asOf(h) : h); });
+      const h = def.render(Object.assign({}, ctx, { settings, opts: Object.assign({}, ctx.opts, { room: it.room || '', group: it.group || (def.opts && def.opts.includes('groupAll') ? '' : ctx.opts.group), date, asOfFirst: !!date, blanks: it.blanks || 0, books: it.books || '', blankForms: !!it.blankForms }) })); out.push(format(CONTACT.includes(def.id) ? asOf(h) : h, def.id, it)); });
     return out.join('');
   }
-  const api = { LIST, DEFAULT_BUNDLES, bundlesOf, runBundle, nextQuarter, firstNightOf, esc, NIGHTS_PER_PAGE, rowsFor, TEAM_COLORS, kids, roomsOf, nightDates, uniformRows, uniformHead, UNI_HEAD, table };
+  function calendarChanges(ctx, candidate) {
+    const calendar = Cal.sort(candidate.slice());
+    const after = { ...ctx, calendar, season: { ...ctx.season, calendar } };
+    const before = { ...ctx, season: { ...ctx.season, calendar: ctx.calendar } };
+    return LIST.filter(report => {
+      if (report.hidden || (!ctx.master && report.requiresRoster !== false)) return false;
+      const options = report.opts || [];
+      const quarters = options.includes('quarter') ? Cal.QUARTERS : [ctx.settings.quarter];
+      const groups = options.includes('group') ? Cal.GROUPS : [''];
+      return quarters.some(quarter => groups.some(group => {
+        const settings = { ...ctx.settings, quarter };
+        const opts = { group, lessons: true, books: 'all' };
+        return report.render({ ...before, settings, opts }) !== report.render({ ...after, settings, opts });
+      }));
+    }).map(report => report.title);
+  }
+
+  const api = { LIST, DEFAULT_BUNDLES, bundlesOf, runBundle, coverItems, coverPageCount, nextQuarter, firstNightOf, calendarChanges, esc, NIGHTS_PER_PAGE, rowsFor, TEAM_COLORS, kids, roomsOf, nightDates, uniformRows, uniformHead, UNI_HEAD, table };
+  api.cancelledDates = ctx => [...new Set((ctx.calendar || ctx.season?.calendar || [])
+    .filter(row => Cal.stateOf(row) === 'cancelled').map(row => row.Date))].sort();
   if (typeof module !== 'undefined') module.exports = api; else root.Reports = api;
 })(this);

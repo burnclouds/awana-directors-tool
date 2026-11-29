@@ -4,6 +4,7 @@ Everything here is finished, superseded or historical. It is kept because it rec
 
 | What | From | Why retired | Where to look now |
 |---|---|---|---|
+| [Frozen handoff](handoff-full-2026-11-27.md) | 2026-11-27 snapshot | The shared note was replaced with per-task checkpoints | [Handoff index](../handoff.md) |
 | `old-google-sheets/` (summary, plus `SHEET-TABS.md` and `WEEKLY-AWARDS-TABS.md`) | 2026-10-29 | The two Google Sheet workbooks were replaced by the app | `old-google-sheets/SUMMARY.md` says what each tab became |
 | `CHANGELOG-before-1.40.md` | 2026-10-29 to 31 | Older than 1.40; summarized in `CHANGELOG.md` | The "Before 1.40" block in `CHANGELOG.md` |
 | `BACKLOG-done-2026-11-20.md` | 2026-11-18 to 2026-11-19 | The backlog was cut to open work again: the old State notes, items N9 and N38 to N45 (built and released), the full text of N37, the volunteer-absences design and build notes, and the done log | `../../BACKLOG.md` |

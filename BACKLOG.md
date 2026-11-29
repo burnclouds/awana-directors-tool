@@ -9,21 +9,28 @@ This is the only place open work is tracked. The two review files in `docs/revie
 - Open items that can be checked without a browser have a check in `dev/app/test/backlog-open-items.test.js`. That file lists them in `OPEN`; the run stays green while they are open and goes RED ("now passes: close it in BACKLOG.md") the day one is fixed. When you fix an item: remove it from `OPEN`, tick it here.
 - Priority: **P0** before the next club night; **P1** a leader can be hurt by it (privacy, wrong paper); **P2** wrong or missing content on a printout or screen; **P3** polish and cleanup; **W** waiting on a date or an answer.
 
-## State on 2026-11-22
+- Record the current stage on the item's Stage line and in the item's handoff file (`docs/handoff/`). At Stage 3, resume from the item's handoff file.
 
-- **Live: 1.51.19b** (released 2026-11-20 on Mike's "Deploy 1.51.19b, skip full sweep", targeted/node tests only). Holds Cubbies attendance 4 sub-cells, N49 (notes and replies), N50 (attendance row numbers), N51 (no explanation lines on printables), N53 (coaches color teams list), N54 (standings has no Group picker), N56 (Sparks progress sheet labels, Wings/Red 1, captions, full dates), N57 (one Progress sheets report with a Books choice and blank sheets; Achievement records retired into it), N58 (light-mode shading). Before it, 1.51.19 held N47, N48 and the redesigned version history; 1.51.18 held the last full sweep (268 ok, 3 skipped, 0 failed). The site is the public repo `burnclouds/awana-directors-tool`, served by GitHub Pages; the Nextcloud copy is no longer updated (README "Changing and deploying").
+## State on 2026-11-26
+
+- **Branch:** this worktree is on `playtest` at `2946cf0`.
+- **Dev and deploy app version:** 1.51.21b, build 2026-11-23 (`dev/app/index.html` and `deploy/app/index.html`).
+- **Live root on `origin/main`:** `deploy/app/index.html` says 1.51.21b, build 2026-11-23 (commit `b678106`, "live build"); 1.51.20 is `9fe16a1`. Read from this clone's `origin/main` ref without fetching; what GitHub Pages serves now was not checked.
+- **Playtest:** 1.51.21b-playtest.3 under `deploy/playtest/` (`ff445aa` on `origin/main`, built from playtest commit `9a46d8f`).
 - **Closed items of 2026-11-20 and 2026-11-22** are in the matching files under `docs/retired/`.
-- **Release candidate 1.51.20** is built in `deploy/` and is ready for publication. It includes N37, N46, N52, N55, N59–N62, N64–N67 and N69. The public branch includes the updated changelog, version history, backlog archive, and generated deploy output.
-- **Pushing from this machine:** `gh` is signed in; use `git -c credential.helper= -c credential.helper='!gh auth git-credential' push origin public:main`. The guard `.git/hooks/pre-push` (only `public` may go to `main`) is enabled and tested. Every push is asked for first.
-- **Skipped at the 1.51.18 and 1.51.19 releases:** the names check (`node dev/tools/check-docs-for-names.js <real-data.json>`, which needs the real data file, not on this machine) was not run before those pushes; the version history was not republished to the private artifact link (README deploy step 6; the page there is at 1.51.16).
-- Every leader presses **Update now** to pick up a new version. Pace thresholds stay on hold until about 2026-11-25 (they need real sign-off history).
-- Test status (2026-11-22): Node-only sweep, **115 passed, 168 skipped, 0 failed**; skips include browser tests and checks requiring real files. The full browser runner could not launch Chromium in this sandbox. Targeted Club-night pack, print, and N67 checks passed; a parallel Drive browser batch had four failures and needs a rerun in a normal browser environment. Run tests with `NODE_PATH=<dir with playwright> sh dev/tools/run-tests.sh [--node-only] [name-filter]`.
+- **Names check (carried over from 2026-11-22, not re-verified):** the `ff445aa` commit message says it was clean. It was not re-run for this note; the real data file is not in this worktree.
+- **Tests:** none run for this update. The latest recorded sweep is in the Sweep section below.
+- **Pushing from this machine (carried over from 2026-11-22, not re-verified):** `gh` is signed in; use `git -c credential.helper= -c credential.helper='!gh auth git-credential' push origin public:main`. The guard `.git/hooks/pre-push` (only `public` may go to `main`) is enabled and tested. Every push is asked for first.
+- **Skipped at the 1.51.18 and 1.51.19 releases (carried over from 2026-11-22, not re-verified):** the names check (`node dev/tools/check-docs-for-names.js <real-data.json>`, which needs the real data file, not on this machine) was not run before those pushes; the version history was not republished to the private artifact link (README deploy step 6; the page there is at 1.51.16).
 
 ## Open work
 
 Each item in this section has a publication note directly below it. Use `<!-- publish: Public title | Anticipated scope -->` for a scrubbed, public-facing summary. Use `<!-- publish: private -->` for security-related or sensitive work. Keep real names, identifiers, club details, file paths, and screenshots out of the public fields. The deployment builds `backlog.html` from those fields. When completed work ships, move it to the archive with its publication note.
 
 See the [unified implementation and test plan](docs/superpowers/plans/2026-11-23-unified-open-backlog-plan.md) for dependencies, sequencing and verification across the five open items.
+
+- [ ] **N91. Volunteer list by assignment or group. P3, proposed.** Keep a list of volunteers sorted by assignment or group, for printing and for the director's use. It lists adult contact details. Volunteer data gets the same privacy review as child data: which fields, who may see or print it, and whether contact details appear on paper. Not part of N87. Stage: 1 master plan (Opus, privacy) after the owner's decision on scope.
+  <!-- publish: private -->
 
 - [ ] **N3. Make a club calendar in the app, with no Excel or CSV import.** PAUSED 2026-11-18 by Mike: work the printables first (N8 and anything else on paper), then come back to this. A quick way to create and print the calendar: pick the club day (day of week), the first and last club night, then edit any night by hand (theme, no club, event, end of quarter), with holiday detection. The calendar maker and calendar safety plans are linked from the unified plan. Example: the club's Excel calendar sheet (Mike's screenshot of 2026-11-18).
   <!-- publish: Club calendar builder | Large, 2–4 days. Generate club nights, handle holidays and exceptions, and support editing and printing. Paused while print work is underway. -->
@@ -45,6 +52,14 @@ See the [unified implementation and test plan](docs/superpowers/plans/2026-11-23
   - Flag a dated sign-off on a date that was not a club night or on a club night when the child was not marked present. Start with the local calendar and attendance so this check can work before Check-Ins is connected. Skip sign-offs marked as having no known date.
   - Show the child, date and section so a leader can verify the student and date. Both cases can be legitimate. Warnings are for review and never block, move or change a sign-off or attendance mark.
   - See the [N72 implementation and test plan](docs/superpowers/plans/2026-11-23-check-ins-attendance-signoffs-plan.md).
+
+- [ ] **N74. Require an explicit deployment channel.**
+  <!-- publish: private -->
+  - Stage, 2026-11-25. Builder and callers implemented. The live-only CI content check follows the N73 commit. Verification uses `make-deploy.test.js` and `deploy-stamp.test.js`.
+
+- [ ] **N84. Extract the report controller from `app.js`. P3, approved for 1.51.22.** Move the report rendering path (`renderBundle`, `renderReport`) behind the existing `App` entry points, keeping IDs and selected filters. Acceptance requires the report and print checks to pass with the existing buttons and IDs.
+  <!-- publish: private -->
+  - **Stage:** 3 implemented 2026-11-28 for 1.51.22. Stage 4 browser verification and acceptance pending.
 
 The 2026-11-21 screenshot references are filenames in the local, Git-ignored `backlog screeshots/` folder.
 

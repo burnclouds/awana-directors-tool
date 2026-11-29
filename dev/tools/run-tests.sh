@@ -20,7 +20,8 @@ JOBS=${JOBS:-4}
 have_pw=0
 (cd "$app" && node -e "require('playwright')" >/dev/null 2>&1) && have_pw=1
 out=$(mktemp -d)
-trap 'rm -rf "$out"' EXIT
+keep=$(mktemp -d)      # failed files' logs are copied here by run-one-test.sh and survive the run (the per-file logs in $out are deleted at exit)
+trap 'rm -rf "$out"; rmdir "$keep" 2>/dev/null' EXIT
 export PROGRESS="${PROGRESS:-$out/progress.log}"
 : > "$PROGRESS"
 echo "progress: $PROGRESS (tail -f it from another window to follow the run)"
@@ -43,31 +44,50 @@ if [ "$changed" = 1 ]; then
   echo "--changed: $(echo $changed_files | wc -w) changed file(s), $(echo $files | wc -w) test(s) name them"
 fi
 total=$(echo $files | wc -w)
-export app out have_pw nodeonly
+export app out keep have_pw nodeonly
 
-# Worker pool: JOBS tests at a time, a new one starts as soon as one finishes (no waiting for a whole batch).
-printf '%s\n' $files | xargs -P "$JOBS" -I{} sh "$here/run-one-test.sh" "$app" "$out" "$nodeonly" "$have_pw" {} &
-pool=$!
-while kill -0 "$pool" 2>/dev/null; do
-  sleep 30
-  kill -0 "$pool" 2>/dev/null || break
-  done_n=$(ls "$out"/*.res 2>/dev/null | wc -l)
-  now=$(date +%s); running=""
-  for r in "$out"/*.run; do
-    [ -f "$r" ] || continue
-    name=$(basename "$r" .run); age=$(( now - $(cat "$r") ))
-    if [ "$age" -gt 120 ]; then running="$running $name(slow ${age}s)"; else running="$running $name(${age}s)"; fi
-  done
-  echo "[$(date +%H:%M:%S)] heartbeat: $done_n/$total done, $(( (now - t_start) / 60 ))m$(( (now - t_start) % 60 ))s elapsed; running:${running:- none}"
+serial_files=""
+parallel_files=""
+for f in $files; do
+  case "$f" in
+    make-deploy-channel.test.js|make-deploy-channel-2.test.js|make-deploy-channel-3.test.js|make-deploy-transaction-3.test.js|make-deploy-transaction-4.test.js|make-deploy-transaction-5.test.js) serial_files="$serial_files $f" ;;
+    *) parallel_files="$parallel_files $f" ;;
+  esac
 done
-wait "$pool" 2>/dev/null
+
+if [ -n "$parallel_files" ]; then
+  # Worker pool: JOBS tests at a time, a new one starts as soon as one finishes (no waiting for a whole batch).
+  printf '%s\n' $parallel_files | xargs -P "$JOBS" -I{} sh "$here/run-one-test.sh" "$app" "$out" "$nodeonly" "$have_pw" {} &
+  pool=$!
+  while kill -0 "$pool" 2>/dev/null; do
+    sleep 30
+    kill -0 "$pool" 2>/dev/null || break
+    done_n=$(ls "$out"/*.res 2>/dev/null | wc -l)
+    now=$(date +%s); running=""
+    for r in "$out"/*.run; do
+      [ -f "$r" ] || continue
+      name=$(basename "$r" .run); age=$(( now - $(cat "$r") ))
+      if [ "$age" -gt 120 ]; then running="$running $name(slow ${age}s)"; else running="$running $name(${age}s)"; fi
+    done
+    echo "[$(date +%H:%M:%S)] heartbeat: $done_n/$total done, $(( (now - t_start) / 60 ))m$(( (now - t_start) % 60 ))s elapsed; running:${running:- none}"
+  done
+  wait "$pool" 2>/dev/null
+fi
+for sf in $serial_files; do
+  sh "$here/run-one-test.sh" "$app" "$out" "$nodeonly" "$have_pw" "$sf"
+done
 
 ok=0; fail=0; skip=0
 for f in $files; do
   r=$(cat "$out/$f.res" 2>/dev/null || echo "FAIL|no result")
   status=${r%%|*}; detail=${r#*|}
   printf '%-5s %s  %s\n' "$status" "$f" "$detail"
+  if [ "$status" = FAIL ]; then
+    echo "      log: $keep/$f.log"
+    echo "      first failing line: $(grep -m1 -A1 '^  FAIL ' "$out/$f.log" 2>/dev/null | tr '\n' ' ' || true)"
+  fi
   case "$status" in ok) ok=$((ok + 1)) ;; SKIP) skip=$((skip + 1)) ;; *) fail=$((fail + 1)) ;; esac
 done
 echo "-- $ok ok, $skip skipped, $fail failed  ($(( ($(date +%s) - t_start) / 60 ))m$(( ($(date +%s) - t_start) % 60 ))s)"
+[ "$fail" = 0 ] || echo "failed-file logs kept in: $keep"
 [ "$fail" = 0 ]

@@ -9,7 +9,7 @@ const NOW = new Date('2026-11-05T12:00:00');
 test('a flag pins a note to a child, a book sheet, a block or one box, and is listed per child', () => {
   const s = S.blank('2026-27');
   const a = S.addFlag(s, { kid: 'k1', level: 'sheet', book: 'HG', note: 'look at the whole sheet' }, NOW);
-  const b = S.addFlag(s, { kid: 'k2', level: 'box', book: 'HG', block: 'GJ1', key: 'GJ1.2', note: 'check this sign-off' }, NOW);
+  const b = S.addFlag(s, { kid: 'k2', level: 'box', book: 'HG', block: 'GJ1', key: 'GJ1.2', note: 'check this sign-off' }, new Date(NOW.getTime() + 1));
   assert.deepStrictEqual(S.flagsOf(s, 'k1').map(f => f.id), [a]); assert.strictEqual(s.flags[b].key, 'GJ1.2'); assert.strictEqual(s.flags[b].at, '2026-11-05');
   assert.deepStrictEqual(S.flagsAt(s, 'k2', 'HG', 'GJ1.2').map(f => f.id), [b]); assert.deepStrictEqual(S.flagsAt(s, 'k2', 'HG', 'GJ1.3'), []);
 });

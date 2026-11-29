@@ -1,6 +1,7 @@
 // The Google Drive buttons in a real browser, with Google pretended: the picker, sign-in and Drive API are stubbed, the page and app code are real.
 // Usage: NODE_PATH=<dir with playwright> node test/drive-browser.test.js        (uses ../../test-data, which holds only invented people)
 const assert = require('assert'), fs = require('fs'), http = require('http'), path = require('path');
+require('./lib/pw-dialog-compat');
 const { chromium } = require('playwright');
 const app = path.join(__dirname, '..'), td = path.join(app, '..', 'test-data');
 const DATA = fs.readdirSync(td).find(f => /TEST.*\.json$/.test(f)), EXPORT = fs.readdirSync(td).filter(f => /TEST.*\.csv$/.test(f)).sort()[0];
@@ -49,8 +50,20 @@ const GAPI = `window.gapi={load:function(n,o){google.picker=(function(){
         return refuse ? r.fulfill({ status: 404, contentType: 'application/json', body: '{"error":{"message":"File not found"}}' }) : r.fulfill({ contentType: 'application/json', body: '{"id":"N1","name":"x","parents":[]}' });
       }
       if (/\/revisions/.test(u)) return r.fulfill({ contentType: 'application/json', body: JSON.stringify(r.request().method() === 'PATCH' ? {} : { revisions: ['R1', 'R2'].slice(0, seen.rev === 'R2' ? 2 : 1).map(id => ({ id, modifiedTime: '2026-10-29T21:48:15.000Z' })) }) });      // revisions: opts.revisions gives the opened file a head revision, so saving updates it in place
-      if (r.request().method() === 'PATCH') { seen.patches.push({ url: u, body: r.request().postData() }); seen.rev = 'R2'; return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ id: m && m[1], name: m && files[m[1]] && files[m[1]].name, headRevisionId: 'R2', modifiedTime: '2026-10-29T21:49:00.000Z' }) }); }
       const f = m && files[m[1]]; if (!f) return r.fulfill({ status: 404, body: '{}' });
+      if (r.request().method() === 'PUT' && /\/upload\/drive\/v2\/files\//.test(u)) {
+        const ifMatch = r.request().headers()['if-match'];
+        seen.patches.push({ url: u, body: r.request().postData(), ifMatch });
+        if (ifMatch !== JSON.stringify(seen.rev)) return r.fulfill({ status: 412, body: '{}' });
+        seen.rev = 'R2';
+        return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ id: m[1], title: f.name, headRevisionId: seen.rev }) });
+      }
+      if (/\/drive\/v2\/files\//.test(u)) {
+        return r.fulfill({ contentType: 'application/json', body: JSON.stringify({
+          id: m[1], etag: opts?.revisions ? JSON.stringify(seen.rev) : undefined,
+          headRevisionId: opts?.revisions ? seen.rev : undefined
+        }) });
+      }
       if (/alt=media/.test(u)) return r.fulfill({ contentType: 'text/plain', body: f.text });
       return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ id: m[1], name: f.name, parents: f.parents, mimeType: f.mime, modifiedTime: '2026-10-29T21:48:15.000Z', headRevisionId: opts && opts.revisions ? seen.rev : undefined }) });
     });
@@ -80,10 +93,10 @@ const GAPI = `window.gapi={load:function(n,o){google.picker=(function(){
   });
   await test('Google busy once (503): a sentence and Try again; Try again saves with one more request, and the copy downloads once', async () => {
     const s = await session({ busyOnce: true });
-    s.p.removeAllListeners('dialog'); const shown = [];      // this test answers the app's dialog itself: the first one is Try again (its primary button), any later one is closed
-    s.p.on('dialog', async d => { shown.push(d.message()); if (shown.length === 1) await d.accept(); else await d.dismiss(); });
+    s.p.removeAllListeners('dialog'); const shown = [];      // this test answers the app's dialog itself: press Try again on the first Drive save dialog and close any later one
+    s.p.on('dialog', async d => { shown.push(d.message()); if (shown.length === 1 && d.title?.() === 'Google Drive save') await d.press('again'); else await d.dismiss(); });
     await s.p.evaluate(() => { window.__pick = [{ id: 'F1' }, { id: 'F2' }]; window.__folder = [{ id: 'P2', name: 'Backups' }]; });
-    await s.p.click('#splashDrive'); await s.p.waitForFunction(() => /\d+ active/.test(document.getElementById('status').textContent), null, { timeout: 8000 });
+    await s.p.click('#splashDrive'); await s.p.waitForFunction(() => App.driveSave.active() && /\d+ active/.test(document.getElementById('status').textContent), null, { timeout: 8000 });
     await s.p.evaluate(() => { document.getElementById('btnSeasonSave').click(); }); await s.p.evaluate(() => { document.getElementById('btnSeasonSave').click(); });      // test data: two presses
     await s.p.waitForFunction(() => document.getElementById('driveStatus') && /saved/.test(document.getElementById('driveStatus').textContent), null, { timeout: 8000 });
     assert(!(await s.p.$eval('#btnSeasonSave', e => e.classList.contains('saving'))), 'the Save button shows its label again once the save has finished (N36)');
@@ -126,6 +139,7 @@ const GAPI = `window.gapi={load:function(n,o){google.picker=(function(){
     await opened(s, [{ id: 'P2', name: 'Backups' }]); assert.strictEqual(await s.p.evaluate(() => App.driveStyle.get()), 'inplace'); assert.strictEqual(await s.p.evaluate(() => App.driveInfo().inPlace), true, 'the opened file is the one kept up to date');
     await press(s.p); await saved(s.p);
     assert.strictEqual(s.seen.patches.length, 1, 'one update of the opened file'); assert(/\/files\/F1\?/.test(s.seen.patches[0].url), 'it is F1 that is updated'); assert(s.seen.patches[0].body.includes('"format"'), 'with the season content');
+    assert.strictEqual(s.seen.patches[0].ifMatch, '"R1"', 'the write is conditional on the opened revision');
     assert.strictEqual(s.seen.posts.length, 0, 'no new file was created'); assert(!s.seen.patches[0].body.includes('"parents"'), 'an update names no folder'); assert.strictEqual(s.seen.downloads, 0);
     assert(!s.seen.dialogs.some(m => /Google Drive/.test(m))); assert.deepStrictEqual(s.seen.errors, []); await s.ctx.close();
   });

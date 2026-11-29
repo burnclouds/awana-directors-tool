@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-season.js'] = '1.99.6';
+(this.AwanaVersions = this.AwanaVersions || {})['app-season.js'] = '1.99.12';
 // Season tabs: Attendance, Games, Awards, Progress, History. Talks to app.js through window.App.
 // The data JSON is the only file we write: season records, roster extras, calendar and rotation. Every edit goes through touchSeason().
 (function () {
@@ -6,8 +6,10 @@
   const App = window.App, esc = App.esc, $ = id => document.getElementById(id);
   let season = null, dirty = false, snap = null;
   let pendingEdits = [], draftStarted = null;
+  let fileGeneration = 0, receiptAttempt = 0, unsavedCount = 0;
   let seq = 0;      // counts every edit and file open. A save remembers which edits its snapshot included.
   let lastEntered = '';      // "Same date" is like paste: the last date entered in any sign-off, given, announced or received box. Kept only until the page is closed (nothing here is saved outside the data file).
+  let myClass = null, closedClassDate = '';
   const ui = { hFrom: null, hTo: 0, hLatest: true, attDate: '', attRoom: '', gameDate: '',awGroup: 'All', awSort: 'class', awType: '', awSub: 'announce', awRoom: '', awFix: false, awFixAll: false, awFixFrom: '', awAllNights: false, awHold: new Set(), prGroup: 'Sparks', prClass: 'All', prKid: '', prBook: 'HG', attHold: false };
   const MARK_COLS = { Puggles: [['a', 'Present']], Cubbies: [['a', 'Present'], ['x', 'Extra']],
     Sparks: [['a', 'Present'], ['h', 'Handbook'], ['p', 'Participation'], ['x', 'Extra']], 'T&T': [['a', 'Present'], ['h', 'Handbook'], ['p', 'Participation'], ['x', 'Extra']] };
@@ -25,13 +27,17 @@
   }
   // Take the current state as the starting point without logging it or marking anything unsaved (opening a file, refreshing from the export).
   function rebase() { syncData(); snap = season ? Season.snapshot(season) : null; }
-  function setSeason(s, opts) { seq++; season = s; App.season = s; draftTab = ''; draftStarted = null; pendingEdits = []; dirty = false; edits = 0; unsavedSince = null; savedAt = null; undo.length = redo.length = 0; App.loadData(s, opts); rebase();
+  function clearReceipt() { fileGeneration++; App.closeCoverPacket?.('file'); App.saveReceipt.clear(); }
+  function setSeason(s, opts) { if (!opts?.refresh) { clearReceipt(); clearMyClass('file'); } seq++; season = s; App.season = s; draftTab = ''; draftStarted = null; pendingEdits = []; dirty = false; edits = 0; unsavedSince = null; savedAt = null; undo.length = redo.length = 0; App.loadData(s, opts); rebase();
     // An export opened earlier this session is applied AFTER the opened file is the starting point, so the import is its own History entry against that file (R17), never absorbed or logged against the previous file.
     if (App.pendingReapply) { const re = App.pendingReapply; App.pendingReapply = null; App.reapplyExport(re.text, re.name); }
     status(); App.refresh(); }
   // The merge screen (app-merge.js): the open file brought up to date with what is on screen, and the merged file put in its place as an unsaved change (the roster is reloaded from it, no Planning Center review).
   App.mergeIn = { current: () => { syncData(); return season; }, apply: s => { setSeason(s, { noImport: true }); markEdit('Merged data files'); status(); App.updateStatus(); App.refresh(); } };
-  function adopt(s) { season = s; App.season = s; draftTab = ''; undo.length = redo.length = 0; rebase(); status(); App.refresh(); }     // a new data file around what is already open
+  // BEGIN PLAYTEST
+  function resetPlaytestTarget() { if (App.playtest) App.resetPlaytestTarget(); }
+  // END PLAYTEST
+  function adopt(s) { /* PLAYTEST: resetPlaytestTarget(); */ clearReceipt(); clearMyClass('file'); season = s; App.season = s; draftTab = ''; undo.length = redo.length = 0; rebase(); status(); App.refresh(); }     // a new data file around what is already open
   // ---------- drafts ----------
   // On the record-editing tabs (and on Attendance when "Hold changes" is ticked) an edit changes the data in memory at once, so every screen shows it, but it is not logged or undoable until
   // the person presses Apply changes. Discard puts the tab back as it was at the last Apply. The draft is the difference between `snap` (the data at the last commit) and the data now.
@@ -68,17 +74,23 @@
   }
   // True when it is fine to carry on right now (nothing pending). When changes are pending it returns false ("stay here") and asks in the app's dialog; the answer re-runs the action that was asked for (`again`):
   // Apply and continue, Discard and continue, or Stay here. A caller with no `again` just gets the false and a message (UX-20: the dialog is asynchronous, so the answer cannot be waited for).
-  function resolveDraft(again) {
+  function resolveDraft(again, stillCurrent) {
     if (!draftTab) return true;
     const n = draftChanges().length;
     if (!n) { discardDraft(); return true; }
     const tab = DRAFT_TABS[draftTab];
     if (typeof again !== 'function') { App.flash('The ' + tab + ' tab has ' + n + ' change' + (n === 1 ? '' : 's') + ' you have not applied yet. Apply or discard them first.', 'warn'); return false; }
     App.ask.choose('The ' + tab + ' tab has ' + n + ' change' + (n === 1 ? '' : 's') + ' that you have not applied yet.', { title: 'Unapplied changes', buttons: [{ id: 'apply', label: 'Apply and continue', primary: true }, { id: 'discard', label: 'Discard and continue', danger: true }, { id: 'stay', label: 'Stay here' }], cancel: 'stay' })
-      .then(id => { if (id === 'apply') { applyDraft(); again(); } else if (id === 'discard') { discardDraft(); drawDraftBar(); again(); } });
+      .then(id => {
+        if (stillCurrent && !stillCurrent()) return;
+        if (id === 'apply') { applyDraft(); again(); }
+        else if (id === 'discard') { discardDraft(); drawDraftBar(); again(); }
+      });
     return false;
   }
   App.resolveDraft = resolveDraft;
+  // The review reads the last applied values while editing tabs hold changes in the live file.
+  App.signoffReviewData = () => season && snap ? { season: Object.assign({ year: season.year }, snap), pending: !!draftTab } : null;
   // An edit made here to a Planning Center field is only a note until Planning Center has it. That count lives in this bar (with a link to the list), so there is one place that says "changes": under the Apply line when a draft is open, alone on any other tab.
   // The x hides the line until the next save (markSaved brings it back); while it is hidden the (i) in the title bar still says it.
   let pcHidden = false;
@@ -205,11 +217,13 @@
     status();
   });
   $('unsavedDialog').addEventListener('close', () => status());
+  App.unsavedCount = () => unsavedCount;
   function status() {
     const el = $('seasonStatus');
     const base = season ? 'Data file ' + (season.year || '?') : 'No data file';
     const summary = unsavedSummary();
-    const n = summary.length;
+    const n = unsavedCount = summary.length;
+    App.saveReceipt.update(n);
     const words = n ? n + ' unsaved edit' + (n === 1 ? '' : 's') : 'unsaved changes';
     const indicator = $('btnUnsavedEdits');
     indicator.hidden = !dirty;
@@ -308,19 +322,25 @@
     if (dirty && !(opts && (opts.refresh || opts.discardOk))) return App.ask.confirm('Discard unsaved changes?', { title: 'Discard unsaved changes?', ok: 'Discard and open', danger: true }).then(yes => yes ? App.openSeason(text, Object.assign({}, opts, { discardOk: true })) : undefined);
     openingText = text;
     const s = Season.fromJson(text), bad = Season.badDates(s);
-    if (!bad.length) return openParsed(s);
+    if (!bad.length) { openParsed(s, false, opts); return true; }
     const before = Season.snapshot(s);
-    dateFixDialog(s, bad, n => {
-      const e = Season.record(s, before, { separate: true });           // logged before the open, so History shows exactly the date fixes
-      if (e) e.label = 'Date fixes: ' + [n.fixed && n.fixed + ' corrected', n.removed && n.removed + ' removed'].filter(Boolean).join(', ');
-      openParsed(s, true);
+    return new Promise((resolve, reject) => {
+      $('dlg').addEventListener('close', () => resolve(false), { once: true });
+      dateFixDialog(s, bad, n => {
+        try {
+          const e = Season.record(s, before, { separate: true });
+          if (e) e.label = 'Date fixes: ' + [n.fixed && n.fixed + ' corrected', n.removed && n.removed + ' removed'].filter(Boolean).join(', ');
+          openParsed(s, true, opts);
+          resolve(true);
+        } catch (err) { reject(err); }
+      });
     });
   };
-  function openParsed(s, fixed) {
-    setSeason(s); App.seasonSource = { season: s, text: openingText }; if (App.applyStartTab) App.applyStartTab();
+  function openParsed(s, fixed, opts) {
+    setSeason(s, opts?.refresh ? { refresh: true } : undefined); App.seasonSource = { season: s, text: openingText }; if (App.applyStartTab && !(opts?.refresh && App.isCoverPacketOpen?.())) App.applyStartTab();
     if (fixed) { markEdit('Corrected file dates'); status(); App.updateStatus(); }                // the repaired copy is not on disk yet
     // An older season-only file has no roster, colors or calendar of its own; say so instead of leaving empty tabs unexplained.
-    if (!Object.keys(season.roster.people).length && !(App.master && App.master.people.length)) App.ask.alert('This is an older season-only data file: it holds attendance, games and awards, but no roster, color teams, calendar or rotation.\n\nOpen your newest awana-…-yyyymmdd-hhmmss.json instead (it has everything), or add a Planning Center export now to supply the roster.');
+    if (!(opts?.refresh && App.hasCoverPacket?.()) && !Object.keys(season.roster.people).length && !(App.master && App.master.people.length)) App.ask.alert('This is an older season-only data file: it holds attendance, games and awards, but no roster, color teams, calendar or rotation.\n\nOpen your newest awana-…-yyyymmdd-hhmmss.json instead (it has everything), or add a Planning Center export now to supply the roster.');
   }
   // Save the data file the way the Save button does (the computer, or Drive in the chosen style). Resolves true when it was sent, false when it was not (cancelled, no year, a held draft).
   // opts.auto is the automatic save: it never asks anything (no club year, no Planning Center warning) and skips a file with a draft waiting to be applied.
@@ -331,23 +351,40 @@
     if (!resolveDraft(() => App.saveNow(opts))) return resolve(false);                          // the file must hold what the History says
     // Where it goes: Drive (its own naming, unchanged); otherwise this computer. Stage 2: a file opened from this computer is saved over under its own name (no timestamp, new files awana-<year>.json); config.saveStyleLocal 'dated' keeps a dated file each time.
     // A download made from the Save menu while saving to Drive is a one-off copy: a timestamped name, no Save-as, never over an earlier copy.
-    const oneOff = !!(opts && opts.local && App.driveSave && App.driveSave.active());
+    const driveCopy = !!(opts?.local && App.driveSave?.active());
+    const oneOff = driveCopy || !!opts?.copy;
     const driveOn = !(opts && opts.local) && !!(App.driveSave && App.driveSave.active()), single = !driveOn && !oneOff && !(season.config && season.config.saveStyleLocal === 'dated');
     const localName = single ? (App.openedName || 'awana-' + season.year + '.json') : Season.fileName(season.year);
     const go = async () => {
       syncData();
-      const savingSeason = season, s0 = seq;
-      if (!single) {
-        // Clear only the edits included in the confirmed save. A refused or failed Drive save leaves them unsaved. (R11)
-        const text = Season.toJson(season); let sent, failed = false;
-        try { sent = await App.download(driveOn ? Season.fileName(season.year) : localName, text, 'application/json', driveOn ? { auto, seq: s0 } : { local: true }); } catch (err) { failed = true; }
-        if (failed || sent === false || sent === 'copy') { status(); App.updateStatus(); return resolve(false); }      // Drive does not have it (a copy was downloaded, or an automatic save is waiting)
-        if (season === savingSeason) markSaved(s0);
-        status(); App.updateStatus(); return resolve(true);
+      const savingSeason = season, s0 = seq, generation = fileGeneration;
+      const attempt = auto ? null : ++receiptAttempt;
+      const note = auto ? null : {};
+      if (note) App.saveReceipt.clear();
+      const text = Season.toJson(season);
+      const finish = () => {
+        status();
+        App.updateStatus();
+        if (note?.dest && generation === fileGeneration && attempt === receiptAttempt) {
+          App.saveReceipt.show(note, note.expected || SaveReceipt.fingerprint(text), hhmm(new Date()), unsavedCount, driveCopy);
+        }
+      };
+      // BEGIN PLAYTEST
+      if (App.playtest) {
+        const sent = await App.download('awana-' + season.year + '.json', text, 'application/json', { auto, note });
+        if (sent && season === savingSeason) markSaved(s0);
+        finish(); return resolve(sent);
       }
-      let sent; try { sent = await App.download(localName, Season.toJson(season), 'application/json', { single: true }); } catch (err) { sent = false; }
-      if (sent === false) return resolve(false);      // cancelled at Save as: nothing was saved, so the file stays unsaved
-      if (season === savingSeason) markSaved(s0); status(); App.updateStatus(); resolve(true);
+      // END PLAYTEST
+      let sent;
+      const options = driveOn ? { auto, seq: s0, note } : single ? { single: true, note } : { local: true, note };
+      try {
+        sent = await App.download(driveOn ? Season.fileName(season.year) : localName, text, 'application/json', options);
+      } catch (err) { sent = false; }
+      const saved = sent !== false && sent !== 'copy';
+      if (saved && !oneOff && season === savingSeason) markSaved(s0);
+      finish();
+      resolve(saved);
     };
     if (auto) go(); else App.guardedSave(go, () => resolve(false));
   });
@@ -367,7 +404,7 @@
   const entered = d => !!(season && season.attendance[d] && Object.keys(season.attendance[d]).length);
   function nightList() {
     const set = new Map();
-    App.calendar.filter(Calendar.isNight).forEach(r => set.set(r.Date, r.Quarter));
+    App.calendar.filter(Calendar.countsNight).forEach(r => set.set(r.Date, r.Quarter));
     if (season) Object.keys(season.attendance).forEach(d => { if (entered(d) && !set.has(d)) set.set(d, ''); });
     return [...set.keys()].sort().map(d => ({ date: d, quarter: set.get(d) }));
   }
@@ -403,6 +440,132 @@
     else if (kind === 'games') { ui.gameDate = n.date; App.showTab('games'); }
     else App.showTab('awards');
   };
+  const classRooms = (people = App.master?.people || []) => [...new Set(people
+    .filter(p => Model.isActive(p) && Model.isClubber(p)).map(Model.room).filter(Boolean))]
+    .sort((a, b) => Model.roomRank(a) - Model.roomRank(b) || a.localeCompare(b));
+  App.tonightStrip = () => {
+    if (!season || !App.master) return null;
+    const meeting = App.tonight(), clubDay = App.clubDay();
+    const row = Calendar.tonightState(App.calendar.filter(r => Calendar.countsNight(r) || Calendar.weekday(r.Date) === clubDay), App.today());
+    if (row && row.state !== 'meets' && (!meeting || row.date >= meeting.date)) return row;
+    return meeting;
+  };
+  function closedRow(date) {
+    const rows = App.calendar.filter(r => r.Date === date);
+    return rows.some(Calendar.countsNight) ? null : rows.find(r => Calendar.stateOf(r) !== 'event') || rows[0];
+  }
+  const myClassNightLabel = date => date ? Calendar.DAYS[Calendar.weekday(date)].slice(0, 3) + ' ' + MD(date) : '';
+  const closedLabel = (date, strip) => {
+    const reason = closedRow(date)?.Cancelled;
+    if (strip) return reason ? 'Cancelled: ' + reason : 'No club';
+    if (!date) return 'No club night selected';
+    return myClassNightLabel(date) + (reason ? ' is cancelled (' + reason + ')' : ' has no club');
+  };
+  const keptClass = () => season && myClass?.gen === fileGeneration ? myClass : null;
+  App.attendanceFollowupClasses = people => ({ rooms: classRooms(people), keptRoom: keptClass()?.room });
+  function getMyClass() {
+    if (!keptClass()) return null;
+    if (myClass.date && (closedRow(myClass.date) || !nightList().some(n => n.date === myClass.date))) {
+      closedClassDate = myClass.date;
+      myClass.date = '';
+    }
+    const { date, room } = myClass, today = App.today();
+    return { ...myClass, state: !date ? 'cancelled' : date === today ? 'tonight' : date < today ? 'past' : 'ahead',
+      entered: !!date && entered(date), missing: !classRooms().includes(room) };
+  }
+  function clearMyClass(why) {
+    if (!myClass) return;
+    myClass = null;
+    closedClassDate = '';
+    App.closeClassPrint?.(why !== 'file');
+    App.drawMyClassBar();
+    if (why === 'file') App.flash('Another file is open, so My class was cleared.', 'info');
+  }
+  function goMyClass(kind, next) {
+    if (kind === 'attend') {
+      ui.attDate = next.date;
+      ui.attRoom = next.room;
+      App.showTab('attend');
+    } else if (kind === 'person') App.showPersonClass(next.room);
+    else if (kind === 'reports') App.openClassPrint(next.room);
+  }
+  function stepMyClass(kind, requested = myClass) {
+    const current = getMyClass();
+    if (!current || myClass !== requested || current.missing || (kind === 'attend' && !current.date)) return;
+    if (!resolveDraft(() => stepMyClass(kind, requested))) return;
+    const ready = getMyClass();
+    if (ready && requested === myClass && !ready.missing && (kind !== 'attend' || ready.date)) goMyClass(kind, ready);
+  }
+  function openMyClass(room, source = 'tonight', gen = fileGeneration, requested = myClass) {
+    if (gen !== fileGeneration || !season || requested !== myClass) return;
+    if (!classRooms().includes(room)) {
+      const message = document.querySelector('[data-myclass-error]');
+      if (message) message.textContent = 'That class is not in this file.';
+      return;
+    }
+    if (!resolveDraft(() => openMyClass(room, source, gen, requested))) return;
+    const night = source === 'tonight' ? App.tonightStrip() : getMyClass();
+    if (!night || gen !== fileGeneration || !classRooms().includes(room)) return;
+    const closed = !night.date || !!closedRow(night.date);
+    closedClassDate = closed ? night.date || closedClassDate : '';
+    myClass = { date: closed ? '' : night.date, room, gen };
+    goMyClass(closed ? 'person' : 'attend', myClass);
+  }
+  App.myClass = { get: getMyClass, open: openMyClass, step: stepMyClass, clear: clearMyClass };
+  App.myClassNightLabel = myClassNightLabel;
+  App.myClassClosedLabel = date => closedLabel(date, true);
+  App.myClassPicker = () => '<label>My class <select data-myclass><option value="">Choose</option>' +
+    classRooms().map(room => '<option>' + esc(room) + '</option>').join('') + '</select></label>';
+  App.syncMyClassRoom = room => {
+    if (getMyClass() && classRooms().includes(room)) myClass.room = room;
+  };
+  function syncMyClassDate() {
+    if (!getMyClass()) return;
+    myClass.date = ui.attDate;
+    closedClassDate = '';
+    getMyClass();
+  }
+  App.myClassBar = tab => {
+    const current = getMyClass(), steps = [['attend', 'Attendance'], ['person', 'Sign-offs'], ['reports', 'Print preview']];
+    if (!current || !steps.some(([key]) => key === tab)) return '';
+    const { date, room, entered, missing, state } = current;
+    const shown = $(tab === 'attend' ? 'attRoom' : tab === 'person' ? 'peClass' : 'oRoomSel');
+    const shownRoom = tab === 'reports' && $('oRoom').hidden ? room : shown.value || 'All classes';
+    const status = state === 'cancelled' ? closedLabel(closedClassDate, false) :
+      state === 'past' ? 'past night: marks are for ' + myClassNightLabel(date) + ', not today. A sign-off’s Today button still puts today’s date.' :
+      state === 'ahead' ? 'this night is still ahead: nothing is usually entered yet.' : 'tonight';
+    return '<div id="myClassBar" class="myclassbar noprint" role="region" aria-label="My class">' +
+      '<span>My class: <b>' + esc(room) + '</b> · ' + (date ? esc(myClassNightLabel(date)) + ' · ' : '') + esc(status) +
+      (date && !entered ? ' · nothing entered yet for this night' : '') + '</span>' +
+      (shownRoom !== room ? '<span>This page shows ' + esc(shownRoom) + '.</span>' : '') +
+      (missing ? '<span>' + esc(room) + ' has no active children in this file now. Choose another class.</span>' +
+        App.myClassPicker() + '<button type="button" data-class-step="replace" disabled>Change</button><span role="status" data-myclass-error></span>' : '') +
+      steps.map(([key, label]) => '<button type="button" data-class-step="' + key + '"' +
+        (key === tab ? ' aria-current="page"' : '') + (key === tab || missing || (key === 'attend' && !date) ? ' disabled' : '') +
+        (key === 'attend' && !date ? ' title="' + esc(status) + '"' : '') + '>' + label + '</button>').join('') +
+      '<button type="button" data-class-step="done">Done</button></div>';
+  };
+  App.drawMyClassBar = () => {
+    document.querySelectorAll('[data-myclass-slot]').forEach(slot => {
+      const html = slot.closest('section').id === 'tab-' + App.tab ? App.myClassBar(App.tab) : '';
+      if (slot.myClassHtml === html && slot.hasChildNodes()) return;
+      if (html || slot.hasChildNodes()) slot.innerHTML = html;
+      slot.myClassHtml = html;
+    });
+  };
+  document.querySelectorAll('[data-myclass-slot]').forEach(slot => {
+    slot.addEventListener('change', e => {
+      if (e.target.matches('[data-myclass]')) slot.querySelector('[data-class-step="replace"]').disabled = !e.target.value;
+    });
+    slot.addEventListener('click', e => {
+      const button = e.target.closest('button[data-class-step]');
+      if (!button || button.disabled || slot.closest('section').id !== 'tab-' + App.tab) return;
+      const kind = button.dataset.classStep;
+      if (kind === 'done') clearMyClass();
+      else if (kind === 'replace') openMyClass(slot.querySelector('[data-myclass]').value, 'bar');
+      else stepMyClass(kind);
+    });
+  });
   const quarterOf = d => (App.calendar.find(r => r.Date === d) || {}).Quarter || App.settings.quarter;
   // The quarter we are in TODAY, from the calendar (the latest club night on or before today). quarterOf(today) falls back to the Reports quarter on any day that is not a club night, and that choice holds for a week,
   // so looking at Q3 on a Monday made To do ask for Q3 colors and stop asking for Q2 (Fable review, suspected item 2).
@@ -444,9 +607,9 @@
   }
   function renderAttend() {
     const el = $('attendWrap'); $('attendBar').hidden = !(App.master && season);
-    if (!ready(el)) return;
+    if (!ready(el)) { App.drawMyClassBar(); return; }
     if (!ui.attDate) ui.attDate = defaultNight();
-    if (!nightList().length) { el.innerHTML = '<p class="status">No club nights yet: import your data file with Import&hellip;, or add dates on the Calendar tab.</p>'; return; }
+    if (!nightList().length) { el.innerHTML = '<p class="status">No club nights yet: import your data file with Import&hellip;, or add dates on the Calendar tab.</p>'; App.drawMyClassBar(); return; }
     const rooms = roomsWithKids(); if (!rooms.includes(ui.attRoom)) ui.attRoom = rooms[0] || '';
     const nightDates = nightList().map(n => n.date), nAt = nightDates.indexOf(ui.attDate);
     $('attDateWrap').innerHTML = '<button type="button" id="attNightPrev" title="Previous club night" aria-label="Previous club night"' + (nAt <= 0 ? ' disabled' : '') + '>&#8249;</button><label>Night ' + nightSelect('attDate', ui.attDate) + '</label><button type="button" id="attNightNext" title="Next club night" aria-label="Next club night"' + (nAt < 0 || nAt >= nightDates.length - 1 ? ' disabled' : '') + '>&#8250;</button>';
@@ -469,9 +632,29 @@
           cols.map(c => '<td class="chk"><label><input type="checkbox" data-m="' + c[0] + '" aria-label="' + esc(c[1] + ', ' + Model.fullName(p)) + '"' + (m[c[0]] ? ' checked' : '') + '></label></td>').join('') +
           (teams ? '<td>' + teamChip(teamTonight(p, q)) + (teamTonight(p, q) !== Model.teamOf(p, q) ? '<span title="differs from the ' + esc(q) + ' team (' + esc(Model.teamOf(p, q) || 'none') + '): a move or a one-night team"> *</span>' : '') + '</td>' : '') +
           (vol ? '<td class="plannedcell">' + plannedCell(p) + '</td>' : '') +
-          '<td class="yr">' + t.year.a + '</td></tr>'; }).join('') + '</tbody></table>';  }
+          '<td class="yr">' + t.year.a + '</td></tr>'; }).join('') + '</tbody></table>';
+    App.drawMyClassBar();
+  }
   // What the Recent places list remembers about these tabs (app-trail.js): enough to open the same night, class or child again.
   const placeName = id => { const p = App.master && App.master.people.find(x => idOf(x) === id); return p ? Model.fullName(p) : ''; };
+  App.locationViews.attend = {
+    get: () => ({
+      date: $('attDate')?.value,
+      room: $('attRoom').value,
+      absences: $('absView')?.value
+    }),
+    open(view) {
+      const skipped = [], nights = nightList().map(n => n.date);
+      if (view.date && nights.includes(view.date)) ui.attDate = view.date;
+      else if (view.date) skipped.push('night ' + view.date);
+      if (view.room && App.master && roomsWithKids().includes(view.room)) ui.attRoom = view.room;
+      else if (view.room) skipped.push(view.room + ' class');
+      if (view.absences && ui.attRoom === 'Volunteers' && (!view.room || view.room === ui.attRoom)) ui.absView = view.absences;
+      else if (view.absences) skipped.push('volunteer absence filter');
+      renderAttend();
+      return skipped;
+    }
+  };
   App.places.attend = { get: () => ui.attDate && ui.attRoom ? { key: ui.attDate + '|' + ui.attRoom, label: 'Attendance \u00b7 ' + MD(ui.attDate) + ' \u00b7 ' + ui.attRoom, state: { date: ui.attDate, room: ui.attRoom } } : null,
     set: s => { ui.attDate = s.date; ui.attRoom = s.room; } };
   App.places.games = { get: () => ui.gameDate ? { key: ui.gameDate, label: 'Games \u00b7 ' + MD(ui.gameDate), state: { date: ui.gameDate } } : null,
@@ -522,7 +705,9 @@
     touchSeason(); renderAttend();
   });
   $('attendBar').addEventListener('change', e => {
-    if (e.target.id === 'attDate') ui.attDate = e.target.value; if (e.target.id === 'attRoom') ui.attRoom = e.target.value; renderAttend();
+    if (e.target.id === 'attDate') { ui.attDate = e.target.value; syncMyClassDate(); }
+    if (e.target.id === 'attRoom') { ui.attRoom = e.target.value; App.syncMyClassRoom(ui.attRoom); }
+    renderAttend();
   });
   // Previous / next club night and room: step through the same lists the two boxes offer (the arrows are greyed out at the ends).
   $('attendBar').addEventListener('click', e => {
@@ -530,6 +715,7 @@
     const dir = /Prev$/.test(b.id) ? -1 : 1;
     if (/^attNight/.test(b.id)) { const ds = nightList().map(n => n.date), i = ds.indexOf(ui.attDate) + dir; if (i >= 0 && i < ds.length) ui.attDate = ds[i]; }
     else { const rs = roomsWithKids(), i = rs.indexOf(ui.attRoom) + dir; if (i >= 0 && i < rs.length) ui.attRoom = rs[i]; }
+    if (/^attNight/.test(b.id)) syncMyClassDate(); else App.syncMyClassRoom(ui.attRoom);
     renderAttend(); const again = $(b.id); if (again && !again.disabled) again.focus();
   });
   $('btnAllPresent').addEventListener('click', () => {
@@ -633,7 +819,11 @@
   }
   const eoy = (p, award) => Season.isEndOfYear(season, grpOf(p), award);
   // An award's type, for the filter: see typeOf above. The next club night on or after today (awards are announced at the next opening); else the latest night there is.
-  function nextNight() { const n = nightList().map(x => x.date), t = App.today(); return n.find(d => d >= t) || n[n.length - 1] || ''; }
+  function nextNight(n = nightList().map(x => x.date)) {
+    return n.find(d => d >= App.today()) || n[n.length - 1] || '';
+  }
+  const coverNights = () => [...new Set(App.calendar.filter(Calendar.countsNight).map(r => r.Date))]
+    .filter(date => App.calendar.some(r => r.Date === date && Calendar.isNight(r))).sort();
   const tally = items => { const t = {}; items.forEach(i => { const k = Season.baseAward(season, i.award); t[k] = (t[k] || 0) + 1; }); return Object.keys(t).sort().map(a => t[a] + ' &times; ' + esc(a)).join(', '); };
   const nameCell = p => esc(Model.fullName(p));
   // On the Hand out and Ceremony lists a name opens that child's Progress sub-tab on the Person tab, where Given is entered.
@@ -943,13 +1133,13 @@
     // and cannot be typed in; under the row an earned jewel has the same Given, Announced and Hold boxes as every other award. The row is on the tab of the book the jewel's name carries (the child's book at the time).
     const blueJewelRow = () => {
       // The gems in this book's wings (placed by the club-year rule: Season.sparkJewels). The row shows on the current book, and on any book with a gem placed in it.
-      const jewels = Season.sparkJewels(season, id, App.calendar), weeks = season.config.blueJewelWeeks || [], cur = Season.childBook(season, id) || Season.bookOrder(season, bg)[0], waiting = Season.heldGems(season, id, App.calendar), skippedHere = Season.blueWingPlan(season, id, App.calendar).skipped.filter(x => x.book === book).length;
+      const jewels = Season.sparkJewels(season, id, App.calendar), weeks = Season.blueJewelRequirements(season, App.calendar, id), cur = Season.childBook(season, id) || Season.bookOrder(season, bg)[0], waiting = Season.heldGems(season, id, App.calendar), skippedHere = Season.blueWingPlan(season, id, App.calendar).skipped.filter(x => x.book === book).length;
       const slots = [1, 2, 3, 4].map(n => { const j = jewels.find(x => x.book === book && x.n === n), name = book + ' Blue Jewel ' + n;
         return { n, j, name, home: book, hasGiven: (season.given[id] || {})[name] || Season.isGivenNoDate(season, id, name) }; });
       if (!slots.some(s => s.j) && book !== cur) return '';
       const done = slots.every(s => s.j);
       return '<div class="pblock bjblock' + (done ? ' done' : '') + '"><span class="plabel">Blue Jewels' + (done ? ' ✓' : '') + flagBtn('block', book, 'BJ', '', 'Blue Jewels') + '</span>' +
-        slots.map(s => '<span class="pcell"><label class="pitem">' + s.n + ' &middot; ' + esc(String(weeks[s.n - 1] || '?')) + ' nights<input type="date" disabled value="' + esc(s.j ? s.j.date : '') + '" aria-label="Blue Jewel ' + s.n + ' earned' + (s.home !== book ? ' (' + esc(s.home) + ' book)' : '') + '" title="Awarded automatically from nights present' + (s.home !== book ? ' (earned in the ' + esc(s.home) + ' book)' : '') + '"></label>' +
+        slots.map(s => '<span class="pcell"><label class="pitem">' + s.n + ' &middot; ' + esc(String(s.j?.threshold ?? weeks[s.n - 1] ?? '?')) + ' nights<input type="date" disabled value="' + esc(s.j ? s.j.date : '') + '" aria-label="Blue Jewel ' + s.n + ' earned' + (s.home !== book ? ' (' + esc(s.home) + ' book)' : '') + '" title="Awarded automatically from nights present' + (s.home !== book ? ' (earned in the ' + esc(s.home) + ' book)' : '') + '"></label>' +
           (s.j ? ' <button type="button" class="todaybtn" data-bjdrop="1" data-bjbook="' + esc(book) + '" data-bjslot="' + s.n + '" data-bjgem="' + esc(String(s.j.gem)) + '" data-bjdate="' + esc(s.j.date) + '" data-bjov="' + (s.j.override ? '1' : '0') + '" aria-label="Drop Blue Jewel ' + s.n + ' of ' + esc(book) + '" title="Drop this Blue Jewel: it leaves the wings and its award">Drop</button>'
             : ' <button type="button" class="todaybtn" data-bjgrant="1" data-bjbook="' + esc(book) + '" data-bjslot="' + s.n + '" aria-label="Grant Blue Jewel ' + s.n + ' of ' + esc(book) + ' by hand" title="Grant this Blue Jewel by hand (a leader decision, with a note)">Grant by hand</button>') + '</span>').join('') +
         '<span class="pawards">awarded automatically, by nights present' + (waiting ? '; ' + waiting + ' earned and held for the next set of wings' : '') + (skippedHere ? '; ' + skippedHere + ' hand grant' + (skippedHere === 1 ? ' was' : 's were') + ' not placed: that slot already holds a gem from an earlier year' : '') + '</span>' +
@@ -1087,7 +1277,7 @@
     };
     const tabs = '<div class="booktabs">' + codes.map(c => { const st = tabState(c);
       return '<button data-book="' + esc(c) + '" class="' + st[0] + (c === ui.prBook ? ' on' : '') + (c === cur ? ' cur' : '') + '"' + (st[2] ? ' title="' + esc(st[2] + (c === cur && st[0] !== 'st-cur' ? ' (the book this child is in)' : '')) + '"' : '') + '>' + esc(bname(c)) + (st[1] ? '<span class="bkmark" aria-hidden="true">' + st[1] + '</span>' : '') + (c === cur ? ' <span class="curdot" aria-label="(current book)">&#9679;</span>' : '') + '</button>'; }).join('') + addSheetMenu(codes) + '</div>';
-    h = tabs + h + (ui.prBook ? sheetHtml(p, ui.prBook) : '');      // the book tabs come first, above the pace line and the sheet
+    h = tabs + (App.signoffReviewButton ? '<p>' + App.signoffReviewButton + '</p>' : '') + h + (ui.prBook ? sheetHtml(p, ui.prBook) : '');      // the book tabs come first, above the pace line and the sheet
     const sug = Season.suggestedAwards(season, id, g);
     if (sug.length) h += '<p class="ok"><b>Earned, not yet announced:</b> ' + sug.map(s => esc(s.award) + ' (' + (s.noDate ? 'no date' : esc(MD(s.date))) + ')').join(', ') + '. Announce them on the Awards tab.</p>';
     const past = Season.pastYearAwards(season, id);
@@ -1399,8 +1589,18 @@
       ' changes) from the file you are working on. A backup of the current file downloads first.', { title: 'Restore this version?', ok: 'Restore', danger: true }))) return;
     if (!(await askRestorePhrase())) { App.flash('Nothing was restored.', 'info'); return; }
     App.guardedSave(async () => {
+      // BEGIN PLAYTEST
+      if (App.playtest) {
+        const saved = await App.download(Season.fileName(season.year, new Date(), 'before-restore'), Season.toJson(season), 'application/json', { playtestBackup: true });
+        if (!saved || !(await App.ask.confirm('The playtest backup saved. Go back to version ' + v + '?', { title: 'Backup saved', ok: 'Go back', danger: true }))) return;
+      } else
+      {
+      // END PLAYTEST
       App.download(Season.fileName(season.year, new Date(), 'before-restore'), Season.toJson(season), 'application/json');
       if (!(await App.ask.confirm('The backup was downloaded. Check that it saved, then go back to version ' + v + '.', { title: 'Backup downloaded', ok: 'It saved: go back', danger: true }))) return;
+      // BEGIN PLAYTEST
+      }
+      // END PLAYTEST
       ui.hFrom = null; ui.hLatest = true;
       setSeason(Season.restoreTo(season, v).season, { noImport: true }); markEdit('Restored History version ' + v); status();
     });
@@ -1423,12 +1623,14 @@
     quarterNow, flagsChanged: () => { App.onRefresh.forEach(f => f()); const t = App.tabs && App.tabs[App.tab]; if (t && App.tab !== 'todo') t(); if (App.updateTodoBadge) App.updateTodoBadge(); }, addNote: text => { Season.addFlag(season, { level: 'general', note: text }); touchSeason(); }, nightList, quarterOf, markCols: MARK_COLS,
     awardsToGive: () => App.master && season ? toGive(giveKids(), App.today()) : [],
     awardsToAnnounce: () => App.master && season ? giveKids().reduce((n, p) => n + announceDue(p, Model.groupOf(Model.room(p)), App.today()).length, 0) : 0,      // earned and not announced yet: the number on the Awards tab
-    nextNight, nightLabel,
+    nextNight: () => nextNight(), nightLabel,
+    coverContext: { generation: () => fileGeneration, rooms: classRooms, nights: coverNights,
+      next: nextNight, dateLabel: myClassNightLabel, closedLabel },
     // From a child's Awards tab: open the Awards tab on the Announce page for the child's class (and the slide pictures if asked).
     awardsFor: (id, slide) => { const p = personOf(id); if (!p) return; ui.awSub = 'announce'; ui.awGroup = grpOf(p); ui.awRoom = Model.room(p); ui.awType = ''; App.showTab('awards'); if (slide) $('btnAwImages').click(); },
     // Open a child's Progress sub-tab on the Person tab (the Progress tab no longer exists).
     goProgress: id => { const p = App.master.people.find(x => idOf(x) === id); if (!p) return; App.showPerson(id, { sub: 'progress' }); } });
   App.tabs.attend = renderAttend; App.tabs.games = renderGames; App.tabs.awards = renderAwards; App.tabs.history = renderHistory;
-  App.onRefresh.push(() => { ['attend', 'games', 'awards', 'history'].forEach(t => { if (!$('tab-' + t).hidden) App.tabs[t](); }); });
+  App.onRefresh.push(() => { getMyClass(); ['attend', 'games', 'awards', 'history'].forEach(t => { if (!$('tab-' + t).hidden) App.tabs[t](); }); });
   status();
 })();

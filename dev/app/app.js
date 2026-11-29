@@ -1,5 +1,11 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app.js'] = '1.77.7';
+(this.AwanaVersions = this.AwanaVersions || {})['app.js'] = '1.77.19';
 (function () {
+  // BEGIN PLAYTEST
+  const playtest = window.Playtest;
+  /* PLAYTEST: if (!playtest) throw new Error('The playtest build could not start.'); */
+  let playtestTarget;
+  let playtestWrites = Promise.resolve();
+  // END PLAYTEST
   const { C, X } = Model;
   const { esc } = Reports;
   const $ = id => document.getElementById(id);
@@ -8,7 +14,7 @@
   // In-memory settings for this page. Nothing here is stored in the browser: the club title typed by hand lives in the data file (config.clubTitle), and the quarter follows the calendar.
   let settings = { quarter: 'Q1', club: '', clubCustom: false };
   // Browser settings retired by plan item 1 (they now live in the data file or are not kept). Removed once on load, so nothing stale is left behind.
-  ['awana.settings', 'awana-drive-style', 'awana-drive-keepname', 'awana-drive-dirs', 'awana-updates', 'awana-autosave', 'awana-todo-view', 'awana-att-hold', 'awana-trail-folded'].forEach(k => { try { localStorage.removeItem(k); } catch (e) { /* storage may be blocked */ } });
+  ['awana.settings', 'awana-drive-style', 'awana-drive-keepname', 'awana-drive-dirs', 'awana-updates', 'awana-autosave', 'awana-todo-view', 'awana-att-hold', 'awana-trail-folded'].forEach(k => { try { localStorage.removeItem( /* PLAYTEST: 'playtest:' + */k); } catch (e) { /* storage may be blocked */ } });
   // The report title is "AWANA Club 26-27" for the season of the open data file (or of today's date) unless a different title has been typed into the file.
   function autoClub() {
     const y = /^(\d{4})-(\d{2,4})$/.exec(String((App.season && App.season.year) || '').trim()), t = new Date();
@@ -32,6 +38,7 @@
   // The quarter follows the calendar: the latest club night on or before today. A quarter chosen by hand (Reports or Color teams) is an override that is
   // remembered with the day it was chosen and lapses after OVERRIDE_DAYS, so a leftover choice cannot hold the app in last quarter. With no calendar the last value stays.
   const OVERRIDE_DAYS = 7;
+  let locationReportQuarter = null;
   const daysSince = iso => Math.round((Date.parse(today() + 'T12:00:00Z') - Date.parse(iso + 'T12:00:00Z')) / 864e5);
   function applyQuarter() {
     const o = settings.quarterOverride, live = o && /^Q[1-4]$/.test(o.q) && /^\d{4}-\d{2}-\d{2}$/.test(o.on || '') && daysSince(o.on) >= 0 && daysSince(o.on) < OVERRIDE_DAYS;
@@ -42,56 +49,138 @@
     const fq = document.getElementById('fQuarter'); if (fq) fq.value = q;      // the Roster tab's quarter picker follows the app-wide quarter
     return changed;
   }
-  function setQuarter(q) { settings.quarterOverride = { q, on: today() }; applyQuarter(); }
+  function setQuarter(q) { locationReportQuarter = null; settings.quarterOverride = { q, on: today() }; applyQuarter(); }
 
   // Shared with app-season.js (attendance, games, awards, progress).
   const App = window.App = {
     tab: 'roster', sub: 'games', view: () => viewOf(App.tab, App.sub), tabs: {}, onRefresh: [], opened: [], noteOpened: (n, t, m) => noteOpened(n, t, m), dirty: () => false, changed: () => {}, rebase: () => {}, updateStatus: () => updateStatus(),
     get master() { return master; }, get calendar() { return calendar; }, get rotation() { return rotation; }, get hasPcExport() { return !!lastPc; }, get settings() { return settings; },
+    locationViews: {},
     places: {},      // tab -> { get(), set(state) }: what the Recent places list remembers about the tab (app-trail.js)
     markTest: n => markTest(n),      // for a session carried through an update (app-update.js)
     teamColors: () => Season.teamOrder(App.season),      // the colors in the order set on the Options tab
     testFiles: () => [...testFiles], testGate: (btn, go) => testGate(btn, go),
     today, esc, touch: () => touch(), refresh: () => refresh(), openEdit: p => openEdit(p), knownRooms: () => knownRooms(), readFile, guardedSave, showTab: (n, s) => showTab(n, s),
-    openFiles: files => openFiles(files),
+    openFiles,
     // Optional (app-drive.js): when the person has chosen to save to Google Drive, data files (JSON) and slide images (PNG, ZIP) go there as a new file instead of being downloaded;
     // if that fails the file is downloaded as usual so nothing is lost.
     driveSave: null,
     // opts.single (plan item 1, stage 2): save the data file over one chosen file. Chrome and Edge keep a handle to it for later saves in this page
     // (App.localHandle, reset when a file is opened); other browsers download the file. Resolves false when the person cancels the Save as box.
     download(name, text, type, opts) {
-      const final = testFiles.size ? testName(name) : name, local = () => {
+      // BEGIN PLAYTEST
+      if (playtest && type === 'application/json') return savePlaytest(name, text, opts);
+      // END PLAYTEST
+      const note = opts?.note;
+      const final = testFiles.size ? testName(name) : name, local = (record = true) => {
         const a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([text], { type: type || 'text/plain;charset=utf-8' })); a.download = final;
         document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        if (record && note) note.dest = 'download';
       };
       // opts.local: a copy to this computer, even while Drive is on.
       if (App.driveSave && /json|image\/png|zip|csv/.test(type || '') && App.driveSave.active() && !(opts && opts.local)) {
         // Resolves 'drive' when Drive has it, 'copy' when a save you pressed failed and a copy was downloaded instead. An automatic save that fails is quiet: no alert, no download (it rejects, and tries again next time). (R11)
         // N9 point 9: a pressed save that fails gets a plain sentence and Try again. The copy downloads once, on the first failure; a retry never overwrites a newer Drive revision (saveInPlace merges), so it is safe to press again.
+        const season = App.season;
         let copied = false;
-        const attempt = () => App.driveSave.go(final, text, type, opts).then(() => 'drive', err => {
+        const attempt = () => season !== App.season ? false : App.driveSave.go(final, text, type, opts).then(() => 'drive', err => {
           if (opts && opts.auto) throw err;
-          if (!copied) { local(); copied = true; }
+          if (err.kind === 'calendar' || err.fileSwitched || season !== App.season) return false;
+          if (!copied) { local(false); copied = true; }
           return App.ask.choose(App.driveSave.explain(err) + ' A copy is downloaded to this computer.', { title: 'Google Drive save', buttons: [{ id: 'again', label: 'Try again', primary: true }, { id: 'close', label: 'Close' }], cancel: 'close' })
-            .then(id => id === 'again' ? attempt() : 'copy');
+            .then(id => {
+              if (id === 'again') return attempt();
+              if (note) Object.assign(note, { dest: 'download', fellBack: 'drive', refused: err.kind === 'folder' });
+              return 'copy';
+            });
         });
         return attempt();
       }
       // Test data (TEST files) always downloads: automated browsers cannot answer the Save as box, and no leader opens test files.
-      if (opts && opts.single && window.showSaveFilePicker && !testFiles.size) return saveOver(final, text, type, local);
+      if (opts && opts.single && window.showSaveFilePicker && !testFiles.size) return saveOver(final, text, type, local, note);
       local();
     },
   };
 
-  // Save over the chosen file (Chrome and Edge). The first save asks where (Save as); later saves write to the same file. Anything else falls back to a download.
-  async function saveOver(name, text, type, fallback) {
+  // BEGIN PLAYTEST
+  App.playtest = !!playtest;
+  App.isPlaytestSeason = text => kindOf(text) === 'season';
+  function setPlaytestTarget(file) {
+    playtestTarget = file;
+    App.openedName = file?.name || '';
+    $('playtestFile').textContent = App.openedName;
+    if (!file?.id) App.playtestLocalOpened?.();
+    App.playtestSaveLabel();
+  }
+  App.resetPlaytestTarget = () => setPlaytestTarget(null);
+  App.playtestSaveLabel = () => {
+    const button = $('btnSeasonSave');
+    button.textContent = playtestTarget?.id ? 'Save playtest copy to Drive' : 'Save playtest copy';
+    button.title = App.openedName || '';
+  };
+
+  async function savePlaytest(name, text, opts) {
+    const season = App.season;
+    const auto = !!opts?.auto, note = opts?.note;
+    let picking = false;
+    const backupName = opts?.playtestBackup ? playtest.fileName(name) : null;
+    let target = playtestTarget;
     try {
-      if (!App.localHandle) App.localHandle = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: 'Awana data file', accept: { 'application/json': ['.json'] } }] });
-      const w = await App.localHandle.createWritable(); await w.write(new Blob([text], { type: type || 'application/json' })); await w.close(); return true;
+      if (!target?.playtestSave) {
+        if (auto) return false;
+        if (target && !target.demo) throw new Error('Reopen the data file to reconnect to its folder.');
+        if (!window.showDirectoryPicker) throw new Error('Saving a playtest file requires a browser that can open folders.');
+        picking = true;
+        const folder = await window.showDirectoryPicker({ mode: 'readwrite' });
+        picking = false;
+        if (season !== App.season || target !== playtestTarget) return false;
+        const copyName = target?.name || playtest.fileName(name);
+        target = { name: copyName, playtestSave: (body, backup) => playtest.saveLocal(folder, backup || copyName, body) };
+        setPlaytestTarget(target);
+      }
+      const write = playtestWrites.then(() => {
+        if (season !== App.season || target !== playtestTarget) return false;
+        return target.playtestSave(text, backupName, auto);
+      });
+      playtestWrites = write.catch(() => {});
+      const sent = await write;
+      if (note && sent) note.dest = target.id ? 'playtest-drive' : 'playtest-local';
+      return sent;
     } catch (err) {
-      if (err && err.name === 'AbortError') return false;      // the person cancelled the Save as box
-      App.localHandle = null; fallback(); return true;      // could not write there: download it instead
+      if (note) Object.assign(note, { dest: 'playtest', cancelled: picking && err.name === 'AbortError', refused: !!target?.id });
+      if (err.name !== 'AbortError') {
+        if (auto) App.flash(err.message, 'warn');
+        else App.ask.alert(err.message, { title: 'Playtest save' });
+      }
+      return false;
+    }
+  }
+  // END PLAYTEST
+  // Save over the chosen file (Chrome and Edge). The first save asks where (Save as); later saves write to the same file. Anything else falls back to a download.
+  async function saveOver(name, text, type, fallback, note) {
+    const season = App.season;
+    let handle = App.localHandle, picking = !handle;
+    try {
+      if (picking) handle = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: 'Awana data file', accept: { 'application/json': ['.json'] } }] });
+      picking = false;
+      if (season !== App.season) return false;
+      App.localHandle = handle;
+      const w = await handle.createWritable();
+      await w.write(new Blob([text], { type: type || 'application/json' }));
+      await w.close();
+      if (note) note.dest = 'handle';
+      return true;
+    } catch (err) {
+      if (picking && err?.name === 'AbortError') {
+        if (note) Object.assign(note, { dest: 'handle', cancelled: true });
+        return false;
+      }
+      if (season !== App.season) return false;
+      if (App.localHandle === handle || picking) App.localHandle = null;
+      fallback();
+      if (note) note.fellBack = 'handle';
+      return true;
     }
   }
 
@@ -137,7 +226,7 @@
     applyClub(); fillRoomFilter(); updateStatus();
     // Whatever tab is on screen when data arrives (a file opened from the splash, a restore) must fill in at once.
     if (!$('tab-games').hidden && !$('subTeams').hidden) renderTeams();
-    [['roster', renderRoster], ['reports', renderReport], ['uniforms', renderUniforms], ['calendar', renderCalendar]].forEach(([t, f]) => { if (!$('tab-' + t).hidden) f(); });
+    [['roster', renderRoster], ['reports', () => App.reportCtl?.render()], ['uniforms', renderUniforms], ['calendar', renderCalendar]].forEach(([t, f]) => { if (!$('tab-' + t).hidden) f(); });
     renderColsBar(); App.onRefresh.forEach(f => f());
   }
   window.addEventListener('beforeunload', e => { if (App.dirty()) { e.preventDefault(); e.returnValue = ''; } });
@@ -239,7 +328,7 @@
     $('warn').hidden = false;
     $('warnCancel').onclick = () => { $('warn').hidden = true; if (cancel) cancel(); };
     $('warnGo').onclick = () => { $('warn').hidden = true; go(); };
-    $('warnLink').onclick = e => { e.preventDefault(); $('warn').hidden = true; sel.value = 'pcChanges'; showTab('reports'); };
+    $('warnLink').onclick = e => { e.preventDefault(); $('warn').hidden = true; App.showReport('pcChanges'); };
   }
   // Every save or export goes through here, so the red Planning Center warning shows whatever is being saved.
   function guardedSave(go, cancel) {
@@ -389,6 +478,10 @@
     const asked = [name, wantSub]; let sub = App.sub;
     if (name === 'teams') { name = 'games'; sub = 'teams'; } else if (name === 'games' && wantSub) sub = wantSub;
     if (viewOf(name, sub) !== viewOf(App.tab, App.sub) && App.resolveDraft && !App.resolveDraft(() => showTab(asked[0], asked[1]))) return;       // changes held on this tab are applied or discarded (or you stay) before you leave it; the answer opens the tab you asked for
+    if (App.tab === 'reports' && name !== 'reports') {
+      App.closeClassPrint?.(false);
+      App.closeCoverPacket?.('hide');
+    }
     App.tab = name; App.sub = sub;
     const teamsView = name === 'games' && sub === 'teams';
     $('subGames').hidden = teamsView; $('subTeams').hidden = !teamsView;
@@ -404,6 +497,7 @@
     if (name === 'calendar') renderCalendar();
     if (App.tabs[name]) App.tabs[name]();
     if (App.drawDraftBar) App.drawDraftBar();
+    App.drawMyClassBar?.();
     if (App.trail) App.trail.arrived();
   }
   // On a phone the tab strip is a menu (CSS hides it until .open); the menu button shows the current tab and the To do count.
@@ -452,8 +546,106 @@
     if (e.key === 'Escape') { setFile(false); $('btnFile').focus(); } else if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); } else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); } else if (e.key === 'Tab') setFile(false);
   });
   App.openFileMenu = setFile;
+  {
+    const strip = $('saveReceipt'), message = $('saveReceiptText'), input = $('fileCheckSaved');
+    const check = $('checkSavedCopy'), again = $('downloadSavedAgain'), close = $('closeSaveReceipt');
+    let receipt = null, timer, picking = null, reading = 0;
+    const firstLine = () => {
+      if (!receipt) return '';
+      const { note, at, expected, driveCopy } = receipt;
+      let text;
+      if (note.cancelled) text = note.dest === 'handle' ? 'Not saved: Save as was cancelled' : 'Not saved: playtest folder was not chosen';
+      else if (note.dest === 'playtest') text = note.refused ? 'Not saved: Drive refused the playtest copy' : 'Not saved: playtest copy';
+      else if (note.dest === 'handle') text = 'Saved to the file you chose ' + at;
+      else if (note.dest === 'drive') text = 'Saved to Google Drive ' + at + (note.driveKind === 'inplace' ? ' · one file updated' : ' · new dated file') + (note.merged ? ' · others’ changes merged' : '');
+      else if (receipt.confirmed) text = 'Playtest copy saved ' + at + (note.dest === 'playtest-drive' ? ' to Google Drive' : ' on this computer') + ' · original file unchanged';
+      else if (note.fellBack === 'handle') text = 'Could not write to the chosen file. Download started ' + at;
+      else if (note.fellBack === 'drive') text = (note.refused ? 'Not saved to Google Drive: Drive refused the folder.' : 'Google Drive could not confirm the save.') + ' Copy download started ' + at;
+      else text = 'Download started ' + at + (driveCopy ? ' · Drive unchanged' : '');
+      return text + (expected.ok ? ' · ' + expected.year : '') + ' · ' + receipt.unsaved + ' unsaved';
+    };
+    const render = () => {
+      if (strip.hidden) return;
+      const line = receipt.result ? receipt.result.text + ' · ' + receipt.unsaved + ' unsaved' : firstLine();
+      if (message.textContent !== line) message.textContent = line;
+      const isDownload = receipt.note.dest === 'download';
+      message.title = isDownload && !receipt.result ? 'The browser does not say where the file went.' : '';
+      check.hidden = !isDownload || !!receipt.result;
+      again.hidden = !receipt.result?.failed;
+    };
+    const hide = () => {
+      clearTimeout(timer);
+      picking = null;
+      input.value = '';
+      strip.hidden = true;
+      check.disabled = false;
+    };
+    const dismiss = () => {
+      const restoreFocus = strip.contains(document.activeElement);
+      hide();
+      if (restoreFocus) $('btnSeasonSave').focus();
+    };
+    App.saveReceipt = {
+      clear() {
+        hide();
+        receipt = null;
+        message.textContent = message.title = '';
+      },
+      show(note, expected, at, unsaved, driveCopy) {
+        hide();
+        const confirmed = !note.cancelled && ['handle', 'drive', 'playtest-local', 'playtest-drive'].includes(note.dest);
+        receipt = { note, expected, at, unsaved, driveCopy, confirmed };
+        strip.hidden = false;
+        render();
+        if (confirmed) timer = setTimeout(dismiss, 60000);
+      },
+      update(unsaved) { if (receipt) { receipt.unsaved = unsaved; render(); } },
+      firstLine,
+      _held: () => reading > 0
+    };
+    close.addEventListener('click', dismiss);
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && !e.defaultPrevented && !strip.hidden && !document.querySelector('dialog[open], .modal-wrap:not([hidden]), .savemenu:not([hidden])')) dismiss();
+    });
+    check.addEventListener('click', () => { picking = receipt; input.click(); });
+    again.addEventListener('click', () => App.saveNow({ local: true, copy: true }));
+    const cancel = () => {
+      if (picking === receipt && receipt && !strip.hidden) check.focus();
+      picking = null;
+    };
+    input.addEventListener('cancel', cancel);
+    input.addEventListener('change', async () => {
+      let file = input.files[0], text = null;
+      input.value = '';
+      if (!file) { cancel(); return; }
+      const target = picking;
+      picking = null;
+      if (!target || receipt !== target || strip.hidden) return;
+      let picked;
+      reading++;
+      check.disabled = true;
+      try {
+        if (file.size > SaveReceipt.MAX_BYTES) picked = { ok: false, reason: 'too-big' };
+        else {
+          text = await file.text();
+          picked = SaveReceipt.fingerprint(text);
+        }
+      } catch (err) {
+        picked = { ok: false, reason: 'not-json' };
+      } finally {
+        file = text = null;
+        reading--;
+      }
+      if (receipt !== target || strip.hidden) return;
+      check.disabled = false;
+      const restoreFocus = document.activeElement === check || document.activeElement === document.body;
+      target.result = SaveReceipt.result(target.expected, picked, target.at);
+      render();
+      if (restoreFocus) (target.result.failed ? again : close).focus();
+    });
+  }
   // What the (i) beside the bar says first: the file, the Planning Center data, where it saves to and when it was last saved (the bar itself shows only unsaved changes).
-  App.liveTip = { fileInfo: () => ['driveStatus', 'status', 'seasonStatus', 'autoStatus'].map(id => { const el = $(id); return el && !el.hidden ? (el.title && id === 'seasonStatus' ? el.title : el.textContent).trim() : ''; }).concat([App.pcNeedHidden ? App.pcNeedHidden() : '']).filter(Boolean).join('\n') };
+  App.liveTip = { fileInfo: () => ['driveStatus', 'status', 'seasonStatus', 'autoStatus'].map(id => { const el = $(id); return el && !el.hidden ? (el.title && id === 'seasonStatus' ? el.title : el.textContent).trim() : ''; }).concat([App.pcNeedHidden ? App.pcNeedHidden() : '', App.saveReceipt.firstLine()]).filter(Boolean).join('\n') };
   const MORE = () => [...document.querySelectorAll('.tabs button.moretab')];
   function setMore(open) {
     const m = $('moreMenu'), b = $('tabMore'); if (!m || !b) return;
@@ -784,230 +976,8 @@
     });
   });
 
-  // ---------- reports ----------
-  const sel = $('rSel'), reportOptionsDialog = $('reportOptions');
-  let reportFiltersChanged = false, previousReportTitle = '';
-  // Report groups (the sub-tabs above the report box): each one shows only its own reports in the one list below, so the list and everything that picks a report from it (showReport, the tests) work as before.
-  // The group of a report is looked up here, not stored with the report. The group chosen is for this visit only.
-  const RSUBS = { attend: ['attendance', 'attendDates'], teams: ['teams', 'binderTeams', 'standings'], binders: ['binderClass', 'binderAll', 'volunteers', 'photos', 'noteSheets'], progress: ['progressSheets', 'awardsByChild', 'ceremony', 'handOut', 'booksYear', 'handbooks', 'paceWatch'] };
-  const subOf = v => /^bundle:/.test(v) ? 'binders' : Object.keys(RSUBS).find(k => RSUBS[k].includes(v)) || 'other';      // everything else (uniforms, lessons, Planning Center changes) is "Other"
-  let rsub = 'attend'; const lastIn = {};
-  let binderSel = null, binderPrefs = null;      // binderSel: the binders chosen in the Print class binders pop-up ({ name, items }); binderPrefs: the pop-up's last settings, kept for the visit
-  function applySub() {
-    [...sel.options].forEach(o => { o.hidden = subOf(o.value) !== rsub; });
-    sel.querySelectorAll('optgroup').forEach(g => { g.hidden = rsub !== 'binders'; });
-    document.querySelectorAll('#rSubs button[data-rsub]').forEach(b => { const on = b.dataset.rsub === rsub; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
-    $('btnBinders').hidden = rsub !== 'binders';      // the Binders button belongs to the Binders group (its progress-sheet tick is in its pop-up)
-  }
-  // Reports, then the club's report bundles (several reports printed as one job; defined on Options). Rebuilt when the data changes because the bundles live in the data file.
-  function fillReportSel() {
-    const keep = sel.value, bs = Reports.bundlesOf(App.season);
-    sel.innerHTML = Reports.LIST.filter(r => !r.hidden).map(r => '<option value="' + r.id + '">' + esc(r.title) + '</option>').join('') + '<optgroup label="Print several at once">' + (binderSel ? '<option value="bundle:picked">Last made in Print class binders: ' + esc(binderSel.name) + '</option>' : '') + bs.map((b, i) => '<option value="bundle:' + i + '">' + esc(b.name) + ' (bundle)</option>').join('') + '</optgroup>';
-    sel.value = [...sel.options].some(o => o.value === keep) ? keep : (Reports.LIST[0] || {}).id;
-    rsub = subOf(sel.value); applySub();
-  }
-  fillReportSel(); App.fillReportSel = fillReportSel;
-  let bundleQ = '';      // the quarter chosen for a bundle; empty until chosen, then it is the next quarter
-  $('sQuarter').value = settings.quarter;
-  const bundleOf = () => sel.value === 'bundle:picked' ? binderSel : /^bundle:\d+$/.test(sel.value) ? Reports.bundlesOf(App.season)[+sel.value.slice(7)] || null : null;
-  const isNightPack = b => b && b.name === 'Club night pack' && ['announceList', 'handOut'].every(id => b.items.some(i => i.report === id));
-  $('btnPackSlides').addEventListener('click', () => { closeReportOptions(); App.openAwardSlides(); });
-  // The reports a bundle prints: a perClass bundle (the standard Class binder) takes its class from the Class picker, and a class gets no progress sheets for Puggles.
-  function bundleItems(b) {
-    const room = !!b.perClass && b !== binderSel ? $('oRoomSel').value : '';
-    return room ? (b.items || []).filter(i => !(i.report === 'progressSheets' && Model.groupOf(room) === 'Puggles')).map(i => i.report === 'volunteers' ? i : Object.assign({}, i, { room })) : (b.items || []);
-  }
-  function renderPackColoringSheets(date) {
-    const panel = $('packColoringSheets');
-    const sheets = Calendar.coloringSheets(App.season?.config, calendar, date);
-    const counts = {};
-    if (master) Reports.kids(master).forEach(p => { const g = Model.groupOf(Model.room(p)); counts[g] = (counts[g] || 0) + 1; });
-    panel.hidden = false;
-    panel.innerHTML = '<h4>Coloring sheets' + (date ? ' for ' + esc(Calendar.short(date)) : '') + '</h4>' +
-      (sheets.length ? '<p class="status">Open each PDF and print it from your browser. Suggested copies include every active clubber in the group.</p><ul>' +
-        sheets.map(s => '<li>' + esc(s.group + (s.lesson ? ' · ' + s.lesson : '')) + ' · ' + (counts[s.group] || 0) + ' suggested <a href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer">Open PDF</a></li>').join('') + '</ul>' :
-        '<p class="status">Add a PDF link under a group’s lesson in Calendar → Lessons by week.</p>');
-  }
-  function renderBundle(b) {
-    ['oRoom', 'oGroup', 'oKid', 'calNote', 'oNoBook', 'oBooks', 'oBlanks'].forEach(id => { $(id).hidden = true; });
-    // Bundle options come from the reports in it. Its quarter is independent of the app-wide quarter.
-    const bundleOptions = new Set(b.items.flatMap(item => Reports.LIST.find(r => r.id === item.report)?.opts || []));
-    const order = bundleOptions.has('order'), title = bundleOptions.has('title'), perClass = !!b.perClass && b !== binderSel;
-    const pack = isNightPack(b), packNight = pack ? App.nextNight() : '';
-    if (pack) {
-      $('btnPackSlides').hidden = false;
-      $('btnPackSlides').disabled = !App.season || !packNight;
-      renderPackColoringSheets(packNight);
-    }
-    $('dateBar').hidden = !(order || title || bundleOptions.has('quarter')); $('oOrder').hidden = !order; $('tWrap').hidden = !title;
-    if (!bundleQ) bundleQ = Reports.nextQuarter(calendar, today(), settings.quarter);
-    $('qWrap').hidden = !bundleOptions.has('quarter'); $('qLabel').textContent = 'Quarter to print'; syncQ();
-    // A bundle marked perClass (the standard Class binder) takes its class from the Class picker, as its comment always said.
-    $('oRoom').hidden = !perClass;
-    if (perClass && master) { const rs = $('oRoomSel'), cur = rs.value, rl = Reports.roomsOf(Reports.kids(master)); rs.innerHTML = '<option value="">All classes</option>' + rl.map(r => '<option>' + esc(r) + '</option>').join(''); rs.value = rl.includes(cur) ? cur : ''; }
-    const items = bundleItems(b);
-    $('bNote').textContent = pack ? (packNight ? 'Club night ' + packNight : 'Add a club night to make dated slides.') : reportOptionSummary();
-    if (!master) { $('report').innerHTML = '<p class="status">Load a roster first.</p>'; return; }
-    $('report').innerHTML = Reports.runBundle({ master, settings, calendar, rotation, season: App.season, today: App.today(), progressSheet: (p, bk) => App.sheets.html(p, bk), opts: { order: $('oOrderSel').value, group: $('oGroupSel').value, packNight: pack ? packNight : '' } }, Object.assign({}, b, { items }), bundleQ) || '<p class="status">This bundle has no reports. Add some on the Options tab.</p>';
-    setPageStyle();
-  }
-  // The paper: the first sheet decides the page (so the printout does not start with a blank page, which a named page on the very first sheet causes); a sheet of the other orientation gets its own named page.
-  function setPageStyle() {
-    const sheets = [...document.querySelectorAll('#report .sheet:not(.emptysheet,.skip)')], first = sheets[0] && sheets[0].classList.contains('landscape') ? 'landscape' : 'portrait', other = first === 'landscape' ? 'portrait' : 'landscape';
-    const firstNotes = !!sheets[0] && sheets[0].classList.contains('notes'), punchOn = o => sheets.some(x => x.classList.contains('punch') && x.classList.contains(o)), margin = o => punchOn(o) ? (sheets.some(x => x.classList.contains('punch') && x.classList.contains('notes')) ? '0.3in 0.4in 0.3in 0.85in' : '0.5in 0.4in 0.5in 0.85in') : firstNotes ? '0.25in' : o === 'landscape' ? '0.4in' : '0.5in'; let st = document.getElementById('pageStyle');
-    if (!st) { st = document.createElement('style'); st.id = 'pageStyle'; document.head.appendChild(st); }
-    st.textContent = '@page { size: ' + first + '; margin: ' + margin(first) + '; } ' + (!firstNotes && sheets.some(x => x.classList.contains('notes')) ? '#report .sheet.notes { page: pgnotes; } @page pgnotes { size: portrait; margin: ' + (sheets.some(x => x.classList.contains('notes') && x.classList.contains('punch')) ? '0.3in 0.4in 0.3in 0.85in' : '0.25in') + '; } ' : '') + (sheets.some(x => x.classList.contains(other)) ? '#report .sheet.' + other + ' { page: pg' + other + '; } @page pg' + other + ' { size: ' + other + '; margin: ' + margin(other) + '; }' : '');
-  }
-  App.setPageStyle = setPageStyle;
-  let bundleKey = '';
-  // Reports made of one page per class (or child) say how many pages will print; "Choose pages" opens the list, and a page unticked there is left out of the printed PDF. The choice lasts until the report is redrawn.
-  // A report of many pages (progress sheets for the whole club) says it is being drawn first, so a slow computer shows that something is happening.
-  // N4: Progress sheets open on ONE class (the first, or the one chosen); All classes draws everyone behind a "Drawing N progress sheets..." pop-up (#busy). psAll remembers, for this visit, that everyone was asked for.
-  let drawingBig = false, psAll = false, psAuto = false;      // psAuto: the class in the picker is Progress sheets' own default, not a choice
-  const BIG_DRAW = 30;      // more sheets than this and the pop-up shows
-  const psRooms = () => Reports.roomsOf(Reports.kids(master)).filter(r => Model.groupOf(r) !== 'Puggles');      // the classes that have progress sheets (Puggles have none)
-  // The class the Progress sheets report will draw: the picker's class if it is listed, else everyone when asked for, else the first class. Counted before the draw so the pop-up and the picker agree.
-  function effectiveRoom() { const cur = $('oRoomSel').value, rl = psRooms(); return rl.includes(cur) ? cur : (psAll ? '' : (rl[0] || '')); }
-  const sheetCount = room => Reports.kids(master).filter(p => ['Cubbies', 'Sparks', 'T&T'].includes(Model.groupOf(Model.room(p))) && (!room || Model.room(p) === room)).length;
-  function bigCount() {
-    if (!master) return 0;
-    const b = bundleOf();
-    if (!b) return sel.value === 'progressSheets' ? sheetCount(effectiveRoom()) : 0;
-    return bundleItems(b).filter(i => i.report === 'progressSheets').reduce((s, i) => s + sheetCount(i.room || ''), 0);
-  }
-  function renderReport() {
-    if (reportOptionsDialog.open) { reportOptionChanged(); return; }
-    if (drawingBig) return;      // another change while it is being drawn: the drawing in progress picks up the pickers as they are now
-    const n = bigCount();
-    if (n > BIG_DRAW) {
-      drawingBig = true; $('pageSum').textContent = ''; $('btnReportOptions').disabled = true; const busy = $('busy');      // the old report stays on screen under the pop-up until the new one is drawn
-      $('busyTxt').textContent = 'Drawing ' + n + ' progress sheets' + (bundleOf() ? ' for the binders' : '') + '…'; busy.showModal();
-      requestAnimationFrame(() => setTimeout(() => {
-        const t0 = performance.now();
-        try { renderReportCore(); pagePick(); App.drawStats = { what: 'progress sheets', n, ms: Math.round(performance.now() - t0), at: Date.now() }; }
-        finally { drawingBig = false; $('btnReportOptions').disabled = false; busy.close(); }      // always: Esc is blocked, so a throw must not leave the pop-up on screen
-      }, 0));
-      return;
-    }
-    renderReportCore(); pagePick();
-  }
-  $('busy').addEventListener('cancel', e => e.preventDefault());      // the draw is one synchronous block: it cannot be cancelled
-  const printableSheets = () => [...$('report').querySelectorAll('.sheet:not(.emptysheet)')];
-  let printAfterLock = null;
-  function pagePick() {
-    const sheets = printableSheets(), selection = printAfterLock;
-    printAfterLock = null;
-    if (selection) {
-      sheets.forEach((sheet, i) => sheet.classList.toggle('skip', !!selection[i]));
-      setPageStyle();
-    }
-    const count = sheets.filter(sheet => !sheet.classList.contains('skip')).length;
-    $('pageSum').textContent = !sheets.length ? 'No pages' : 'Pages to print: ' + (count === sheets.length ? 'all ' + count : count + ' of ' + sheets.length);
-    $('btnPrint').disabled = !count;
-    $('btnPrint').title = count ? '' : 'No pages selected to print.';
-    if (selection && count) setTimeout(() => window.print(), 0);
-  }
-  function reportOptionSummary() {
-    const group = $('oGroupSel'), room = $('oRoomSel'), kid = $('oKidSel');
-    const books = $('oBooksSel').value;
-    return [
-      !$('qWrap').hidden && (bundleOf() ? bundleQ : settings.quarter),
-      !$('oRoom').hidden && (room.value || (!$('oBooks').hidden && 'All classes')),
-      $('oRoom').hidden || !room.value ? !$('oGroup').hidden && group.selectedOptions[0]?.textContent : '',
-      !$('oKid').hidden && kid.value && kid.selectedOptions[0]?.textContent.split(' — ').pop(),
-      !$('oBooks').hidden && (books === 'blank' ? 'Blank sheets' : books === 'all' ? 'Every book started' : '')
-    ].filter(Boolean).join(' · ');
-  }
-  function showReportPages() {
-    const sheets = printableSheets(), panel = $('reportPageOptions');
-    if (!sheets.length) { panel.textContent = 'No pages to print.'; return; }
-    if (sheets.length === 1) { panel.textContent = '1 page to print.'; return; }
-    panel.innerHTML = '<fieldset><legend>Choose pages</legend><div class="bar"><button type="button" id="pgAll">Select all</button> <button type="button" id="pgNone">Select none</button> <span id="pgCount" class="status"></span></div>' +
-      '<div class="pglist">' + sheets.map((sheet, i) => '<label><input type="checkbox" data-pg="' + i + '"' + (sheet.classList.contains('skip') ? '' : ' checked') + '> ' + esc(sheet.querySelector('h2')?.textContent || 'Page ' + (i + 1)) + '</label>').join('') + '</div></fieldset>';
-    const boxes = [...panel.querySelectorAll('input[data-pg]')];
-    const count = () => { $('pgCount').textContent = boxes.filter(box => box.checked).length + ' of ' + boxes.length + ' selected'; };
-    const select = checked => { boxes.forEach(box => { box.checked = checked; }); count(); };
-    panel.onchange = count;
-    $('pgAll').onclick = () => select(true);
-    $('pgNone').onclick = () => select(false);
-    count();
-  }
-  function reportOptionChanged() {
-    if (!reportOptionsDialog.open) { renderReport(); return; }
-    reportFiltersChanged = true;
-    const bundle = bundleOf();
-    if (!bundle) configureReportControls(Reports.LIST.find(r => r.id === sel.value) || Reports.LIST[0]);
-    $('reportPageOptions').textContent = 'The page list will update after you close Options.';
-  }
-  function closeReportOptions() {
-    if (!reportOptionsDialog.open) return;
-    const title = $('sClub').value;
-    reportOptionsDialog.close();
-    if (reportFiltersChanged) {
-      if (!$('tWrap').hidden && title !== previousReportTitle) {
-        setClubTitle(title.trim() && title.trim() !== autoClub() ? title : '');
-      }
-      renderReport();
-      return;
-    }
-    const sheets = printableSheets();
-    reportOptionsDialog.querySelectorAll('input[data-pg]').forEach(box => {
-      sheets[+box.dataset.pg]?.classList.toggle('skip', !box.checked);
-    });
-    setPageStyle();
-    pagePick();
-  }
-  $('btnReportOptions').addEventListener('click', () => {
-    reportFiltersChanged = false;
-    previousReportTitle = $('sClub').value;
-    showReportPages();
-    reportOptionsDialog.showModal();
-    reportOptionsDialog.scrollTop = 0;
-  });
-  $('pgDone').addEventListener('click', closeReportOptions);
-  reportOptionsDialog.addEventListener('cancel', e => { e.preventDefault(); closeReportOptions(); });
+  const renderReport = () => App.reportCtl?.render();
 
-  function configureReportControls(def) {
-    const o = def.opts || [];
-    $('oRoom').hidden = !o.includes('room');
-    // A report with groupAll (Awards to hand out) has an "All groups" choice in the Group picker; a report without it never sees that choice.
-    const gsel0 = $('oGroupSel'), allOpt = [...gsel0.options].find(x => x.value === '');
-    if (o.includes('groupAll') && !allOpt) gsel0.insertBefore(new Option('All groups', ''), gsel0.firstChild); else if (!o.includes('groupAll') && allOpt) { const was = gsel0.value === ''; allOpt.remove(); if (was) gsel0.value = 'Sparks'; }
-    const blank = o.includes('books') && $('oBooksSel').value === 'blank';
-    $('oGroup').hidden = !(o.includes('group') || o.includes('groupAll')); $('oKid').hidden = !o.includes('kid') || blank; $('oBooks').hidden = !o.includes('books'); $('oBlanks').hidden = !blank;
-    $('dateBar').hidden = !(o.includes('order') || o.includes('title') || o.includes('noBook')); $('oNoBook').hidden = !o.includes('noBook');
-    $('qWrap').hidden = $('calNote').hidden = !o.includes('quarter'); $('oOrder').hidden = !o.includes('order'); $('tWrap').hidden = !o.includes('title');
-    const nights = Calendar.nights(calendar, settings.quarter).length;
-    $('calNote').textContent = calendar.length ? nights + ' club nights in ' + settings.quarter + ' from the calendar' : '';
-    if (!master) return;
-    const rs = $('oRoomSel'), cur = psAuto && def.id !== 'progressSheets' ? '' : rs.value;      // the class Progress sheets chose by itself is not carried to another report
-    // A report with a Group picker lists only that group's rooms in the Room picker (an old choice from another group is dropped).
-    const gsel = $('oGroupSel').value, rl = Reports.roomsOf(Reports.kids(master)).filter(r => (!(o.includes('group') || (o.includes('groupAll') && gsel !== '')) || Model.groupOf(r) === gsel) && !(def.id === 'progressSheets' && Model.groupOf(r) === 'Puggles'));      // Puggles have no progress sheets
-    rs.innerHTML = '<option value="">All classes</option>' + rl.map(r => '<option>' + esc(r) + '</option>').join(''); rs.value = rl.includes(cur) ? cur : (def.id === 'progressSheets' && !psAll ? (rl[0] || '') : '');
-    psAuto = def.id === 'progressSheets' && (psAuto || !rl.includes(cur)) && !psAll && rs.value !== '';
-    const ks = $('oKidSel'), kcur = ks.value;
-    ks.innerHTML = '<option value="">Everyone in the ' + (rs.value && o.includes('room') ? 'class' : 'group') + '</option>' + master.people.filter(p => Model.isActive(p) && Model.isClubber(p) && ((!o.includes('group') && (!o.includes('groupAll') || !gsel)) || Model.groupOf(Model.room(p)) === $('oGroupSel').value) && (!rs.value || !o.includes('room') || Model.room(p) === rs.value))
-      .sort(Model.byRoomThenName).map(p => '<option value="' + esc(p[X.ID]) + '">' + esc(Model.room(p) + ' \u2014 ' + Model.fullName(p)) + '</option>').join(''); ks.value = [...ks.options].some(opt => opt.value === kcur) ? kcur : '';
-  }
-  function renderReportCore() {
-    $('btnPackSlides').hidden = true;
-    $('packColoringSheets').hidden = true;
-    syncQ();
-    rsub = subOf(sel.value); lastIn[rsub] = sel.value; applySub();      // the group follows the report (a report chosen from elsewhere, such as the To do page, opens in its own group)
-    const bk = Reports.bundlesOf(App.season).map(b => b.name).join('|') + '|' + (binderSel ? binderSel.name : ''); if (bk !== bundleKey) { bundleKey = bk; fillReportSel(); }      // another file, or the bundles were edited on Options
-    $('bNote').textContent = ''; $('qLabel').textContent = 'Quarter'; const bundle = bundleOf();
-    if (bundle) return renderBundle(bundle);
-    const def = Reports.LIST.find(r => r.id === sel.value) || Reports.LIST[0], o = def.opts || [];
-    configureReportControls(def);
-    $('bNote').textContent = reportOptionSummary();
-    if (!master && def.requiresRoster !== false) { $('report').innerHTML = '<p class="status">Load a roster first.</p>'; return; }
-    const rs = $('oRoomSel'), ks = $('oKidSel');
-    const html = def.render({ master, settings, calendar, rotation, season: App.season, today: App.today(), progressSheet: (p, book) => App.sheets.html(p, book), opts: { room: rs.value, order: $('oOrderSel').value, group: $('oGroupSel').value, kid: ks.value, books: o.includes('books') ? $('oBooksSel').value : '', blanks: o.includes('books') && $('oBooksSel').value === 'blank' ? Math.max(1, Math.min(20, parseInt($('oBlanksNum').value, 10) || 3)) : 0, noBook: o.includes('noBook') && $('oNoBookChk').checked } });      // the night only counts for reports that show the Night box
-    // Contact and medical details come from the last Planning Center export; say how old it is.
-    $('report').innerHTML = ['binderClass', 'binderAll', 'volunteers', 'photos'].includes(def.id) && master && master.pcAsOf ?
-      html.replace(/<\/h2>/g, '</h2><p class="sub asof">Planning Center data as of ' + esc(master.pcAsOf) + '</p>') : html;
-    setPageStyle();
-  }
   // ---- Date boxes default to this year ----
   // Type the month and the day in any date box, then leave the box (Tab out, Enter, or click away) without typing a year: the year is this year. (A short or half-typed year is not guessed: the box goes back to the saved date, as before.) Nothing is done while a year is being typed
   // or when the box already holds a whole date. The browser reports a half-typed date as empty, so the digits typed are followed here (typedMonthDay) the way the box itself splits them into month and day.
@@ -1045,60 +1015,10 @@
     else if (e.key === 'Tab' && !e.shiftKey && !e.target.value && finishDateBox(e.target)) { e.preventDefault(); if (document.activeElement === e.target) focusAfter(e.target); }      // month and day typed, no year: this year is filled in, then on to the next box
   }, true);
   document.addEventListener('focusout', e => { if (isDateBox(e.target)) finishDateBox(e.target); }, true);
-  App.reportOptions = o => {
-    const def = Reports.LIST.find(r => r.id === sel.value) || Reports.LIST[0];
-    configureReportControls(def);
-    const g = $('oGroupSel'), rs = $('oRoomSel'), ks = $('oKidSel');
-    if (o.books) $('oBooksSel').value = o.books;
-    if ('group' in o && [...g.options].some(x => x.value === o.group)) g.value = o.group;
-    if (sel.value === 'progressSheets') { psAll = !o.room; psAuto = false; }
-    configureReportControls(def);
-    rs.value = o.room || '';
-    configureReportControls(def);
-    ks.value = o.kid || '';
-    renderReport();
-  };
-  App.showReport = id => { sel.value = id; showTab('reports'); };
-  $('oRoomSel').addEventListener('change', () => { psAuto = false; if (sel.value === 'progressSheets') psAll = $('oRoomSel').value === ''; });
-  $('oGroupSel').addEventListener('change', () => { $('oKidSel').value = ''; $('oRoomSel').value = ''; });
-  sel.addEventListener('change', renderReport);
-  ['oNoBookChk', 'oRoomSel', 'oOrderSel', 'oGroupSel', 'oKidSel', 'oBooksSel', 'oBlanksNum'].forEach(id => $(id).addEventListener('change', reportOptionChanged));
-  // A group button shows that group's reports: the one used last in it, or its first.
-  $('rSubs').addEventListener('click', e => {
-    const b = e.target.closest('button[data-rsub]'); if (!b) return;
-    const k = b.dataset.rsub, opts = [...sel.options].filter(o => subOf(o.value) === k), pick = opts.find(o => o.value === lastIn[k]) || opts[0];
-    if (pick) sel.value = pick.value; rsub = k; renderReport();
-  });
   document.addEventListener('click', e => { const b = e.target.closest('.optsubs button[data-optsub]'); if (b) showTab(b.dataset.optsub); });
-  function syncQ() { const cur = bundleOf() ? bundleQ : $('sQuarter').value; document.querySelectorAll('#qWrap button[data-q]').forEach(b => { const on = b.dataset.q === cur; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); }
-  $('qWrap').addEventListener('click', e => { const b = e.target.closest('button[data-q]'); if (!b) return; if (bundleOf()) { bundleQ = b.dataset.q; syncQ(); reportOptionChanged(); return; } const q = $('sQuarter'); q.value = b.dataset.q; q.dispatchEvent(new Event('input', { bubbles: true })); syncQ(); });
-  $('sQuarter').addEventListener('input', e => { const q = e.target.value.trim().toUpperCase(); if (/^Q[1-4]$/.test(q)) { setQuarter(q); reportOptionChanged(); renderRoster(); } });
   // The Roster tab's own quarter picker (flag 10) sets the same app-wide quarter as the Reports pills and the Color teams box, and they follow it.
-  $('fQuarter').addEventListener('change', e => { setQuarter(e.target.value); $('sQuarter').value = settings.quarter; $('tQuarter').value = settings.quarter; syncQ(); renderRoster(); });
+  $('fQuarter').addEventListener('change', e => { setQuarter(e.target.value); $('sQuarter').value = settings.quarter; $('tQuarter').value = settings.quarter; App.reportCtl?.syncQuarter(); renderRoster(); });
   applyClub(); App.clubChanged = applyClub;      // called whenever a file opens or an undo changes the title (App.loadData runs first)
-  // typing a different title keeps it; clearing it (or typing the automatic one) goes back to following the season
-  $('sClub').addEventListener('input', e => { if (reportOptionsDialog.open) { reportOptionChanged(); return; } const v = e.target.value.trim(); setClubTitle(v && v !== autoClub() ? e.target.value : ''); renderReport(); });
-  $('sClub').addEventListener('change', e => { if (!reportOptionsDialog.open && !settings.clubCustom) e.target.value = autoClub(); });
-  // The binder pages (attendance sheets, team lists) are printed shortly before a quarter starts, which is when it should lock. Printing one for a quarter that is not locked asks first; it never locks silently.
-  let lockQ = '';
-  $('btnPrint').addEventListener('click', () => {
-    const b = bundleOf(), q = b ? bundleQ : settings.quarter; lockQ = q;
-    const TEAM_PAGES = ['attendance', 'teams', 'binderTeams'], binder = b ? (b.items || []).some(i => TEAM_PAGES.includes(i.report)) : TEAM_PAGES.includes(sel.value);      // pages that depend on a quarter's colors, the coaches' team list too
-    if (App.season && binder && Teams.QUARTERS.includes(q) && TeamPlan.stateOf(App.season, calendar, q, App.today()) !== 'locked') {
-      $('lockAskBody').innerHTML = '<h3>Lock ' + esc(q) + ' now?</h3><p>' + esc(q) + ' is not locked yet. Locking makes its team colors final, so the pages you print now match what is played. You can unlock it again on the Color teams tab.</p>' +
-        '<div class="dlgbtns"><button type="button" id="lockAskCancel">Cancel</button><button type="button" id="lockAskPrint">Print without locking</button><button type="button" id="lockAskLock" class="primary">Lock and print</button></div>';
-      $('lockAsk').hidden = false; return;
-    }
-    window.print();
-  });
-  $('lockAsk').addEventListener('click', e => {
-    const id = e.target.id; if (!id || !/^lockAsk(Cancel|Print|Lock)$/.test(id)) return;
-    $('lockAsk').hidden = true;
-    if (id === 'lockAskLock') {
-      printAfterLock = printableSheets().map(sheet => sheet.classList.contains('skip'));
-      TeamPlan.lock(App.season, lockQ || settings.quarter, App.today()); touch(); refresh();
-    } else if (id === 'lockAskPrint') window.print();
-  });
 
   // ---------- color teams tab ----------
   const link = p => '<a href="#" data-person="' + esc(p[X.ID]) + '">' + esc(Model.fullName(p)) + '</a>';
@@ -1330,6 +1250,7 @@
   // ---------- calendar tab ----------
   const calTouch = () => { App.changed(); renderCalStatus(); };
   const clubDay = () => App.season && Number.isInteger(App.season.config.clubDay) ? App.season.config.clubDay : 3;
+  App.clubDay = clubDay;
   function renderCalStatus() {
     const off = Calendar.offDays(calendar, clubDay()).length;
     $('calStatus').textContent = calendar.length ? calendar.length + ' dates' + (App.dirty() ? ' · UNSAVED CHANGES' : '') : 'No calendar loaded';
@@ -1338,25 +1259,76 @@
   }
   const CAL_TEXT = ['Theme', 'Notes', 'Puggles Lesson', 'Cubbies Lesson', 'Sparks Lesson', 'T&T Lesson'];
   let calSub = 'dates';      // N2: the Calendar tab has two views of the same rows: Dates (everything about a night) and Lessons by week (the lesson for each group, night by night)
+  const cancelBoxRows = new WeakSet();
+  function cancelBox(row) {
+    const state = Calendar.stateOf(row);
+    const disabled = state === 'planned' ? ' disabled title="No club is planned on this night; use the Meets list."' : '';
+    return '<label><input type="checkbox" data-cancel-box="1"' +
+      (state === 'cancelled' ? ' checked' : '') + disabled + '> Cancelled</label>';
+  }
   function renderCalendar() {
     if (applyQuarter()) { renderRoster(); renderReport(); }
     renderCalStatus();
     $('calClubDay').innerHTML = Calendar.DAYS.map((d, i) => '<option value="' + i + '"' + (i === clubDay() ? ' selected' : '') + '>' + d + '</option>').join('');
     $('calClubDay').disabled = !App.season;
     document.querySelectorAll('#calSubs button').forEach(b => { const on = b.dataset.calsub === calSub; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
-    if (!calendar.length) { $('calWrap').innerHTML = '<p style="padding:16px" class="status">Import your data file (Import\u2026) or add dates to start a calendar.</p>'; return; }
+    if (!calendar.length) { $('calWrap').innerHTML = '<p style="padding:16px" class="status">Use Make calendar or add dates one at a time.</p>'; return; }
     if (calSub === 'lessons') { $('calWrap').innerHTML = lessonsGrid(); return; }
     const opt = (list, v) => list.map(x => '<option' + (x === v ? ' selected' : '') + '>' + x + '</option>').join('');
-    $('calWrap').innerHTML = '<table class="roster"><thead><tr><th>Date</th><th>Day</th><th>Type</th><th>Quarter</th><th>No club</th>' + CAL_TEXT.map(c => '<th>' + esc(c) + '</th>').join('') + '<th></th></tr></thead><tbody>' +
+    $('calWrap').innerHTML = '<table class="roster"><thead><tr><th>Date</th><th>Day</th><th>Type</th><th>Quarter</th><th>Meets</th><th>Start time</th><th>End time</th>' + CAL_TEXT.map(c => '<th>' + esc(c) + '</th>').join('') + '<th></th></tr></thead><tbody>' +
       calendar.map((r, i) => '<tr data-i="' + i + '"><td><input type="date" data-c="Date" value="' + esc(r.Date) + '"></td>' +
         (Calendar.offDay(r, clubDay()) ? '<td class="dow-off" title="Club meets on ' + Calendar.DAYS[clubDay()] + 's">\u26a0 ' : '<td>') + (/^\d{4}-\d{2}-\d{2}$/.test(r.Date) ? Calendar.dayName(Calendar.weekday(r.Date)) : '') + '</td>' +
         '<td><select data-c="Type">' + opt(Calendar.TYPES, r.Type) + '</select></td><td><select data-c="Quarter">' + opt(Calendar.QUARTERS, r.Quarter) + '</select></td>' +
-        '<td><input type="checkbox" data-c="No Club"' + (r['No Club'] === '1' ? ' checked' : '') + '></td>' +
+        '<td>' + (r.Type === 'Event' ? '' : '<select data-c="State">' + [['meets', 'Meets'], ['planned', 'No club'], ['cancelled', 'Cancelled']].map(([key, label]) =>
+          '<option value="' + key + '"' + (key === Calendar.stateOf(r) ? ' selected' : '') + '>' + label + '</option>').join('') + '</select>' +
+          (Calendar.stateOf(r) === 'cancelled' ? '<input data-c="Cancelled" aria-label="Cancellation reason" placeholder="Reason" value="' + esc(r.Cancelled === 'Cancelled' ? '' : r.Cancelled) + '">' : '') +
+          (r.Holiday ? '<small> ' + esc(r.Holiday) + '</small>' : '')) + '</td>' +
+        ['Start Time', 'End Time'].map(c => '<td><input type="time" data-c="' + c + '" value="' + esc(r[c] || '') + '"></td>').join('') +
         CAL_TEXT.map(c => '<td><input type="text" data-c="' + esc(c) + '" value="' + esc(r[c]) + '" size="' + (c === 'Theme' || c === 'Notes' ? 26 : 14) + '"></td>').join('') +
         '<td><button data-del="' + i + '">Delete</button></td></tr>').join('') + '</tbody></table>';
+    $('calWrap').querySelectorAll('tr[data-i] [data-c="State"]').forEach(select => {
+      select.insertAdjacentHTML('afterend', cancelBox(calendar[+select.closest('tr').dataset.i]));
+    });
   }
+  // Only the Calendar maker calls this after checking a fresh proposal inside commitScope.
+  App.applyCalendarProposal = (rows, settings, cutoffReason) => {
+    calendar = rows;
+    Object.assign(App.season.config, settings);
+    const changed = App.importChanged(cutoffReason ? 'Make calendar · carried through ' + settings.carriedThrough + ' · ' + cutoffReason : 'Make calendar');
+    refresh();
+    return changed;
+  };
   // Lessons by week (N2): one row for each club night (events are left out), the theme to read, and a box for the lesson of each group that is switched on. A planned No Club night shows NO CLUB and takes no lesson.
   // The boxes are the calendar's own lesson cells, so typing here is the same as typing on Dates (commitCal), and the Lessons by week report reads them. The switches are the file's config.lessons.
+  let lessonGroup = 'Puggles';
+  function editLessonSeries() {
+    const file = App.season, group = lessonGroup;
+    const series = Calendar.lessonSeries(file.config, group);
+    const dates = [...new Set(Calendar.nights(calendar).map(row => row.Date).concat(series.from || []))].sort();
+    const actions = [['move', 'Move to the next club night'], ['skip', 'Skip this lesson']];
+    const numbering = { name: 'mode', values: ['numbered'] };
+    App.ask.form({
+      title: group + ' weekly lesson series', ok: 'Save series',
+      message: 'The series fills nights with empty lesson cells. A typed lesson stays in place. Use a dash for a night without a lesson.',
+      fields: [
+        { name: 'from', label: 'First night', type: 'select', value: series.from, options: [['', 'First club night'], ...dates.map(date => [date, date])] },
+        { name: 'mode', label: 'Lesson list', type: 'select', value: 'manual', options: [['manual', 'Edit the list'], ['numbered', 'Generate lesson numbers']] },
+        { name: 'items', label: 'One lesson per line', type: 'textarea', value: series.items.join('\n'), showIf: { name: 'mode', values: ['manual'] } },
+        { name: 'units', label: 'Units', type: 'number', min: 1, max: 50, value: 4, required: true, showIf: numbering },
+        { name: 'count', label: 'Lessons per unit', type: 'number', min: 1, max: 50, value: 8, required: true, showIf: numbering },
+        { name: 'start', label: 'Start at', value: '1.1', required: true, showIf: numbering },
+        { name: 'planned', label: 'Planned break', type: 'select', options: actions, value: series.planned },
+        { name: 'unplanned', label: 'Cancellation', type: 'select', options: actions, value: series.unplanned }
+      ],
+      validate: data => data.mode === 'numbered' && !Calendar.numberItems(data.units, data.count, data.start.trim()).length
+        ? { name: 'start', message: 'Enter an available lesson number, like 1.1.' } : ''
+    }).then(data => {
+      if (!data || App.season !== file) return;
+      const items = data.mode === 'numbered' ? Calendar.numberItems(data.units, data.count, data.start.trim()) :
+        data.items.split(/\r?\n/).map(item => item.trim()).filter(Boolean);
+      setLessons(cfg => { Object.assign(cfg.groups[group], { items, from: data.from, planned: data.planned, unplanned: data.unplanned }); });
+    });
+  }
   function lessonsGrid() {
     const L = Calendar.lessonSettings(App.season && App.season.config, calendar);
     if (!App.season) return '<p style="padding:16px" class="status">Open a data file first: the lessons settings are kept in it.</p>';
@@ -1365,27 +1337,248 @@
     const bar = '<div class="bar" style="margin:6px 0">Groups with a lesson each week: ' + Calendar.GROUPS.map(g => '<label><input type="checkbox" data-lg="' + esc(g) + '"' + (L.groups[g].on ? ' checked' : '') + '> ' + esc(g) + '</label>').join(' ') + ' <button type="button" id="btnLessonsOff">Turn off lessons by week</button></div>' +
       '<p class="status" style="margin:0 0 6px">Type each night\u2019s lesson, for example 1.1 God Made the Light. A group that works through its books in turn (Sparks) has no lesson by week: switch it off and it leaves this grid and the report. Changes are kept with Apply, like the other Calendar changes.</p>';
     if (!groups.length) return bar + '<p class="status">Every group is switched off.</p>';
+    if (!groups.includes(lessonGroup)) lessonGroup = groups[0];
+    const seriesBar = '<div class="bar"><label>Weekly series for <select id="calLessonGroup">' +
+      groups.map(g => '<option' + (g === lessonGroup ? ' selected' : '') + '>' + esc(g) + '</option>').join('') +
+      '</select></label><button type="button" id="btnLessonSeries">Edit series…</button></div>';
+    const planned = new Map(groups.map(g => [g, Calendar.lessonsFor(calendar, g, App.season.config)]));
     const lesson = (r, group) => {
       const field = Calendar.lessonCol(group), pdf = Calendar.coloringCol(group), date = Calendar.short(r.Date);
-      return '<td><input type="text" data-c="' + esc(field) + '" value="' + esc(r[field]) + '" size="16" aria-label="' + esc(group + ' lesson, ' + date) + '">' +
+      const item = planned.get(group).get(r.Date);
+      const placeholder = item?.kind === 'series' ? item.text : '';
+      return '<td><input type="text" data-c="' + esc(field) + '" value="' + esc(r[field]) + '" size="16" placeholder="' + esc(placeholder) + '" aria-label="' + esc(group + ' lesson, ' + date) + '">' +
         '<details><summary>' + (r[pdf] ? 'Edit coloring PDF' : 'Add coloring PDF') + '</summary><input type="url" data-c="' + esc(pdf) + '" data-coloring-pdf value="' + esc(r[pdf]) + '" size="16" placeholder="https://…" aria-label="' + esc(group + ' coloring PDF, ' + date) + '"></details></td>';
     };
-    const rows = calendar.map((r, i) => r.Type === 'Event' ? '' : '<tr data-i="' + i + '"><td>' + esc(Calendar.short(r.Date)) + '</td><td>' + (/^\d{4}-\d{2}-\d{2}$/.test(r.Date) ? Calendar.dayName(Calendar.weekday(r.Date)) : '') + '</td><td>' + esc(r.Theme) + '</td>' +
-      (r['No Club'] === '1' ? '<td colspan="' + groups.length + '" class="status"><b>NO CLUB</b>' + (r.Notes ? ' \u00b7 ' + esc(r.Notes) : '') + '</td>' : groups.map(g => lesson(r, g)).join('')) + '</tr>').join('');
-    return bar + '<table class="roster lessonsgrid"><thead><tr><th>Date</th><th>Day</th><th>Theme</th>' + groups.map(g => '<th>' + esc(g) + '</th>').join('') + '</tr></thead><tbody>' + rows + '</tbody></table>';
+    const cells = r => {
+      if (Calendar.isNight(r)) return groups.map(g => lesson(r, g)).join('');
+      const status = r.Cancelled ? 'CANCELLED' + (r.Cancelled === 'Cancelled' ? '' : ' (' + r.Cancelled + ')') : 'NO CLUB';
+      const detail = groups.map(g => ({ group: g, item: planned.get(g).get(r.Date) })).filter(x => x.item?.text);
+      return '<td colspan="' + groups.length + '" class="status"><b>' + esc(status) + '</b>' +
+        (r.Notes ? ' · ' + esc(r.Notes) : '') + detail.map(({ group, item }) =>
+          '<span> · ' + esc(group) + ' ' + (item.kind === 'missed' ? '<s>' + esc(item.text) + '</s> skipped' :
+            esc(item.text) + ' (typed)') + '</span>').join('') + '</td>';
+    };
+    const rows = calendar.map((r, i) => r.Type === 'Event' ? '' : '<tr data-i="' + i + '"><td>' + esc(Calendar.short(r.Date)) + '</td><td>' +
+      (/^\d{4}-\d{2}-\d{2}$/.test(r.Date) ? Calendar.dayName(Calendar.weekday(r.Date)) : '') + '</td><td>' + esc(r.Theme) + '</td>' + cells(r) + '</tr>').join('');
+
+    return bar + seriesBar + '<table class="roster lessonsgrid"><thead><tr><th>Date</th><th>Day</th><th>Theme</th>' + groups.map(g => '<th>' + esc(g) + '</th>').join('') + '</tr></thead><tbody>' + rows + '</tbody></table>';
   }
   const setLessons = fn => {
-    if (!App.season) return; const cur = Calendar.lessonSettings(App.season.config, calendar); fn(cur);
-    App.commitScope(() => { App.season.config.lessons = { on: cur.on, groups: Object.fromEntries(Calendar.GROUPS.map(g => [g, { on: cur.groups[g].on }])) }; App.changed(); });
-    renderCalendar(); renderReport();
+    const file = App.season; if (!file) return;
+    App.commitScope(() => {
+      if (App.season !== file) return;
+      const prior = file.config.lessons || {}, view = Calendar.lessonSettings(file.config, calendar);
+      const cur = { on: view.on, groups: Object.assign({}, prior.groups) };
+      Calendar.GROUPS.forEach(g => { cur.groups[g] = Object.assign({}, cur.groups[g], view.groups[g]); });
+      fn(cur);
+      if (JSON.stringify(cur) === JSON.stringify(prior)) return;
+      file.config.lessons = cur;
+      App.changed();
+      renderCalendar(); renderReport();
+    });
   };
   $('calSubs').addEventListener('click', e => { const b = e.target.closest('button[data-calsub]'); if (b && b.dataset.calsub !== calSub) { calSub = b.dataset.calsub; renderCalendar(); } });
-  $('calWrap').addEventListener('click', e => { if (e.target.id === 'btnLessonsOn') setLessons(c => { c.on = true; }); else if (e.target.id === 'btnLessonsOff') setLessons(c => { c.on = false; }); });
-  $('calWrap').addEventListener('change', e => { if (e.target.dataset && e.target.dataset.lg) setLessons(c => { c.groups[e.target.dataset.lg].on = e.target.checked; }); });
+  $('calWrap').addEventListener('click', e => { if (e.target.id === 'btnLessonsOn') setLessons(c => { c.on = true; }); else if (e.target.id === 'btnLessonsOff') setLessons(c => { c.on = false; }); else if (e.target.id === 'btnLessonSeries') editLessonSeries(); });
+  $('calWrap').addEventListener('change', e => { if (e.target.dataset && e.target.dataset.lg) setLessons(c => { c.groups[e.target.dataset.lg].on = e.target.checked; }); else if (e.target.id === 'calLessonGroup') lessonGroup = e.target.value; });
   // A date box fires "change" as soon as what is typed is a valid date (typing "1" in the month already is), which would re-sort the row and move you away mid-typing. So a date is committed
   // when you leave the box or press Enter; every other box commits as before. A year outside 2000 to 2100 is treated as not finished and is put back.
   const plausibleDate = v => { const y = +String(v).slice(0, 4); return v === '' || (y >= 2000 && y <= 2100); };
+  function checkCalendarReplacement(candidate) {
+    if (candidate.some(row => !row || !Season.isRealDate(row.Date))) throw new Error('The replacement has an invalid calendar date.');
+    if (!App.season) return;
+    const impacts = CalendarSafety.compare(App.season, calendar, candidate, App.today());
+    if (impacts.blocks.length) throw new Error('This replacement affects recorded activity or locked quarters. Use Make calendar to keep those dates. ' + CalendarSafety.summary(impacts.blocks));
+  }
+  const calendarStructure = ['Date', 'Type', 'Quarter', 'State'];
+  App.calendarChildName = id => {
+    const person = byId.get(id);
+    return person ? Model.fullName(person) || id : id;
+  };
+  let calendarNoticeTimer;
+  App.onRefresh.push(() => {
+    clearTimeout(calendarNoticeTimer);
+    $('calEditNotices').replaceChildren();
+  });
+  async function structuralCalendarEdit(index, field, row, apply) {
+    const noticeBox = $('calEditNotices');
+    clearTimeout(calendarNoticeTimer);
+    noticeBox.replaceChildren();
+    const addNotice = text => {
+      const line = document.createElement('p');
+      line.textContent = text;
+      noticeBox.appendChild(line);
+      clearTimeout(calendarNoticeTimer);
+      calendarNoticeTimer = setTimeout(() => noticeBox.replaceChildren(), 8000);
+    };
+    if (row && ['Date', 'Add'].includes(field) && (!Calendar.isNight(row) || Calendar.weekday(row.Date) !== clubDay())) {
+      addNotice(row.Date + ' is outside the usual club schedule. A special event or a different meeting may be on that date.');
+    }
+    const openFile = App.season, original = calendar[index];
+    const movedClosure = field === 'Date' && Calendar.isExcused(original);
+    if (movedClosure) delete row['Recorded Night'];
+    if (!openFile) { apply(); return; }
+    const stateEdit = field === 'State' || field === 'Type';
+    const noteImpact = () => CalendarSafety.noteImpact(openFile, row.Date);
+    const activity = (stateEdit || movedClosure) ? noteImpact() : null;
+    const sourceActivity = field === 'Date' ? CalendarSafety.noteImpact(openFile, original.Date) : null;
+    if (activity) Calendar.markRecordedClosure(original, row, activity.recorded);
+    const candidate = calendar.slice();
+    if (row) candidate[index] = row; else candidate.splice(index, 1);
+    const lessons = Calendar.lessonChanges(calendar, candidate, App.season.config);
+    const finish = commit => {
+      if (commit) {
+        calendar = Calendar.sort(candidate);
+        App.importChanged(commit);
+        refresh();
+      } else apply();
+      if (cancelBoxRows.has(row)) return;
+      showSeasonStartNotices();
+      if (lessons.length && field !== 'Delete') App.flash(lessons.length + ' weekly lesson' + (lessons.length === 1 ? ' is' : 's are') + ' affected. Review Lessons by week.', 'info');
+    };
+    const comparison = CalendarSafety.compare(openFile, calendar, candidate, App.today());
+    const duplicate = row && comparison.blocks.find(b => b.date === row.Date && b.reasons['multiple club night rows']);
+    if (duplicate && ['Date', 'Add'].includes(field)) {
+      renderCalendar();
+      App.flash('There is already a club night on ' + row.Date + '.', 'error');
+      return;
+    }
+    const name = id => {
+      const person = App.master?.people.find(p => p[X.ID] === id);
+      return person ? Model.fullName(person) || id : id;
+    };
+    const showSeasonStartNotices = () => comparison.notices.forEach(n => addNotice(CalendarSafety.noticeText(n, App.calendarChildName)));
+    const snapshot = () => JSON.stringify([calendar, Season.snapshot(openFile)]);
+    const recordedList = n => n.children.map(name).concat(Object.entries(n.other).map(([kind, count]) => kind + ' (' + count + ')'));
+    const excusing = (n, date) => {
+      const state = Calendar.stateOf(row);
+      const mark = field === 'Type' || state === 'event' ? row.Type : state === 'cancelled' ? 'Cancelled' : 'No club';
+      const locked = comparison.blocks.some(b => b.date === date && b.reasons['locked quarter']);
+      const children = n.children.length === 1 ? '1 child has' : n.children.length + ' children have';
+      return {
+        message: date + (original.Theme ? ' · ' + original.Theme : '') + ': ' +
+          children + ' recorded activity on this night. Marking it «' + mark +
+          '» excludes the night from totals. ' + (state === 'event'
+            ? 'It counts as a cancellation and gives grace to everyone from this date forward.'
+            : 'It lowers attendance award requirements reached after that date.') +
+          (locked ? ' The quarter lock will recalculate. Review Team Plan after marking the night.' : '') +
+          ' Every record stays on its original date.',
+        list: recordedList(n)
+      };
+    };
+    if (cancelBoxRows.has(row)) {
+      const { needsDialog, title, ok, danger, lines, list, label } =
+        CalendarSafety.cancellationSummary(openFile, calendar, candidate, index, App.today(), App.calendarChildName);
+      const before = snapshot();
+      renderCalendar();
+      if (needsDialog && !await App.ask.confirm(lines.join('\n'), { title, ok, cancel: 'Keep as is', danger, list })) return;
+      App.commitScope(() => {
+        if (App.season !== openFile || snapshot() !== before ||
+            JSON.stringify(noteImpact()) !== JSON.stringify(activity) ||
+            JSON.stringify(CalendarSafety.compare(openFile, calendar, candidate, App.today()).blocks) !== JSON.stringify(comparison.blocks)) {
+          renderCalendar();
+          App.flash('The calendar or club records changed. Review the correction again.', 'warn');
+          return;
+        }
+        finish(label);
+        const notices = comparison.notices.map(n => CalendarSafety.noticeText(n, App.calendarChildName));
+        if (!needsDialog) notices.push(lines[0], lines[1], lines.at(-1));
+        if (!notices.length) {
+          const start = lines.find(line => line.startsWith('Season start would be lost'));
+          if (start) notices.push(start);
+        }
+        if (notices.length) addNotice(notices.join(' '));
+      });
+      return;
+    }
+    if (stateEdit && activity.recorded && Calendar.isExcused(row)) {
+      renderCalendar();
+      const before = snapshot(), date = row.Date;
+      const { message, list } = excusing(activity, date);
+      if (!await App.ask.confirm(message, { title: 'Mark night as a note', ok: 'Keep records and mark', list })) return;
+      App.commitScope(() => {
+        if (App.season !== openFile || snapshot() !== before ||
+            JSON.stringify(noteImpact()) !== JSON.stringify(activity)) {
+          App.flash('The calendar or club records changed. Review the correction again.', 'warn'); return;
+        }
+        finish('Calendar note · ' + date);
+      });
+      return;
+    }
+    if (stateEdit) {
+      const blocks = comparison.blocks;
+      if (!blocks.length) { finish(); return; }
+      renderCalendar();
+      const before = snapshot();
+      if (!await App.ask.confirm('This edit can affect scheduled nights and totals. ' + CalendarSafety.summary(blocks) + '. Apply it to this row?', {
+        title: 'Review this calendar edit', ok: 'Apply to this row', danger: true
+      })) return;
+      App.commitScope(() => {
+        if (App.season !== openFile || snapshot() !== before ||
+            JSON.stringify(CalendarSafety.compare(openFile, calendar, candidate, App.today()).blocks) !== JSON.stringify(blocks)) {
+          App.flash('The calendar or club records changed. Review the edit again.', 'warn'); return;
+        }
+        finish();
+      });
+      return;
+    }
+    const impact = comparison => CalendarSafety.correctionImpact(openFile, calendar, candidate, App.today(), comparison);
+    const affected = impact(comparison);
+    const first = Calendar.nights(calendar).filter(r => !Season.isRealDate(openFile.config.carriedThrough) ||
+      r.Date > openFile.config.carriedThrough).map(r => r.Date).sort()[0];
+    const planned = field === 'Delete' && Calendar.isNight(original) && first && first <= App.today() &&
+      original.Date > first && original.Date > App.today();
+    if (!affected.length && !planned && !sourceActivity?.recorded && !activity?.recorded) { finish(); return; }
+    renderCalendar();
+    const before = snapshot();
+    const description = [original, row].filter(Boolean).map(r => r.Date + ' (' + r.Quarter + ')').join(' → ');
+    const phrase = planned ? 'DELETE PLANNED NIGHT' : field === 'Delete' ? 'DELETE NIGHT' : field === 'Date' ? 'MOVE NIGHT' : '';
+    const warning = planned ? 'Deleting a future-planned night after the season has started is unusual. ' : '';
+    const moveNotes = [];
+    if (movedClosure && sourceActivity.recorded) {
+      moveNotes.push({
+        message: 'Moving this excused night changes the schedule used for attendance totals and award requirements.',
+        list: recordedList(sourceActivity)
+      });
+    }
+    if (movedClosure && activity.recorded) moveNotes.push(excusing(activity, row.Date));
+    const correction = warning + 'Correct the calendar row for ' + description +
+      (original?.Theme ? ' · ' + original.Theme : '') + '? Recorded entries stay on their original dates.';
+    if (!await App.ask.confirm([correction, ...moveNotes.map(note => note.message)].join('\n\n'), {
+      title: 'Review calendar correction', ok: 'Confirm correction', danger: true,
+      list: affected.concat(moveNotes.flatMap(note => note.list),
+        lessons.map(change => change.date + ' · ' + change.group + ' weekly lesson'))
+    })) return;
+    if (phrase) {
+      const reports = Reports.calendarChanges({ master, settings, calendar, rotation, season: openFile, today: App.today() }, candidate);
+      const reportMessage = reports.length
+        ? 'Review ' + (reports.length > 5 ? 'the ' + reports.length : 'the') + ' affected reports for ' + description + '.'
+        : 'Continue to confirm the correction for ' + description + '.';
+      if (!await App.ask.confirm(reportMessage, {
+        title: 'Review affected reports', ok: 'Continue', danger: true, list: reports
+      })) return;
+      if (!await App.ask.typed(phrase, { title: 'Confirm calendar correction', message: description,
+        ok: 'Apply correction', danger: true })) return;
+    }
+    App.commitScope(() => {
+      if (App.season !== openFile || snapshot() !== before || JSON.stringify(impact()) !== JSON.stringify(affected)) {
+        App.flash('The calendar or club records changed. Review the correction again.', 'warn'); return;
+      }
+      finish('Correct calendar · ' + description);
+    });
+  }
   function commitCal(t) {
+    if (t.dataset.cancelBox) {
+      const index = +t.closest('tr')?.dataset.i, row = calendar[index];
+      if (!row || t.disabled || !['meets', 'cancelled'].includes(Calendar.stateOf(row))) return;
+      const state = t.checked ? 'cancelled' : 'meets';
+      if (state === Calendar.stateOf(row)) return;
+      const next = Calendar.setState(row, state, row.Cancelled);
+      cancelBoxRows.add(next);
+      structuralCalendarEdit(index, 'State', next, () => {
+        calendar[index] = next; Calendar.sort(calendar); calTouch(); renderCalendar(); renderReport();
+      });
+      return;
+    }
     const c = t.dataset.c, tr = t.closest('tr'); if (!c || !tr) return;
     const r = calendar[+tr.dataset.i]; if (!r) return;
     const input = t.type === 'checkbox' ? (t.checked ? '1' : '') : t.value;
@@ -1394,10 +1587,23 @@
     if (coloring && input.trim() && !v) { t.value = r[c] || ''; App.flash('Use an HTTPS link to a coloring PDF.', 'error'); return; }
     if (coloring) { t.value = v; t.closest('details').querySelector('summary').textContent = v ? 'Edit coloring PDF' : 'Add coloring PDF'; }
     if (t.type === 'date') { const bad = Check.date(v); if (bad) { t.value = r[c] || ''; App.flash((c === 'Date' ? 'Calendar date' : c) + ': ' + bad.msg, 'error'); return; } }
-    if (v === (r[c] || '') && t.type !== 'checkbox') return;
-    r[c] = v; calTouch();
-    if (c === 'Date' || c === 'Type' || c === 'No Club') { Calendar.sort(calendar); renderCalendar(); }
-    renderReport();
+    if (c === 'State' ? v === Calendar.stateOf(r) : v === (r[c] || '')) return;
+    if (calendarStructure.includes(c)) {
+      const index = +tr.dataset.i, next = c === 'State' ? Calendar.setState(r, v, r.Cancelled) : Object.assign({}, r, { [c]: v });
+      if (c === 'Type' && v === 'Event') { next['No Club'] = ''; delete next.Cancelled; delete next['Generated Break']; delete next['No Club By Hand']; }
+      structuralCalendarEdit(index, c, next, () => {
+        calendar[index] = next; Calendar.sort(calendar); calTouch(); renderCalendar(); renderReport();
+      });
+      return;
+    }
+    if (c === 'Start Time' || c === 'End Time') {
+      const start = c === 'Start Time' ? v : r['Start Time'], end = c === 'End Time' ? v : r['End Time'];
+      if (end && (!start || end < start)) {
+        t.value = r[c] || ''; App.flash('Enter a start time before the end time.', 'error'); return;
+      }
+    }
+    r[c] = c === 'Cancelled' ? v.trim() || 'Cancelled' : v;
+    calTouch(); renderReport();
   }
   $('calWrap').addEventListener('change', e => { if (e.target.type !== 'date') commitCal(e.target); });
   $('calWrap').addEventListener('focusout', e => { if (e.target.type === 'date') commitCal(e.target); });
@@ -1410,33 +1616,64 @@
     const b = e.target.closest('[data-del]'); if (!b) return;
     const r = calendar[+b.dataset.del];
     /* done at once, with an Undo message (UX-20) */
-    calendar.splice(+b.dataset.del, 1); calTouch(); renderCalendar(); renderReport(); App.done('Deleted ' + r.Date + (r.Theme ? ' ' + r.Theme : '') + ' from the calendar.');
+    structuralCalendarEdit(+b.dataset.del, 'Delete', null, () => {
+      calendar.splice(+b.dataset.del, 1); calTouch(); renderCalendar(); renderReport();
+      App.done('Deleted ' + r.Date + (r.Theme ? ' ' + r.Theme : '') + ' from the calendar.');
+    });
   });
-  $('btnCalAdd').addEventListener('click', () => {
+  $('btnCalAdd').addEventListener('click', async () => {
     const r = Calendar.blank(), last = calendar[calendar.length - 1];
-    r.Date = last ? last.Date : today(); r.Quarter = last ? last.Quarter : 'Q1';
-    calendar.push(r); calTouch(); renderCalendar();
+    const start = new Date((last ? last.Date : today()) + 'T12:00:00Z');
+    const offset = (clubDay() - start.getUTCDay() + 7) % 7;
+    start.setUTCDate(start.getUTCDate() + (offset || (last ? 7 : 0)));
+    r.Date = start.toISOString().slice(0, 10); r.Quarter = last ? last.Quarter : 'Q1';
+    const file = App.season;
+    if (file) {
+      const missing = CalendarSafety.compare(file, calendar, calendar, App.today()).existing
+        .filter(item => item.reason === 'activity missing from calendar');
+      if (missing.length) {
+        const values = await App.ask.form({ title: 'Add calendar date', ok: 'Review date',
+          message: 'Activity is missing a calendar row on ' + missing.map(item => item.date).join(', ') + '.',
+          fields: [{ name: 'date', type: 'date', label: 'Date', required: true, value: r.Date },
+            { name: 'quarter', type: 'select', label: 'Quarter', options: Calendar.QUARTERS.map(q => [q, q]), value: r.Quarter }] });
+        if (!values || file !== App.season || !Season.isRealDate(values.date)) return;
+        r.Date = values.date; r.Quarter = values.quarter;
+      }
+    }
+    structuralCalendarEdit(calendar.length, 'Add', r, () => { calendar.push(r); calTouch(); renderCalendar(); });
   });
   $('btnCalShift').addEventListener('click', () => {
     if (!calendar.length) return App.ask.alert('Load a calendar first.');
     App.ask.form({ title: 'Move every date forward', ok: 'Move dates', fields: [
       { name: 'weeks', label: 'Weeks', type: 'number', min: 1, max: 104, step: 1, value: 52, required: true, hint: '52 keeps the same weekdays for next year. Check Easter, Thanksgiving and holiday weeks afterward.' }] }).then(v => {
-      if (!v) return; const w = Math.round(v.weeks); Calendar.shiftWeeks(calendar, w); calTouch(); renderCalendar(); renderReport();
-      App.done('Every date moved forward ' + w + ' week' + (w === 1 ? '' : 's') + '. Check Easter, Thanksgiving and holiday weeks.');
+      if (!v) return;
+      const w = Math.round(v.weeks);
+      try {
+        const candidate = Calendar.shiftWeeks(calendar.map(row => Object.assign({}, row)), w);
+        checkCalendarReplacement(candidate);
+        calendar = candidate; calTouch(); renderCalendar(); renderReport();
+        App.done('Every date moved forward ' + w + ' week' + (w === 1 ? '' : 's') + '. Check Easter, Thanksgiving and holiday weeks.');
+      } catch (err) { App.flash(err.message, 'warn'); }
     });
   });
   // The data JSON holds the roster (with the Planning Center data as of its last import), calendar and rotation. Opening one
   // replaces them; noImport (restore, new season) does not re-apply an export opened earlier in the session.
   App.loadData = (s, opts) => {
+    locationReportQuarter = null;
     if (App.fileSettingsLoaded) App.fileSettingsLoaded();      // the update and auto-save timers take the file's settings (app-update.js)
     if (App.clubChanged) App.clubChanged();                   // the title typed in this file (config.clubTitle), or the derived one
     if (App.driveSettingsLoaded) App.driveSettingsLoaded();   // the Drive save style and file name come from the file
     calendar = Calendar.sort(s.calendar.map(r => Object.assign({}, r)));
     rotation = s.rotation.map(r => r.slice());
     const hasRoster = Object.keys(s.roster.people).length > 0;
-    if (hasRoster || !master) setMaster(Model.fromRoster(s.roster));
+    if (hasRoster || !master || (opts?.refresh && App.reportCtl?.coverKept())) setMaster(Model.fromRoster(s.roster));
     if (lastPc && !lastPc.declined && !(opts && opts.noImport) && hasRoster) App.pendingReapply = { text: lastPc.text, name: lastPc.name };     // an export opened earlier this session is still applied to the file just opened, but after the open (setSeason), so it is logged against that file
     renderCalendar();
+  };
+  App.reportHost = {
+    setQuarter, setClubTitle, autoClub, renderRoster,
+    get locationQuarter() { return locationReportQuarter; },
+    set locationQuarter(value) { locationReportQuarter = value; }
   };
 
   // ---------- open several files at once ----------
@@ -1451,10 +1688,16 @@
     if ((first.includes('Unique ID') || first.includes('Name')) && first.some(h => /^q[1-4]$|^colou?r$|^team$/i.test(h.trim()))) return 'colors';
     return '';
   }
-  function openFiles(files) { return App.commitScope ? App.commitScope(() => openFilesNow(files)) : openFilesNow(files); }
+  function openFiles(files, onSeasonOpened) {
+    const run = async () => {
+      const opened = await openFilesNow(files);
+      if (opened && onSeasonOpened) await onSeasonOpened(opened);
+    };
+    return App.commitScope ? App.commitScope(run) : run();
+  }
   async function openFilesNow(files) {
     const items = [];
-    for (const f of files) { const text = await f.text(); items.push({ name: f.name, text, kind: kindOf(text), lastModified: f.lastModified }); noteOpened(f.name, text, f.lastModified); markTest(f.name); }
+    for (const f of files) { const text = await f.text(); items.push({ file: f, name: f.name, text, kind: kindOf(text), lastModified: f.lastModified }); noteOpened(f.name, text, f.lastModified); markTest(f.name); }
     const order = ['season', 'master', 'pc', 'colors', 'calendar', 'rotation', 'progresspatch'], problems = [];
     items.sort((p, q) => order.indexOf(p.kind) - order.indexOf(q.kind));
     // Several data files picked at once: open the newest, and say so, instead of whichever the browser happens to list last.
@@ -1464,6 +1707,7 @@
       skipped.forEach(it => items.splice(items.indexOf(it), 1));
       problems.push('You picked ' + seasons.length + ' data files. Opened the newest, ' + keep.name + '. Not opened: ' + skipped.map(it => it.name).join(', ') + '.');
     }
+    let openedSeasonFile;
     for (const it of items) {
       try {
         if (it.kind === 'master') { if (master && App.dirty() && !(await App.ask.confirm('Discard unsaved changes and import the old master ' + it.name + '?', { title: 'Discard unsaved changes?', ok: 'Discard and import', danger: true }))) continue; setMaster(Model.loadMaster(it.text, today())); App.changed(); updateStatus(); }
@@ -1473,9 +1717,30 @@
           const r = Teams.importList(master, null, it.text); touch(); refresh();
           ['unmatched', 'invalid', 'ambiguous', 'skipped'].forEach(k => { if (r[k].length) problems.push(it.name + ' (' + k + '): ' + r[k].join(', ')); });
         }
-        else if (it.kind === 'calendar') { calendar = Calendar.load(it.text); App.changed(); renderCalendar(); renderReport(); App.onRefresh.forEach(f => f()); }
+        else if (it.kind === 'calendar') {
+          const candidate = Calendar.load(it.text);
+          checkCalendarReplacement(candidate);
+          const omitted = calendar.filter(r => !candidate.some(n => n.Date === r.Date && n.Type === r.Type));
+          const fields = calendar.filter(r => candidate.some(n => n.Date === r.Date && n.Type === r.Type) &&
+            Object.keys(r).some(k => r[k] && !candidate.some(n => n.Date === r.Date && n.Type === r.Type && n[k] === r[k])));
+          if (omitted.length || fields.length) {
+            const dates = rows => [...new Set(rows.map(r => r.Date))].slice(0, 8).join(', ');
+            const details = [omitted.length && omitted.length + ' row(s) omitted: ' + dates(omitted), fields.length && fields.length + ' row(s) changed: ' + dates(fields)].filter(Boolean).join('. ');
+            const before = JSON.stringify(calendar), openFile = App.season;
+            if (!(await App.ask.confirm(details + '. Replace the current calendar with this CSV?', { title: 'Review calendar replacement', ok: 'Replace calendar', danger: true }))) continue;
+            if (App.season !== openFile || JSON.stringify(calendar) !== before) throw new Error('The calendar changed. Open the CSV again to review against the current file.');
+            checkCalendarReplacement(candidate);
+          }
+          calendar = candidate; App.changed(); renderCalendar(); renderReport(); App.onRefresh.forEach(f => f());
+        }
         else if (it.kind === 'rotation') problems.push(it.name + ': the nightly rotation is not tracked here any more, so this file was left out.');
-        else if (it.kind === 'season') { App.openedName = it.name; App.localHandle = null; await App.openSeason(it.text); }      // a new file: the next save asks where it goes
+        // BEGIN PLAYTEST
+        else if (playtest && it.kind === 'season') {
+          if (!it.file.playtestSave && !it.file.demo) throw new Error('Use Import to choose the folder that contains this file.');
+          if (await App.openSeason(it.text)) { setPlaytestTarget(it.file); openedSeasonFile = it.file; }
+        }
+        // END PLAYTEST
+        else if (it.kind === 'season') { App.openedName = it.name; App.localHandle = null; if (await App.openSeason(it.text)) openedSeasonFile = it.file; }      // a new file: the next save asks where it goes
         else if (it.kind === 'progresspatch') problems.push(it.name + ': importing a progress patch (from the photo-to-progress agent) was removed, so this file was left out.');
         else problems.push(it.name + ': not a file this app knows how to open.');
       } catch (err) { problems.push(it.name + ': ' + err.message); }
@@ -1483,8 +1748,42 @@
     if (problems.length) App.ask.alert(problems.join('\n'), { title: 'About the files you opened' });
     // After a merge, say if any handbook record uses a book that is not on the Options tab (the To do tab lists them for you to correct by hand).
     if (App.season && master) { const n = Check.scan({ master, season: App.season, calendar }).filter(f => f.area === 'Books' && f.id).length; if (n) App.flash(n + ' handbook or progress record' + (n === 1 ? '' : 's') + ' use a book that is not on the Options tab. See To do: Unrecognized book.', 'warn'); }
+    return openedSeasonFile;
   }
   $('btnImport').addEventListener('click', () => { if (App.importDefault && App.importDefault() === 'drive') App.importFromDrive(); else $('fileAny').click(); });      // the file picker, or Drive's when saving to Drive is on (app-drive.js)
+  // BEGIN PLAYTEST
+  async function openPlaytestFolder() {
+    try {
+      if (!window.showDirectoryPicker) throw new Error('Opening a local playtest data file requires a browser that can open folders.');
+      const folder = await window.showDirectoryPicker({ mode: 'readwrite' });
+      const names = [];
+      for await (const handle of folder.values()) {
+        if (handle.kind === 'file' && /\.(json|csv|txt|bak)$/i.test(handle.name)) names.push(handle.name);
+      }
+      if (!names.length) throw new Error('This folder has no data files.');
+      names.sort((a, b) => a.localeCompare(b));
+      const picked = await App.ask.form({
+        title: 'Open a playtest file', ok: 'Open',
+        fields: [{ name: 'file', label: 'File in ' + folder.name, type: 'select', options: names.map(n => [n, n]) }]
+      });
+      if (!picked) return;
+      const handle = await folder.getFileHandle(picked.file);
+      if (playtest.isDataName(handle.name)) await openFiles([await playtest.openLocal(folder, handle)]);
+      else {
+        const file = await handle.getFile();
+        await openFiles([kindOf(await file.text()) === 'season' ? await playtest.openLocal(folder, handle) : file]);
+      }
+    } catch (err) {
+      if (err.name !== 'AbortError') App.ask.alert(err.message, { title: 'Open a playtest file' });
+    }
+  }
+  if (playtest) {
+    App.playtestSaveLabel();
+    for (const id of ['fileAny', 'splashFiles']) {
+      $(id).addEventListener('click', e => { e.preventDefault(); openPlaytestFolder(); });
+    }
+  }
+  // END PLAYTEST
   $('fileAny').addEventListener('change', e => { const files = [...e.target.files]; e.target.value = ''; return openFiles(files); });
 
   // ---------- try it out: an invented club kept on the server (try/manifest.json lists the files). Fetched only when a button is pressed ----------
@@ -1493,6 +1792,9 @@
     if (!r.ok) throw new Error('could not read ' + name + ' (' + r.status + ')');
     let text = await r.text();
     if (/\.json$/.test(name)) { const t = new Date(); text = Season.freshenFake(text, t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0')); }      // the demo club's dates follow today
+    // BEGIN PLAYTEST
+    if (playtest && /\.json$/i.test(name)) return { name: playtest.fileName(name), demo: true, lastModified: Date.now(), text: async () => text };
+    // END PLAYTEST
     return { name, lastModified: Date.now(), text: async () => text };
   };
   let tryManifest = null;
@@ -1535,70 +1837,4 @@
   // Each child's sheet (.onepage in the progress-sheet report) is sized to one printed page by the print CSS alone (style.css, .onepage); no script measures or zooms it.
   window.addEventListener('beforeprint', () => blankDates(true));
   window.addEventListener('afterprint', () => blankDates(false));
-  // Print class binders: a quick pick (a saved bundle: Class binder, Coaches binder, Quarterly Printables, the club's own) sets the pages that go in; the pages can be adjusted; the classes are ticked (none = the whole club in one set).
-  // "Show binders" makes the choice a selection of the report list ("Your binders"), drawn like any bundle: the bundle quarter, the lock question and the page choice all work on it.
-  const BINDER_CLASS_PARTS = [['attendance', 'Attendance sheet'], ['binderClass', 'Roster with medical and contact (each class)'], ['volunteers', 'Volunteer contact list (a copy in each class binder)'], ['progressSheets', 'Progress sheet for each child (none for Puggles)']];
-  const BINDER_COACHES_PARTS = [['binderAll', 'Coaches: emergency, medical, photos, color team (print once)'], ['binderTeams', 'Color teams by group and color'], ['teams', 'Color teams list (Sparks, T&T)'], ['noteSheets', 'Coaches notes sheet: the whole quarter on one page (once)']];
-  const BINDER_PARTS = BINDER_CLASS_PARTS.concat(BINDER_COACHES_PARTS);
-  const BINDER_PER_CLASS = ['attendance', 'binderClass', 'volunteers', 'progressSheets'];      // pages made once per class when classes are ticked
-  const binderItems = (parts, classes, blanks) => {
-    const per = BINDER_PER_CLASS.filter(k => parts.includes(k)), items = [], withBlanks = (k, it) => k === 'progressSheets' && blanks > 0 ? Object.assign(it, { blanks }) : it;      // N57: blank progress sheets after each class's own
-    if (classes.length) classes.forEach(room => per.forEach(k => { if (k === 'progressSheets' && Model.groupOf(room) === 'Puggles') return; items.push(withBlanks(k, { report: k, room: k === 'volunteers' ? '' : room })); }));      // Puggles have no progress sheets
-    else per.forEach(k => items.push(withBlanks(k, { report: k })));
-    BINDER_PARTS.map(x => x[0]).filter(k => !BINDER_PER_CLASS.includes(k) && parts.includes(k)).forEach(k => items.push({ report: k }));
-    return items;
-  };
-  const partsOfBundle = b => BINDER_PARTS.map(x => x[0]).filter(k => (b.items || []).some(i => i.report === k));
-  const fixedBundle = b => !!b && (b.items || []).some(i => i.room || i.group);      // a club's own bundle that names classes prints exactly as saved
-  $('btnBinders').addEventListener('click', () => {
-    closeReportOptions();
-    if (!master) return App.ask.alert('Open a data file first: the binders are made from its people.');
-    const dl = $('dlg'), bundles = Reports.bundlesOf(App.season), rooms = Reports.roomsOf(Reports.kids(master));
-    if (!binderPrefs) { const q = Math.max(0, bundles.findIndex(b => b.perClass)); binderPrefs = { quick: String(q), parts: partsOfBundle(bundles[q] || { items: [] }), classes: [] }; }
-    const pr = binderPrefs; if (pr.quick !== '' && !bundles[+pr.quick]) pr.quick = '';
-    dl.innerHTML = '<h3 style="margin-top:0">Print class binders</h3><p class="status">Pick a quick pick, change the pages if you want, and tick the classes. Nothing prints until you press Print on the Reports tab.</p>' +
-      '<fieldset class="addgrp bindquick"><legend>1. Quick pick</legend><label>Pages for <select id="bindQuick">' + bundles.map((b, i) => '<option value="' + i + '"' + (pr.quick === String(i) ? ' selected' : '') + '>' + esc(b.name) + '</option>').join('') + '<option value=""' + (pr.quick === '' ? ' selected' : '') + '>Custom: the pages I tick below</option></select></label> <span class="status" id="bindQuickNote"></span></fieldset>' +
-      '<fieldset class="addgrp bindopt"><legend>2. Pages in each class binder</legend>' + BINDER_CLASS_PARTS.map(([k, l]) => '<label class="pf chk"><input type="checkbox" data-part="' + k + '"' + (k === 'progressSheets' ? ' id="bindSheets"' : '') + (pr.parts.includes(k) ? ' checked' : '') + '> ' + esc(l) + '</label>').join('') + '<label class="pf">Blank progress sheets after each class\'s sheets <input type="number" id="bindBlanks" min="0" max="20" value="' + (pr.blanks === undefined ? 3 : pr.blanks) + '" style="width:4em"> <span class="status">(0 for none; a new child already has a sheet to start)</span></label></fieldset>' +
-      '<fieldset class="addgrp bindopt"><legend>2b. Coaches pages (print once for the whole club)</legend>' + BINDER_COACHES_PARTS.map(([k, l]) => '<label class="pf chk"><input type="checkbox" data-part="' + k + '"' + (pr.parts.includes(k) ? ' checked' : '') + '> ' + esc(l) + '</label>').join('') + '</fieldset>' +
-      '<fieldset class="addgrp bindpick"><legend>3. Classes to print</legend><p class="bar" style="margin:0 0 4px"><button type="button" id="bindAll">Select all</button><button type="button" id="bindNone">Select none</button><span class="status" id="bindCount"></span></p>' +
-      '<p class="status" style="margin:4px 0 4px">Leave all unticked to print the whole club in one set (the Coaches binder works this way).</p>' +
-      rooms.map((c, i) => '<label class="pf chk"><input type="checkbox" data-bind="' + i + '" data-room="' + esc(c) + '"' + (pr.classes.includes(c) ? ' checked' : '') + '> ' + esc(c) + '</label>').join('') + '</fieldset>' +
-      '<div class="dlgbtns"><button id="bindCancel">Cancel</button><button id="bindGo" class="primary">Show binders</button></div>';
-    dl.showModal();
-    const picks = () => [...dl.querySelectorAll('input[data-bind]')], partBoxes = () => [...dl.querySelectorAll('input[data-part]')], quick = () => $('bindQuick').value;
-    const count = () => {
-      const b = quick() === '' ? null : bundles[+quick()], pack = isNightPack(b);
-      dl.querySelectorAll('.bindopt,.bindpick').forEach(box => { box.hidden = !!pack; });
-      $('bindGo').textContent = pack ? 'Show club night pack' : 'Show binders';
-      $('bindCount').textContent = picks().filter(i => i.checked).length + ' of ' + picks().length + ' selected';
-      $('bindQuickNote').textContent = pack ? 'Print the pack or open slide images from Reports.' : fixedBundle(b) ? 'This one prints its saved classes as they are.' : b && b.perClass ? 'Tick the classes below.' : '';
-    };
-    $('bindQuick').onchange = () => {
-      const b = bundles[+quick()];
-      if (b) {
-        const keep = partsOfBundle(b);
-        partBoxes().forEach(c => { c.checked = keep.includes(c.dataset.part); });
-        if (b.name === 'Quarterly Printables') picks().forEach(i => { i.checked = true; });
-        else if (b.name === 'Coaches binder') picks().forEach(i => { i.checked = false; });
-      }
-      count();
-    };
-    $('bindAll').onclick = () => { picks().forEach(i => { i.checked = true; }); count(); }; $('bindNone').onclick = () => { picks().forEach(i => { i.checked = false; }); count(); };
-    const onChange = e => { const t = e.target.closest && e.target.closest('input'); if (!t) return; if (t.dataset.part) $('bindQuick').value = ''; count(); };      // the shared #dlg keeps no handler of this pop-up once it closes
-    dl.addEventListener('change', onChange); dl.addEventListener('close', () => dl.removeEventListener('change', onChange), { once: true });      // changing a page makes it a custom choice
-    count(); $('bindCancel').onclick = () => dl.close();
-    $('bindGo').onclick = () => {
-      const q = quick(), b = q === '' ? null : bundles[+q], parts = partBoxes().filter(c => c.checked).map(c => c.dataset.part), classes = picks().filter(i => i.checked).map(i => i.dataset.room);
-      const blanks = Math.max(0, Math.min(20, parseInt($('bindBlanks').value, 10) || 0)); binderPrefs = { quick: q, parts, classes, blanks };
-      if (isNightPack(b)) { dl.close(); App.showReport('bundle:' + q); return; }
-      let items, name;
-      if (fixedBundle(b)) { items = (b.items || []).slice(); name = b.name; }
-      else {
-        if (!parts.length) return App.ask.alert('Tick at least one page to put in the binders.');
-        if (b && b.perClass && !classes.length) return App.ask.alert('Tick at least one class for the ' + b.name + '.');
-        items = binderItems(parts, classes, blanks); name = (b ? b.name : 'Custom binders') + (classes.length ? ': ' + classes.join(', ') : '');
-      }
-      binderSel = { name, items }; dl.close(); bundleKey = ''; App.showTab('reports'); fillReportSel(); sel.value = 'bundle:picked'; rsub = 'binders'; applySub(); renderReport();      // it is the selected report now (B3: the paper and the page choice follow it)
-    };
-  });
 })();

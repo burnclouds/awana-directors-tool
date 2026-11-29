@@ -2,6 +2,7 @@
 // the file is shown as saved only after Drive confirms and only if nothing was edited meanwhile, and a merged save that was edited over merges again before the next upload.
 // Usage: NODE_PATH=<dir with playwright> node test/drive-autosave-browser.test.js        (uses ../../test-data, which holds only invented people)
 const assert = require('assert'), fs = require('fs'), http = require('http'), path = require('path');
+require('./lib/pw-dialog-compat');
 const { chromium } = require('playwright');
 const app = path.join(__dirname, '..'), td = path.join(app, '..', 'test-data');
 const DATA = fs.readdirSync(td).find(f => /TEST.*\.json$/.test(f)), EXPORT = fs.readdirSync(td).filter(f => /TEST.*\.csv$/.test(f)).sort()[0];
@@ -41,12 +42,12 @@ function newDrive() {
   d.part = body => { const m = /^--([^\r\n]+)\r\n/.exec(body), b = m[1], parts = body.split('--' + b).filter(x => x.trim() && x.trim() !== '--'); const cut = x => x.replace(/^\r\n/, '').replace(/\r\n$/, ''); return parts.map(x => { const t = cut(x), i = t.indexOf('\r\n\r\n'); return t.slice(i + 4); }); };
   return d;
 }
-const info = (d, id) => { const f = d.files[id], h = d.head(id); return { id, name: f.name, parents: f.parents, mimeType: f.mime, modifiedTime: h.modifiedTime, headRevisionId: h.id }; };
+const info = (d, id) => { const f = d.files[id], h = d.head(id); return { id, name: f.name, parents: f.parents, mimeType: f.mime, modifiedTime: h.modifiedTime, etag: JSON.stringify(h.id), title: f.name, headRevisionId: h.id }; };
 async function session(browser, base, d, opts) {
   opts = opts || {};
   const ctx = await browser.newContext({ acceptDownloads: true }), p = await ctx.newPage(), seen = { errors: [], dialogs: [], downloads: 0 };
   p.on('pageerror', e => seen.errors.push(e.message)); p.on('download', () => seen.downloads++);
-  p.on('dialog', dlg => { seen.dialogs.push(dlg.message()); if (dlg.type() === 'prompt' && opts.promptAnswer) dlg.accept(opts.promptAnswer); else if (dlg.type() === 'confirm' && opts.acceptConfirm) dlg.accept(); else dlg.dismiss(); });
+  p.on('dialog', dlg => { seen.dialogs.push(dlg.message()); if (opts.handleDriveSaveDialog && dlg.title?.() === 'Google Drive save') return; if (opts.applyDraft && dlg.title?.() === 'Unapplied changes') return dlg.press('apply'); return dlg.dismiss(); });
   await p.route(/accounts\.google\.com|apis\.google\.com|googleapis\.com/, async r => {
     const u = r.request().url(), method = r.request().method(), json = o => r.fulfill({ contentType: 'application/json', body: JSON.stringify(o) });
     if (/gsi\/client/.test(u)) return r.fulfill({ contentType: 'application/javascript', body: GSI });
@@ -56,10 +57,11 @@ async function session(browser, base, d, opts) {
     let m;
     if (d.refuseUpload && method === 'POST' && /upload\/drive\/v3\/files\?/.test(u)) return r.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ error: { code: 403, message: 'the app has no access to that folder' } }) });      // Google refuses the folder (the person has not confirmed it)
     if (method === 'POST' && /upload\/drive\/v3\/files\?/.test(u)) { const [meta, text] = d.part(r.request().postData()), id = 'N' + d.next++, j = JSON.parse(meta); d.put(id, j.name, text, j.parents); return json({ id, name: j.name, parents: j.parents, headRevisionId: 'R1' }); }
-    if (method === 'PATCH' && (m = /upload\/drive\/v3\/files\/([A-Za-z0-9]+)\?/.exec(u))) {
+    if (method === 'PUT' && (m = /upload\/drive\/v2\/files\/([A-Za-z0-9]+)\?/.exec(u))) {
       if (d.beforePatch) { const h = d.beforePatch; d.beforePatch = null; await h(m[1]); }
       if (d.delayPatchMs) await new Promise(r => setTimeout(r, d.delayPatchMs));
-      const [meta, text] = d.part(r.request().postData()), f = d.files[m[1]]; f.name = JSON.parse(meta).name; d.rev(m[1], text); return json(info(d, m[1]));
+      if (r.request().headers()['if-match'] !== JSON.stringify(d.head(m[1]).id)) return r.fulfill({ status: 412, body: '{}' });
+      const [meta, text] = d.part(r.request().postData()), f = d.files[m[1]]; f.name = JSON.parse(meta).title; d.rev(m[1], text); return json(info(d, m[1]));
     }
     if ((m = /files\/([A-Za-z0-9]+)\/revisions\/([A-Za-z0-9]+)(\?|$)/.exec(u))) {
       const rv = d.files[m[1]].revs.find(x => x.id === m[2]);
@@ -72,7 +74,7 @@ async function session(browser, base, d, opts) {
   });
   await p.goto(base); return { p, seen, ctx };
 }
-const openF = async (p, ids) => { await p.evaluate(x => { window.__pick = x.map(i => ({ id: i, name: i, mimeType: 'x' })); }, ids); await p.click('#splashDrive'); await p.waitForFunction(() => /\d+ active/.test(document.getElementById('status').textContent), null, { timeout: 8000 }); };
+const openF = async (p, ids) => { await p.evaluate(x => { window.__pick = x.map(i => ({ id: i, name: i, mimeType: 'x' })); }, ids); await p.click('#splashDrive'); await p.waitForFunction(() => App.driveSave.active() && /\d+ active/.test(document.getElementById('status').textContent), null, { timeout: 8000 }); };
 const save = async p => { await p.evaluate(() => App.testFiles().length ? 0 : 0); await p.evaluate(() => { document.getElementById('btnSeasonSave').click(); }); if (await p.evaluate(() => App.testFiles().length)) await p.evaluate(() => { document.getElementById('btnSeasonSave').click(); }); };
 // A save that finds someone else's changes on Drive shows the merge screen (the same one as File > Merge a data file); this presses through it.
 const applyMerge = async (p, pick) => { await p.waitForSelector('#mergeDlg[open]', { timeout: 8000 }); if (await p.locator('#mergeDlg [data-mg="next"]').count()) { await p.click('#mergeDlg [data-mg="next"]'); await p.check('#mergeDlg input[type=radio][value="' + (pick || 'mine') + '"]'); await p.click('#mgNext'); } await p.click('#mergeDlg [data-mg="apply"]'); };
@@ -89,8 +91,84 @@ const kids = p => p.evaluate(() => Object.keys(App.season.roster.people).slice(0
   const press = async p => { await p.click('#btnSeasonSave'); if (await p.evaluate(() => App.testFiles().length)) await p.click('#btnSeasonSave'); };      // trusted clicks: a user gesture, as a person's tap is
   const auto = p => p.evaluate(() => App.autosave.set(true, 0.02));      // about 1.2 s
   const gone = p => p.evaluate(() => ({ dirty: App.dirty(), wait: App.driveSave.waiting && App.driveSave.waiting(), asks: window.__tokenAsks || 0 }));
-  const patches = d => d.calls.filter(c => /^PATCH .*upload/.test(c)).length;
+  const patches = d => d.calls.filter(c => /^PUT .*upload/.test(c)).length;
   const watchFlash = p => p.evaluate(() => { window.__flashes = []; new MutationObserver(() => { const f = document.getElementById('flash'); if (f && !f.hidden && /auto-save is waiting/.test(f.textContent)) window.__flashes.push(f.textContent); }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true }); });
+
+  const readDownload = async event => {
+    const chunks = [];
+    for await (const chunk of await event.createReadStream()) chunks.push(chunk);
+    return Buffer.concat(chunks);
+  };
+  const checkCopy = async (p, buffer) => {
+    const [chooser] = await Promise.all([p.waitForEvent('filechooser'), p.click('#checkSavedCopy')]);
+    await chooser.setFiles({ name: 'TEST-copy.json', mimeType: 'application/json', buffer });
+    await p.waitForFunction(() => /Same count as the save/.test(document.getElementById('saveReceiptText').textContent));
+  };
+  const pendingEdits = async p => {
+    await p.click('#btnUnsavedEdits');
+    const labels = await p.locator('#unsavedDetails li').allTextContents();
+    await p.locator('#unsavedDialog').getByRole('button', { name: 'Close' }).click();
+    return labels;
+  };
+
+  await test('Drive Download now makes one dated copy and keeps the pending edit for Drive', async () => {
+    const d = fresh(), { p, seen, ctx } = await prep(d);
+    try {
+      await inplace(p);
+      const [id] = await kids(p);
+      await mark(p, '2026-10-28', id, 'h');
+      const labels = await pendingEdits(p);
+      const from = d.calls.length;
+      await p.click('#btnFile');
+      const [event] = await Promise.all([p.waitForEvent('download'), p.click('#fileMenu [data-fm="dlnow"]')]);
+      assert.match(event.suggestedFilename(), /\d{8}-\d{6}/);
+      const bytes = await readDownload(event);
+      assert.equal(bytes.toString(), await p.evaluate(() => App.snapshotJson()));
+      assert.equal(seen.downloads, 1);
+      assert(!d.calls.slice(from).some(call => /^(?:PUT|POST).*upload/.test(call)));
+      assert.match(await p.textContent('#saveReceiptText'), /Download started.*Drive unchanged/);
+      await checkCopy(p, bytes);
+      assert.deepEqual(await pendingEdits(p), labels);
+      assert.equal(await p.evaluate(() => App.dirty()), true);
+      await press(p);
+      await p.waitForFunction(() => !App.dirty());
+      assert.equal(JSON.parse(d.text('F1')).attendance['2026-10-28'][id].h, 1);
+      assert.match(await p.textContent('#saveReceiptText'), /Saved to Google Drive.*one file/);
+      assert(!(await p.isVisible('#checkSavedCopy')));
+    } finally { await ctx.close(); }
+  });
+
+  for (const retry of [false, true]) {
+    await test('Drive 403 and folder-picker cancel download once, then ' + (retry ? 'a successful retry confirms Drive' : 'Close offers a check'), async () => {
+      const d = fresh(), { p, seen, ctx } = await prep(d, { handleDriveSaveDialog: true });
+      try {
+        await p.evaluate(() => { App.driveStyle.set('dated'); delete window.__folder; });
+        d.refuseUpload = true;
+        const [id] = await kids(p);
+        await mark(p, '2026-10-28', id, 'h');
+        const [event] = await Promise.all([p.waitForEvent('download'), press(p)]);
+        const bytes = await readDownload(event);
+        await p.waitForSelector('#ask[open] [data-ask="again"]');
+        assert(!(await p.isVisible('#saveReceipt')));
+        assert.equal(await p.evaluate(() => App.dirty()), true);
+        if (retry) {
+          d.refuseUpload = false;
+          await p.click('#ask [data-ask="again"]');
+          await p.waitForFunction(() => !App.dirty());
+          assert.match(await p.textContent('#saveReceiptText'), /Saved to Google Drive.*new dated file/);
+          assert(!(await p.isVisible('#checkSavedCopy')));
+          assert.equal(d.text('N1'), bytes.toString());
+        } else {
+          await p.click('#ask [data-ask="close"]');
+          await p.waitForSelector('#checkSavedCopy');
+          assert.match(await p.textContent('#saveReceiptText'), /Drive refused the folder/);
+          await checkCopy(p, bytes);
+          assert.equal(await p.evaluate(() => App.dirty()), true);
+        }
+        assert.equal(seen.downloads, 1);
+      } finally { await ctx.close(); }
+    });
+  }
 
   await test('the file is not shown as saved until Drive has confirmed the save', async () => {
     const d = fresh(), { p, seen, ctx } = await prep(d); await inplace(p); const k = await kids(p); await mark(p, '2026-10-28', k[0], 'h');
@@ -101,8 +179,10 @@ const kids = p => p.evaluate(() => Object.keys(App.season.roster.people).slice(0
   await test('3.1 an automatic save with a good sign-in saves to Drive and marks the file saved', async () => {
     const d = fresh(), { p, seen, ctx } = await prep(d); await inplace(p); const k = await kids(p);
     await press(p); await settle(p);      // a pressed save gives a sign-in
+    await p.click('#closeSaveReceipt');
     await p.evaluate(() => { window.__strictPopup = true; });
     const n0 = patches(d); await mark(p, '2026-10-28', k[0], 'h'); await auto(p); await p.waitForFunction(() => /Auto-saved \d\d:\d\d/.test(document.getElementById('autoStatus').textContent), null, { timeout: 8000 });
+    assert(!(await p.isVisible('#saveReceipt')));
     assert.strictEqual(patches(d), n0 + 1); const g = await gone(p); assert.strictEqual(g.dirty, false); assert.strictEqual(g.wait, null); assert.deepStrictEqual(seen.errors, []); await ctx.close();
   });
   await test('3.2 an automatic save after the sign-in ran out asks nothing, downloads nothing, and waits; the next Save you press signs in and saves', async () => {
@@ -116,7 +196,7 @@ const kids = p => p.evaluate(() => Object.keys(App.season.roster.people).slice(0
     assert(/auto-save is waiting\. Press Save to sign in/.test(await p.locator('#driveStatus').textContent()));
     assert.strictEqual(await p.evaluate(() => new Set(window.__flashes).size), 1, 'the banner is shown once per waiting spell');
     await p.evaluate(() => { window.__ttl = 3600; }); await press(p); await settle(p);
-    const g2 = await gone(p); assert.strictEqual(patches(d), n0 + 1, 'one PATCH'); assert(g2.asks >= asks0, 'a pressed save keeps its own 60 s rule: the 299 s token is still good for it'); assert.strictEqual(g2.dirty, false, 'clean'); assert.strictEqual(g2.wait, null, 'not waiting');
+    const g2 = await gone(p); assert.strictEqual(patches(d), n0 + 1, 'one PUT'); assert(g2.asks >= asks0, 'a pressed save keeps its own 60 s rule: the 299 s token is still good for it'); assert.strictEqual(g2.dirty, false, 'clean'); assert.strictEqual(g2.wait, null, 'not waiting');
     assert(/saved \d\d:\d\d/.test(await p.locator('#driveStatus').textContent())); assert.deepStrictEqual(seen.errors, []); await ctx.close();
   });
   await test('3.3 an automatic save that cannot reach Drive is quiet and tries again', async () => {
@@ -167,7 +247,7 @@ const kids = p => p.evaluate(() => Object.keys(App.season.roster.people).slice(0
     d.beforePatch = async () => { await mark(p, '2026-10-28', k[1], 'h'); };      // Y, made while the upload is in flight
     await save(p); await applyMerge(p); await settle(p); await p.waitForTimeout(500);
     assert.strictEqual(await p.evaluate(() => App.dirty()), true, 'the late edit is still unsaved'); let h = headAtt(d); assert(h[k[0]].h === 1 && h[k[2]].x === 1 && !(h[k[1]] && h[k[1]].h), 'Drive has B and X, not Y');
-    const from = d.calls.length; await save(p); await p.waitForFunction(() => !App.dirty(), null, { timeout: 8000 });
+    const from = d.calls.length; await save(p); await applyMerge(p); await p.waitForFunction(() => !App.dirty(), null, { timeout: 8000 });
     h = headAtt(d); assert(h[k[0]].h === 1, 'X'); assert(h[k[1]].h === 1, 'Y'); assert.deepStrictEqual(h[k[2]], B_MARK, 'B is still there');
     assert(gets(d, from) >= 1, 'Drive was read before the second upload'); assert.deepStrictEqual(await p.evaluate(i => App.season.attendance['2026-10-28'][i], k[2]), B_MARK, 'A\'s screen shows B');
     assert.deepStrictEqual(seen.errors, []); await ctx.close();
@@ -186,7 +266,7 @@ const kids = p => p.evaluate(() => Object.keys(App.season.roster.people).slice(0
     d.beforePatch = async () => { await mark(p, '2026-10-28', k[1], 'h'); };      // Y, in flight
     await save(p); await applyMerge(p); await settle(p); await p.waitForTimeout(500);
     await mark(p, '2026-10-28', k[0], 'a');      // Z, after the merged save that was edited over
-    await save(p); await p.waitForFunction(() => !App.dirty(), null, { timeout: 8000 });
+    await save(p); await applyMerge(p); await p.waitForFunction(() => !App.dirty(), null, { timeout: 8000 });
     const h = headAtt(d); assert(h[k[0]].h === 1 && h[k[0]].a === 1, 'X and Z'); assert(h[k[1]].h === 1, 'Y'); assert.deepStrictEqual(h[k[2]], B_MARK, 'B is still there');
     assert.deepStrictEqual(seen.errors, []); await ctx.close();
   });
@@ -199,7 +279,7 @@ const kids = p => p.evaluate(() => Object.keys(App.season.roster.people).slice(0
     await save(p); await applyMerge(p); await settle(p); h = headAtt(d);
     assert(h[k[0]].h === 1, 'X saved'); assert.deepStrictEqual(h[k[2]], B_MARK, 'B kept'); assert.deepStrictEqual(seen.errors, []); await ctx.close();
   });
-  await test('G a clash decided "Keep Drive\'s" is not asked again when someone saves in the gap; the merge screen shows once', async () => {
+  await test('G a clash decided "Keep Drive\'s" is not asked again when someone saves in the gap; the new revision gets a fresh summary', async () => {
     const d = fresh(), { p, seen, ctx } = await prep(d); await inplace(p); const k = await kids(p);
     { const t = JSON.parse(ORIG); t.handbooks = Object.assign({}, t.handbooks, { [k[2]]: 'HG' }); d.rev('F1', JSON.stringify(t)); }      // B gave k[2] the HG handbook and saved
     await p.evaluate(() => { const o = App.mergeScreen; window.__screens = 0; App.mergeScreen = function () { window.__screens++; return o.apply(this, arguments); }; });
@@ -207,8 +287,8 @@ const kids = p => p.evaluate(() => Object.keys(App.season.roster.people).slice(0
     d.beforePatch = async () => { const t = JSON.parse(d.text('F1')); t.attendance = t.attendance || {}; t.attendance['2026-10-28'] = t.attendance['2026-10-28'] || {}; t.attendance['2026-10-28'][k[1]] = { a: 1 }; d.rev('F1', JSON.stringify(t)); };      // B saves again in the gap, on another child
     await save(p); await p.waitForSelector('#mergeDlg[open]', { timeout: 8000 });
     const radios = await p.locator('#mergeDlg [data-mg="next"]').count();
-    await applyMerge(p, 'mine'); await settle(p); await p.waitForTimeout(500);
-    const h = headAtt(d); assert.strictEqual(await p.evaluate(() => window.__screens), 1, 'asked once (' + radios + ' conflict step)');
+    await applyMerge(p, 'mine'); await applyMerge(p, 'mine'); await settle(p); await p.waitForTimeout(500);
+    const h = headAtt(d); assert.strictEqual(await p.evaluate(() => window.__screens), 2, 'reviewed both revisions (' + radios + ' conflict step)');
     const hb = JSON.parse(d.text('F1')).handbooks; assert.strictEqual(hb[k[2]], 'HG', 'Drive\'s handbook was kept for the clash: ' + JSON.stringify(hb[k[2]]) + ' (conflict step buttons: ' + radios + ')'); assert.deepStrictEqual(h[k[1]], { a: 1 }, 'B\'s second save is kept too');
     assert.deepStrictEqual(seen.errors, []); await ctx.close();
   });
@@ -219,12 +299,12 @@ const kids = p => p.evaluate(() => Object.keys(App.season.roster.people).slice(0
     await save(p); await applyMerge(p); await settle(p); await p.waitForTimeout(500);
     await p.click('#btnUndo');      // takes Y back
     assert.strictEqual(await p.evaluate(i => !!(App.season.attendance['2026-10-28'][i] || {}).h, k[1]), false, 'Y is undone on screen');
-    await save(p); await p.waitForFunction(() => !App.dirty(), null, { timeout: 8000 });
+    await save(p); await applyMerge(p); await p.waitForFunction(() => !App.dirty(), null, { timeout: 8000 });
     const h = headAtt(d); assert(h[k[0]].h === 1, 'X is on Drive'); assert(!(h[k[1]] && h[k[1]].h), 'Y is not on Drive'); assert.deepStrictEqual(h[k[2]], B_MARK, 'B is still there');
     assert.deepStrictEqual(await p.evaluate(i => App.season.attendance['2026-10-28'][i], k[2]), B_MARK, 'A\'s screen shows B'); assert.deepStrictEqual(seen.errors, []); await ctx.close();
   });
   await test('D an edit held on a tab (an unapplied draft) during a Drive save stays held and unsaved; applying it and saving sends it', async () => {
-    const d = fresh(), { p, seen, ctx } = await prep(d, { acceptConfirm: true }); await inplace(p); const k = await kids(p);
+    const d = fresh(), { p, seen, ctx } = await prep(d, { applyDraft: true }); await inplace(p); const k = await kids(p);
     await mark(p, '2026-10-28', k[0], 'h');      // X, committed
     d.beforePatch = async () => { await p.evaluate(id => { App.showTab('roster'); Season.setMark(App.season, '2026-10-28', id, 'a', 1); App.changed(); }, k[1]); };      // Y, a draft made on the Roster tab while the upload is in flight
     await save(p); await settle(p); await p.waitForTimeout(500);
@@ -237,6 +317,7 @@ const kids = p => p.evaluate(() => Object.keys(App.season.roster.people).slice(0
     const d = fresh(), { p, seen, ctx } = await prep(d); const k = await kids(p); await p.evaluate(() => App.driveStyle.set('dated'));      // a new dated file in the club folder (the default style updates one file in place)
     d.refuseUpload = true; await mark(p, '2026-10-28', k[0], 'h'); const dl0 = seen.downloads, dia0 = seen.dialogs.length, n0 = d.calls.filter(c => /^POST .*upload/.test(c)).length;
     await auto(p); await p.waitForTimeout(2600);
+    assert(!(await p.isVisible('#saveReceipt')));
     const g = await gone(p); assert.strictEqual(seen.dialogs.length, dia0, 'no alert'); assert.strictEqual(seen.downloads, dl0, 'no download');
     assert(g.wait && g.wait.kind === 'folder', JSON.stringify(g.wait)); assert.strictEqual(g.dirty, true, 'still unsaved'); assert(d.calls.filter(c => /^POST .*upload/.test(c)).length > n0, 'the upload was tried');
     d.refuseUpload = false; await press(p); await p.waitForFunction(() => !App.dirty(), null, { timeout: 8000 }); assert.deepStrictEqual(seen.errors, []); await ctx.close();

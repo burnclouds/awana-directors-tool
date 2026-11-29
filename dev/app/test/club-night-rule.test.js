@@ -24,4 +24,33 @@ test('source guard: the inline rule is not repeated in season.js or validate.js'
   ['season.js', 'validate.js'].forEach(f => assert(!/'No Club'\] !== '1'/.test(fs.readFileSync(path.join(__dirname, '..', f), 'utf8')), f + ' repeats the club-night rule; use Calendar.isNight'));
 });
 
+test('Tonight matches a civil meeting date or the next day only', () => {
+  const meetings = [{ Date: '2026-12-31' }];
+  const expected = { date: '2026-12-31', state: 'meets' };
+  assert.deepStrictEqual(Calendar.tonightState(meetings, '2026-12-31'), expected);
+  assert.deepStrictEqual(Calendar.tonightState(meetings, '2027-01-01'), expected);
+  assert.strictEqual(Calendar.tonightState(meetings, '2027-01-02'), null);
+});
+
+test('Tonight distinguishes Cancelled and No club and ignores an Event', () => {
+  const date = '2026-11-18';
+  for (const state of ['cancelled', 'planned']) {
+    const closed = Calendar.setState({ Date: date }, state, 'TEST closure');
+    assert.deepStrictEqual(Calendar.tonightState([closed], date), { date, state });
+    assert.deepStrictEqual(Calendar.tonightState([closed], '2026-11-19'), { date, state });
+    assert.strictEqual(closed.Cancelled, state === 'cancelled' ? 'TEST closure' : undefined);
+    assert.deepStrictEqual(Calendar.tonightState([{ ...closed, 'Recorded Night': '1' }], date), { date, state: 'meets' });
+  }
+  assert.strictEqual(Calendar.tonightState([{ Date: date, Type: 'Event' }], date), null);
+});
+
+test('Tonight checks today first and prefers a counted row on the same date', () => {
+  const date = '2026-11-18', yesterday = { Date: '2026-11-17' };
+  const closed = Calendar.setState({ Date: date }, 'planned');
+  const event = { Date: date, Type: 'Event' };
+  assert.deepStrictEqual(Calendar.tonightState([yesterday, closed, event], date), { date, state: 'planned' });
+  assert.deepStrictEqual(Calendar.tonightState([yesterday, closed, event, { Date: date }], date), { date, state: 'meets' });
+  assert.deepStrictEqual(Calendar.tonightState([event, yesterday], date), { date: yesterday.Date, state: 'meets' });
+});
+
 console.log(passed + ' passed, ' + failed + ' failed'); process.exit(failed ? 1 : 0);

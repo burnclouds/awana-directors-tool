@@ -4,8 +4,8 @@ Covers the work on branch `settings-in-file`: commits `f845f7f` (settings in the
 
 ## 1. Deploy to playtest
 
-1. In `database/`: `sh make-deploy.sh`. It refuses if a changed script kept its version number. Read its output: it lists the files in `deploy/`.
-2. Copy `deploy/` to the playtest path on the site, the same way production is copied, but under `playtest/` instead of the site root. Do not copy to the site root yet.
+1. On the `playtest` branch, from the repository root (where `make-deploy.sh` lives), run `sh make-deploy.sh playtest`. It refuses if a changed script kept its version number. Read its output. (README, "Changing and deploying", step 1.)
+2. Commit the rebuilt `deploy/playtest/` with the code (README, "Changing and deploying", step 4). Deploy only when asked. The README's Git note ("Folder layout" bullet) says only `public` goes to `origin main` and a push of any other branch there is a mistake, so check that before pushing. The README does not describe a playtest-branch publish route; a build should change only `deploy/playtest/`.
 3. Open `https://<site>/playtest/app/` on a desktop browser and check that the app loads with no error on the page.
 
 ## 2. Desktop Chrome (about 15 minutes)
@@ -23,6 +23,12 @@ Covers the work on branch `settings-in-file`: commits `f845f7f` (settings in the
 - [ ] Set the local style to **A new dated file**. Save twice. Two timestamped files are downloaded.
 - [ ] In Firefox or Safari (if available): Save downloads a file, with no Save as box. Nothing breaks.
 
+**N86 save receipt (invented TEST data only)**
+- [ ] In Chrome, cancel Save as and confirm the receipt and unchanged unsaved count. Try again and confirm the written-file receipt folds into the file info tip.
+- [ ] Download a dated copy and use **Check saved copy** with that file and a copy with fewer recorded changes. Make another edit, then use **Download again**. Verify the new copy includes it and the edit stays pending.
+- [ ] In Firefox, confirm that Save shows a download receipt and offers the check.
+- [ ] In playtest, save to the sibling and confirm the original file’s modified time and contents are unchanged.
+
 **Drive folders**
 - [ ] With Drive set up and a file open: choose the club folder and the slides folder. Close the file and reopen it: the folders are the same (from the file).
 - [ ] Open from Drive with no file open: the picker starts at Drive, not at a remembered folder.
@@ -30,7 +36,7 @@ Covers the work on branch `settings-in-file`: commits `f845f7f` (settings in the
 **Service worker and update bar**
 - [ ] Load the playtest app once while online. In DevTools > Application > Service workers: one worker is active.
 - [ ] Turn the network off (DevTools > Network > Offline), reload. The app opens. Turn it back on.
-- [ ] Deploy a second release (any version bump in `dev/app`, then `make-deploy.sh` and copy). Reload the playtest page while a data file is open. The update bar appears.
+- [ ] Deploy a second release (any version bump in `dev/app`, then the build and publish steps in section 1). Reload the playtest page while a data file is open. The update bar appears.
 - [ ] Press **Later**. Keep working: nothing changes under you. Reopen the app in a new tab: the new release is used.
 - [ ] Press **Update now** with unsaved changes. The file is saved first (Save as box if local single), then the page reloads on the new release.
 - [ ] Make an edit, leave it unsaved, press Update now, then Cancel the Save as box. The update must not happen.
@@ -58,7 +64,7 @@ Covers the work on branch `settings-in-file`: commits `f845f7f` (settings in the
 
 ## 5. When playtest passes
 
-Tell me. Production deploy is only on your say-so, using the same copy step, to the site root.
+Tell me. Production deploy is only on your say-so, using the build and publish steps in section 1, to the site root.
 
 ## 6. Hand checks waiting on a phone or on paper (one list, collected 2026-11-18, BACKLOG N9.4)
 
@@ -66,6 +72,10 @@ The tests cannot do these. Write the date in the last column when one is done; r
 
 | Check | Where it came from | Done on |
 |---|---|---|
+| Chrome Save as, cancellation and checking a dated copy (desktop) | N86 | |
+| Firefox download receipt (desktop) | N86 | |
+| Save receipt fits and its buttons are easy to tap. Check a copy from Downloads (phone) | N86 | |
+| Playtest sibling save leaves the original file alone | N86 | |
 | Flag Go after a reload opens the spot (phone) | S8 | |
 | Save bar in landscape on a phone; no dark strip | S9 | |
 | Flag mode: Esc leaves it; saving a note leaves it | S10 | |

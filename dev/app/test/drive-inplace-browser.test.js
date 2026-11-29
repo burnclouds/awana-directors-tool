@@ -2,6 +2,7 @@
 // the gap between the check and the write, pinned versions, and that a new season or a file from the computer never overwrites anything.
 // Usage: NODE_PATH=<dir with playwright> node test/drive-inplace-browser.test.js        (uses ../../test-data, which holds only invented people)
 const assert = require('assert'), fs = require('fs'), http = require('http'), path = require('path');
+require('./lib/pw-dialog-compat');
 const { chromium } = require('playwright');
 const app = path.join(__dirname, '..'), td = path.join(app, '..', 'test-data');
 const DATA = fs.readdirSync(td).find(f => /TEST.*\.json$/.test(f)), EXPORT = fs.readdirSync(td).filter(f => /TEST.*\.csv$/.test(f)).sort()[0];
@@ -40,23 +41,35 @@ function newDrive() {
   d.part = body => { const m = /^--([^\r\n]+)\r\n/.exec(body), b = m[1], parts = body.split('--' + b).filter(x => x.trim() && x.trim() !== '--'); const cut = x => x.replace(/^\r\n/, '').replace(/\r\n$/, ''); return parts.map(x => { const t = cut(x), i = t.indexOf('\r\n\r\n'); return t.slice(i + 4); }); };
   return d;
 }
-const info = (d, id) => { const f = d.files[id], h = d.head(id); return { id, name: f.name, parents: f.parents, mimeType: f.mime, modifiedTime: h.modifiedTime, headRevisionId: h.id }; };
+const info = (d, id) => { const f = d.files[id], h = d.head(id); return { id, name: f.name, parents: f.parents, mimeType: f.mime, modifiedTime: h.modifiedTime, etag: JSON.stringify(h.id), title: f.name, headRevisionId: h.id }; };
 async function session(browser, base, d, opts) {
   opts = opts || {};
   const ctx = await browser.newContext({ acceptDownloads: true }), p = await ctx.newPage(), seen = { errors: [], dialogs: [], downloads: 0 };
   p.on('pageerror', e => seen.errors.push(e.message)); p.on('download', () => seen.downloads++);
-  p.on('dialog', dlg => { seen.dialogs.push(dlg.message()); if (dlg.type() === 'prompt' && opts.promptAnswer) dlg.accept(opts.promptAnswer); else if (dlg.type() === 'confirm' && opts.acceptConfirm) { if (/^You have unsaved changes/.test(dlg.message()) && dlg.press) dlg.press('go'); else dlg.accept(); } else dlg.dismiss(); });      /* "You have unsaved changes" is a choice now: "Continue without saving" is what the old OK meant */
+  p.on('dialog', dlg => {
+    seen.dialogs.push(dlg.message());
+    const title = dlg.title?.();
+    if (opts.handleDriveSaveDialog && title === 'Google Drive save') return;
+    if (opts.newSeason && title === 'Unsaved changes') return dlg.press('go');
+    if (opts.newSeason && title === 'New season') return dlg.accept('2027-28');
+    if (opts.discardOnOpen && title === 'Discard unsaved changes?') return dlg.accept();
+    return dlg.dismiss();
+  });
   await p.route(/accounts\.google\.com|apis\.google\.com|googleapis\.com/, async r => {
     const u = r.request().url(), method = r.request().method(), json = o => r.fulfill({ contentType: 'application/json', body: JSON.stringify(o) });
     if (/gsi\/client/.test(u)) return r.fulfill({ contentType: 'application/javascript', body: GSI });
     if (/api\.js/.test(u)) return r.fulfill({ contentType: 'application/javascript', body: GAPI });
     d.calls.push(method + ' ' + u.replace(/^https:\/\/[^/]+/, ''));
     let m;
+    if (d.refuseUpload && method === 'POST' && /upload\/drive\/v3\/files\?/.test(u)) {
+      return r.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ error: { code: 403, message: 'The app has no access to that folder' } }) });
+    }
     if (method === 'POST' && /upload\/drive\/v3\/files\?/.test(u)) { const [meta, text] = d.part(r.request().postData()), id = 'N' + d.next++, j = JSON.parse(meta); d.put(id, j.name, text, j.parents); return json({ id, name: j.name, parents: j.parents, headRevisionId: 'R1' }); }
-    if (method === 'PATCH' && (m = /upload\/drive\/v3\/files\/([A-Za-z0-9]+)\?/.exec(u))) {
-      if (d.failPatch) { d.failPatch = false; return r.fulfill({ status: 503, contentType: 'application/json', body: '{"error":{"message":"Backend Error"}}' }); }      // N9 point 9: Google is busy once; nothing is written
+    if (method === 'PUT' && (m = /upload\/drive\/v2\/files\/([A-Za-z0-9]+)\?/.exec(u))) {
+      if (d.failPatch) { d.failPatch = false; return r.fulfill({ status: 429, contentType: 'application/json', body: '{"error":{"message":"Backend Error"}}' }); }      // N9 point 9: Google is busy once; nothing is written
       if (d.beforePatch) { const h = d.beforePatch; d.beforePatch = null; h(m[1]); }
-      const [meta, text] = d.part(r.request().postData()), f = d.files[m[1]]; f.name = JSON.parse(meta).name; d.rev(m[1], text); return json(info(d, m[1]));
+      if (r.request().headers()['if-match'] !== JSON.stringify(d.head(m[1]).id)) return r.fulfill({ status: 412, body: '{}' });
+      const [meta, text] = d.part(r.request().postData()), f = d.files[m[1]]; f.name = JSON.parse(meta).title; d.rev(m[1], text); return json(info(d, m[1]));
     }
     if ((m = /files\/([A-Za-z0-9]+)\/revisions\/([A-Za-z0-9]+)(\?|$)/.exec(u))) {
       const rv = d.files[m[1]].revs.find(x => x.id === m[2]);
@@ -69,7 +82,7 @@ async function session(browser, base, d, opts) {
   });
   await p.goto(base); return { p, seen, ctx };
 }
-const openF = async (p, ids) => { await p.evaluate(x => { window.__pick = x.map(i => ({ id: i, name: i, mimeType: 'x' })); }, ids); await p.click('#splashDrive'); await p.waitForFunction(() => /\d+ active/.test(document.getElementById('status').textContent), null, { timeout: 8000 }); };
+const openF = async (p, ids) => { await p.evaluate(x => { window.__pick = x.map(i => ({ id: i, name: i, mimeType: 'x' })); }, ids); await p.click('#splashDrive'); await p.waitForFunction(() => App.driveSave.active() && /\d+ active/.test(document.getElementById('status').textContent), null, { timeout: 8000 }); };
 const save = async p => { await p.evaluate(() => App.testFiles().length ? 0 : 0); await p.evaluate(() => { document.getElementById('btnSeasonSave').click(); }); if (await p.evaluate(() => App.testFiles().length)) await p.evaluate(() => { document.getElementById('btnSeasonSave').click(); }); };
 // A save that finds someone else's changes on Drive shows the merge screen (the same one as File > Merge a data file); this presses through it.
 const applyMerge = async (p, pick) => { await p.waitForSelector('#mergeDlg[open]', { timeout: 8000 }); if (await p.locator('#mergeDlg [data-mg="next"]').count()) { await p.click('#mergeDlg [data-mg="next"]'); await p.check('#mergeDlg input[type=radio][value="' + (pick || 'mine') + '"]'); await p.click('#mgNext'); } await p.click('#mergeDlg [data-mg="apply"]'); };
@@ -86,11 +99,11 @@ const kids = p => p.evaluate(() => Object.keys(App.season.roster.people).slice(0
 
   await test('one file in place is the default (plan item 1): a save updates the opened file and creates no new one', async () => {
     const d = fresh(), { p, seen, ctx } = await prep(d); const k = await kids(p); await mark(p, '2026-10-28', k[0], 'h'); await save(p); await settle(p);
-    assert(!d.calls.some(c => /^POST/.test(c)), d.calls.join('\n')); assert.strictEqual(d.calls.filter(c => /^PATCH .*upload/.test(c)).length, 1); assert.deepStrictEqual(seen.errors, []); await ctx.close();
+    assert(!d.calls.some(c => /^POST/.test(c)), d.calls.join('\n')); assert.strictEqual(d.calls.filter(c => /^PUT .*upload/.test(c)).length, 1); assert.deepStrictEqual(seen.errors, []); await ctx.close();
   });
-  await test('in place, nobody else: the opened file is updated (one PATCH, no new file), keeps its name, and the first save pins a version', async () => {
+  await test('in place, nobody else: the opened file is updated (one PUT, no new file), keeps its name, and the first save pins a version', async () => {
     const d = fresh(), { p, seen, ctx } = await prep(d); await inplace(p); const k = await kids(p); await mark(p, '2026-10-28', k[0], 'h'); await save(p); await settle(p);
-    assert(!d.calls.some(c => /^POST/.test(c)), d.calls.join('\n')); assert.strictEqual(d.calls.filter(c => /^PATCH .*upload/.test(c)).length, 1);
+    assert(!d.calls.some(c => /^POST/.test(c)), d.calls.join('\n')); assert.strictEqual(d.calls.filter(c => /^PUT .*upload/.test(c)).length, 1);
     assert.strictEqual(d.files.F1.revs.length, 2, 'the old content is still there as a revision'); assert.strictEqual(d.files.F1.revs[0].text, ORIG);
     assert.strictEqual(d.files.F1.name, DATA, 'the file keeps the name it was opened with');
     assert(JSON.parse(d.text('F1')).attendance['2026-10-28'][k[0]].h === 1, 'the new content is the file');
@@ -109,21 +122,91 @@ const kids = p => p.evaluate(() => Object.keys(App.season.roster.people).slice(0
     await p.fill('#optKeepName', 'Season File'); await p.press('#optKeepName', 'Tab'); await p.waitForTimeout(200);
     assert.strictEqual(await p.evaluate(() => App.driveKeepName.get()), 'Season File.json'); assert.strictEqual(await p.evaluate(() => App.season.config.driveKeepName), 'Season File.json'); await ctx.close();
   });
-  await test('someone else saved since this copy opened: their changes and ours are merged into the one file, and this screen shows both', async () => {
+  await test('a merged refresh shows both sets of changes and confirms the in-place Drive save', async () => {
     const d = fresh(), { p, seen, ctx } = await prep(d); await inplace(p); const k = await kids(p), theirs = JSON.parse(ORIG);
     theirs.attendance = theirs.attendance || {}; theirs.attendance['2026-10-28'] = theirs.attendance['2026-10-28'] || {}; theirs.attendance['2026-10-28'][k[2]] = { a: 1, x: 1 }; d.rev('F1', JSON.stringify(theirs));
     await mark(p, '2026-10-28', k[0], 'h'); await save(p); await p.waitForSelector('#mergeDlg[open]'); assert.strictEqual(JSON.parse(d.text('F1')).attendance['2026-10-28'][k[0]], undefined, 'nothing is written to Drive before the screen is accepted');
     const shown = await p.$eval('#mergeDlg', e => e.textContent); assert(/Someone else saved this file on Google Drive/.test(shown) && /Save to Drive/.test(shown) && /Added \d+/.test(shown), shown.slice(0, 200));
-    await applyMerge(p); await settle(p); await p.waitForTimeout(500);
+    await applyMerge(p); await p.waitForSelector('#saveReceipt');
     const file = JSON.parse(d.text('F1')); assert.strictEqual(file.attendance['2026-10-28'][k[0]].h, 1, 'ours'); assert.deepStrictEqual(file.attendance['2026-10-28'][k[2]], { a: 1, x: 1 }, 'theirs');
     assert(/^Merged/.test(file.history.at(-1).label), file.history.at(-1).label);
+    assert.match(await p.textContent('#saveReceiptText'), /Saved to Google Drive.*one file updated.*others’ changes merged.*0 unsaved/);
+    assert(!(await p.isVisible('#checkSavedCopy')));
     assert.deepStrictEqual(await p.evaluate(i => App.season.attendance['2026-10-28'][i], k[2]), { a: 1, x: 1 }, 'this screen shows their mark too'); assert(d.files.F1.revs.length >= 3, 'their revision is kept');
     assert.deepStrictEqual(seen.errors, []); await ctx.close();
   });
+  await test('a Drive 403 and cancelled folder picker download one copy and offer a check after Close', async () => {
+    const d = fresh(), { p, seen, ctx } = await prep(d, { handleDriveSaveDialog: true });
+    try {
+      await p.evaluate(() => { App.driveStyle.set('dated'); delete window.__folder; });
+      const picksBefore = await p.evaluate(() => window.__dlgOpenAtPick.length);
+      d.refuseUpload = true;
+      const [id] = await kids(p);
+      await mark(p, '2026-10-28', id, 'h');
+      const [download] = await Promise.all([p.waitForEvent('download'), (async () => {
+        await p.click('#btnSeasonSave');
+        if (await p.evaluate(() => App.testFiles().length)) await p.click('#btnSeasonSave');
+      })()]);
+      const bytes = fs.readFileSync(await download.path());
+      await p.waitForSelector('#ask[open] [data-ask="again"]');
+      assert.strictEqual(d.calls.filter(c => /^POST .*upload/.test(c)).length, 1);
+      assert.strictEqual(await p.evaluate(() => window.__dlgOpenAtPick.length), picksBefore + 1);
+      assert(!(await p.isVisible('#saveReceipt')));
+      await p.click('#ask [data-ask="close"]');
+      await p.waitForSelector('#checkSavedCopy');
+      assert.match(await p.textContent('#saveReceiptText'), /Not saved to Google Drive.*Drive refused the folder/);
+      assert.strictEqual(JSON.parse(bytes).attendance['2026-10-28'][id].h, 1);
+      const [chooser] = await Promise.all([p.waitForEvent('filechooser'), p.click('#checkSavedCopy')]);
+      await chooser.setFiles({ name: 'TEST-copy.json', mimeType: 'application/json', buffer: bytes });
+      await p.waitForFunction(() => /Same count as the save/.test(document.getElementById('saveReceiptText').textContent));
+      assert.strictEqual(await p.evaluate(() => App.dirty()), true);
+      assert.strictEqual(seen.downloads, 1);
+      assert.strictEqual(d.text('F1'), ORIG);
+      assert.strictEqual(d.files.N1, undefined);
+      assert.deepStrictEqual(seen.errors, []);
+    } finally { await ctx.close(); }
+  });
+
+  for (const refused of [false, true]) {
+    await test(refused ? 'automatic Drive folder refusal waits without a receipt' : 'automatic in-place Drive success saves without a receipt', async () => {
+      const d = fresh(), { p, seen, ctx } = await prep(d);
+      try {
+        const [id] = await kids(p);
+        if (refused) {
+          d.refuseUpload = true;
+          await p.evaluate(() => App.driveStyle.set('dated'));
+        } else {
+          await inplace(p);
+        }
+        const picksBefore = await p.evaluate(() => window.__dlgOpenAtPick.length);
+        const dialogsBefore = seen.dialogs.length;
+        await mark(p, '2026-10-28', id, 'h');
+        await p.evaluate(() => App.autosave.set(true, 0.02));
+        if (refused) {
+          await p.waitForFunction(() => App.driveSave.waiting()?.kind === 'folder');
+          assert.match(await p.textContent('#driveStatus'), /auto-save is waiting for a folder/);
+          assert(d.calls.some(c => /^POST .*upload/.test(c)));
+          assert.strictEqual(await p.evaluate(() => App.dirty()), true);
+        } else {
+          await p.waitForFunction(() => /Auto-saved \d\d:\d\d/.test(document.getElementById('autoStatus').textContent));
+          assert.strictEqual(JSON.parse(d.text('F1')).attendance['2026-10-28'][id].h, 1);
+          assert.strictEqual(await p.evaluate(() => App.dirty()), false);
+        }
+        assert(!(await p.isVisible('#saveReceipt')));
+        assert.strictEqual(await p.evaluate(() => window.__dlgOpenAtPick.length), picksBefore);
+        assert.strictEqual(seen.dialogs.length, dialogsBefore);
+        assert.strictEqual(seen.downloads, 0);
+        assert.deepStrictEqual(seen.errors, []);
+      } finally { await ctx.close(); }
+    });
+  }
+
   await test('a save fails (busy), someone else saves, then saving again merges: the merge screen shows both and their revision is kept', async () => {
     // Try again is the same save as pressing Save again, so this presses Save again after the failure.
     const d = fresh(), { p, seen, ctx } = await prep(d); await inplace(p); const k = await kids(p), theirs = JSON.parse(ORIG);
-    d.failPatch = true; await mark(p, '2026-10-28', k[0], 'h'); await save(p); await p.waitForTimeout(800);
+    d.failPatch = true; await mark(p, '2026-10-28', k[0], 'h');
+    const [download] = await Promise.all([p.waitForEvent('download'), save(p)]);
+    await download.path();
     assert.strictEqual(JSON.parse(d.text('F1')).attendance?.['2026-10-28']?.[k[0]], undefined, 'the busy save wrote nothing to Drive');
     assert.strictEqual(seen.downloads, 1, 'one copy downloaded on the failure');
     theirs.attendance = theirs.attendance || {}; theirs.attendance['2026-10-28'] = theirs.attendance['2026-10-28'] || {}; theirs.attendance['2026-10-28'][k[2]] = { a: 1, x: 1 }; d.rev('F1', JSON.stringify(theirs));
@@ -133,7 +216,7 @@ const kids = p => p.evaluate(() => Object.keys(App.season.roster.people).slice(0
     const file = JSON.parse(d.text('F1')); assert.strictEqual(file.attendance['2026-10-28'][k[0]].h, 1, 'ours'); assert.deepStrictEqual(file.attendance['2026-10-28'][k[2]], { a: 1, x: 1 }, 'theirs, never overwritten');
     assert(d.files.F1.revs.length >= 3, 'their revision is kept'); assert.deepStrictEqual(seen.errors, []); await ctx.close();
   });
-  await test('someone saves in the gap between the check and the write: the next look at the revisions finds it and merges again, and their revision is never lost', async () => {
+  await test('someone saves in the gap between the check and the write: the conditional write fails and merges again, and their revision is never lost', async () => {
     const d = fresh(), { p, seen, ctx } = await prep(d); await inplace(p); const k = await kids(p), theirs = JSON.parse(ORIG);
     theirs.attendance = theirs.attendance || {}; theirs.attendance['2026-10-28'] = theirs.attendance['2026-10-28'] || {}; theirs.attendance['2026-10-28'][k[2]] = { a: 1 };
     d.beforePatch = id => d.rev(id, JSON.stringify(theirs));
@@ -141,6 +224,44 @@ const kids = p => p.evaluate(() => Object.keys(App.season.roster.people).slice(0
     const file = JSON.parse(d.text('F1')); assert.strictEqual(file.attendance['2026-10-28'][k[0]].h, 1); assert.deepStrictEqual(file.attendance['2026-10-28'][k[2]], { a: 1 }, 'the one who saved in the gap still has their change');
     assert(d.files.F1.revs.some(r => !((JSON.parse(r.text).attendance || {})['2026-10-28'] || {})[k[0]]) && d.files.F1.revs.some(r => ((JSON.parse(r.text).attendance || {})['2026-10-28'] || {})[k[2]]), 'their revision is still in the list');
     assert.deepStrictEqual(seen.errors, []); await ctx.close();
+  });
+  await test('a calendar conflict arriving during autosave can be reviewed, exported and saved', async () => {
+    const d = fresh(), date = '2040-09-05', base = JSON.parse(ORIG);
+    base.calendar.push({ Date: date, Type: 'Club night', Quarter: 'Q4' });
+    d.put('F1', DATA, JSON.stringify(base));
+    const { p, ctx } = await prep(d);
+    const [child] = await kids(p);
+    await p.evaluate(day => App.commitScope(() => {
+      App.calendar.splice(App.calendar.findIndex(row => row.Date === day), 1);
+      App.importChanged('Edit calendar');
+    }), date);
+    d.beforePatch = id => {
+      const head = JSON.parse(d.text(id));
+      head.attendance[date] = { [child]: { a: 1 } };
+      d.rev(id, JSON.stringify(head));
+    };
+    assert.equal(await p.evaluate(() => App.saveNow({ auto: true })), false);
+    assert.equal(d.files.F1.revs.length, 2);
+    const calls = d.calls.length;
+    assert.equal(await p.evaluate(() => App.saveNow({ auto: true })), false);
+    assert.equal(d.calls.length, calls);
+    await p.click('#driveCalendarReview');
+    await applyMerge(p);
+    await p.waitForSelector('#calendarReview[open]');
+    assert.equal(await p.isDisabled('#calendarReview [data-apply]'), true);
+    const download = p.waitForEvent('download');
+    await p.click('#calendarReview [data-export]');
+    await download;
+    assert.equal(await p.isVisible('#calendarReview'), true);
+    assert.equal(d.files.F1.revs.length, 2);
+    for (const select of await p.locator('#calendarReview select').all()) await select.selectOption('other');
+    await p.click('#calendarReview [data-apply]');
+    await settle(p);
+    const saved = JSON.parse(d.text('F1'));
+    assert.equal(d.files.F1.revs.length, 3);
+    assert(saved.calendar.some(row => row.Date === date));
+    assert.deepEqual(saved.attendance[date][child], { a: 1 });
+    await ctx.close();
   });
   const clash = async (pick, cancel) => {
     const d = fresh(), { p, seen, ctx } = await prep(d); await inplace(p); const k = await kids(p), theirs = JSON.parse(ORIG);
@@ -160,21 +281,22 @@ const kids = p => p.evaluate(() => Object.keys(App.season.roster.people).slice(0
     const { d, seen, ctx, k } = await clash('mine', true); assert.strictEqual(JSON.parse(d.text('F1')).progress[k[0]].HG['R.1'], '2026-10-03', 'Drive’s file is as the other person left it'); assert(seen.dialogs.some(m => /cancelled/.test(m)), seen.dialogs.join(' | ')); await ctx.close();
   });
   await test('a new season never overwrites last year\'s file: its first save is a new file, which then becomes the one kept up to date', async () => {
-    const d = fresh(), { p, seen, ctx } = await prep(d, { promptAnswer: '2027-28', acceptConfirm: true }); await p.evaluate(() => document.querySelector('.tabs button[data-tab="options"]').click()); await p.waitForTimeout(300); const pre = await p.evaluate(() => ({ btns: document.querySelectorAll('#btnNewSeason').length, vis: !!(document.querySelector('#btnNewSeason') && document.querySelector('#btnNewSeason').offsetParent), tab: document.querySelector('.tabs button[data-tab="options"]').className, dlg: document.getElementById('dlg').open, status: document.getElementById('status').textContent.slice(0, 80) })); await p.click('#btnNewSeason'); await p.waitForTimeout(300);
+    const d = fresh(), { p, seen, ctx } = await prep(d, { newSeason: true }); await p.evaluate(() => document.querySelector('.tabs button[data-tab="options"]').click()); await p.waitForTimeout(300); const pre = await p.evaluate(() => ({ btns: document.querySelectorAll('#btnNewSeason').length, vis: !!(document.querySelector('#btnNewSeason') && document.querySelector('#btnNewSeason').offsetParent), tab: document.querySelector('.tabs button[data-tab="options"]').className, dlg: document.getElementById('dlg').open, status: document.getElementById('status').textContent.slice(0, 80) })); await p.click('#btnNewSeason'); await p.waitForFunction(() => App.season.year === '2027-28', null, { timeout: 8000 });
     assert.strictEqual(await p.evaluate(() => App.season.year), '2027-28', 'new season year (' + JSON.stringify(pre) + '): ' + JSON.stringify(seen.dialogs) + ' now ' + await p.evaluate(() => App.season.year + ' dirty=' + App.dirty()) + ' errors ' + JSON.stringify(seen.errors).slice(0, 400)); await save(p); await settle(p);
     assert.strictEqual(d.files.F1.revs.length, 1, 'last year\'s file was not touched: calls ' + JSON.stringify(d.calls) + ' status ' + await p.textContent('#driveStatus')); assert.strictEqual(d.files.F1.revs[0].text, ORIG); assert(d.files.N1 && JSON.parse(d.text('N1')).year === '2027-28', 'a new file holds the new season');
     await p.evaluate(() => { Season.setMark(App.season, '2027-09-08', Object.keys(App.season.roster.people)[0], 'a', 1); App.commitScope(() => App.changed()); }); await save(p); await p.waitForTimeout(500);
     assert.strictEqual(d.files.N1 && d.files.N1.revs.length, 2, 'the second save updates that new file: calls ' + JSON.stringify(d.calls) + ' files ' + Object.keys(d.files).join(',')); assert.strictEqual(d.files.F1.revs.length, 1, 'F1 again'); assert.deepStrictEqual(seen.errors, []); await ctx.close();
   });
   await test('a data file opened from the computer is never saved over a Drive file: it makes a new one', async () => {
-    const d = fresh(), s = await session(browser, base, d, { acceptConfirm: true }); await openF(s.p, ['F1', 'F2']);      // F1 was opened from Drive; then a different file is opened from the computer
+    const d = fresh(), s = await session(browser, base, d, { discardOnOpen: true }); await openF(s.p, ['F1', 'F2']);      // F1 was opened from Drive; then a different file is opened from the computer
     await inplace(s.p); const other = JSON.parse(ORIG); other.year = '2025-26'; fs.writeFileSync(path.join(require('os').tmpdir(), 'awana-2025-26-TEST-20250101-000000.json'), JSON.stringify(other));
     await s.p.setInputFiles('#fileAny', [path.join(require('os').tmpdir(), 'awana-2025-26-TEST-20250101-000000.json')]); await s.p.waitForFunction(() => App.season && App.season.year === '2025-26', null, { timeout: 8000 }); const k = await kids(s.p); await mark(s.p, '2026-10-28', k[0], 'h'); await save(s.p); await settle(s.p);
-    assert(d.calls.some(c => /^POST/.test(c)) && !d.calls.some(c => /^PATCH .*upload/.test(c))); assert.strictEqual(d.files.F1.revs.length, 1, 'the Drive file the app had opened earlier was not written'); await s.ctx.close();
+    assert(d.calls.some(c => /^POST/.test(c)) && !d.calls.some(c => /^PUT .*upload/.test(c))); assert.strictEqual(d.files.F1.revs.length, 1, 'the Drive file the app had opened earlier was not written'); await s.ctx.close();
   });
   await test('opening a second data file after the first means the first is no longer the file this season belongs to', async () => {
-    const d = fresh(); d.put('F3', 'awana-2026-27-TEST-20261001-000000.json', ORIG); const { p, ctx } = await prep(d); await inplace(p);
-    await p.evaluate(() => { window.__pick = [{ id: 'F3', name: 'z', mimeType: 'x' }]; }); await p.evaluate(() => { document.getElementById('importMenuBtn').click(); }); await p.click('[data-sm="drive"]'); await p.waitForTimeout(800);
+    const d = fresh(); d.put('F3', 'awana-2026-27-TEST-20261001-000000.json', ORIG); const { p, ctx } = await prep(d, { discardOnOpen: true }); await inplace(p);
+    await p.evaluate(() => { window.__pick = [{ id: 'F3', name: 'z', mimeType: 'x' }]; }); await p.evaluate(() => { document.getElementById('importMenuBtn').click(); }); await p.click('[data-sm="drive"]');
+    await p.waitForFunction(() => JSON.parse(localStorage.getItem('awana-drive-last'))?.id === 'F3', null, { timeout: 8000 });
     const k = await kids(p); await mark(p, '2026-10-28', k[0], 'h'); await save(p); await p.waitForTimeout(600);
     assert.strictEqual(d.files.F1.revs.length, 1, 'the first file was not written'); assert.strictEqual(d.files.F3.revs.length, 2, 'the file that is open was updated'); await ctx.close();
   });
@@ -256,6 +378,7 @@ const kids = p => p.evaluate(() => Object.keys(App.season.roster.people).slice(0
     assert(await p.$eval('#saveMenuBtn', e => getComputedStyle(e).backgroundColor !== getComputedStyle(document.body).backgroundColor), 'the arrow is part of the button');
     await p.waitForTimeout(2200); const back = await color(); assert(!back.saved && back.b > back.g, 'faded back to blue: ' + JSON.stringify(back));
     await p.evaluate(() => { App.driveStyle.set('dated'); }); await mark(p, '2026-10-28', k[1], 'h'); await save(p); await p.waitForTimeout(500); assert((await color()).saved, 'a dated Drive save turns it green too');
+    assert.match(await p.textContent('#saveReceiptText'), /Saved to Google Drive.*new dated file/);
     await p.evaluate(() => { document.getElementById('saveMenuBtn').click(); }); await p.click('[data-sm="local"]'); await p.waitForTimeout(2200); assert(!(await color()).saved); await ctx.close();
   });
   await test('one Import button follows the save default: this computer\'s file picker normally, Google\'s picker while saving to Drive is on; the arrow picks either for one import', async () => {
@@ -293,15 +416,15 @@ const kids = p => p.evaluate(() => Object.keys(App.season.roster.people).slice(0
     await p.route(/\/index\.html/, async r => { const res = await r.fetch(); let body = await res.text(); if (offer) body = body.replace(/(name="app-version" content=")[^"]*/, '$19.9.9'); await r.fulfill({ response: res, body }); });
     await mark(p, '2026-10-28', k[0], 'h'); offer = true; await p.evaluate(() => App.updates.check()); await p.waitForSelector('#updateBar:not([hidden])');
     const nav = p.waitForNavigation({ timeout: 10000 }); await p.click('#updateNow'); await nav; await p.waitForFunction(() => App.season && document.querySelector('meta[name="app-version"]').content === '9.9.9', null, { timeout: 10000 }); await p.waitForTimeout(600);
-    assert(d.calls.some(c => /^PATCH .*upload/.test(c)) && !d.calls.some(c => /^POST/.test(c)), 'the unsaved mark was saved into the Drive file first: ' + d.calls.filter(c => /^(PATCH|POST)/.test(c)).join(' | ')); assert.strictEqual(JSON.parse(d.text('F1')).attendance['2026-10-28'][k[0]].h, 1);
+    assert(d.calls.some(c => /^PUT .*upload/.test(c)) && !d.calls.some(c => /^POST/.test(c)), 'the unsaved mark was saved into the Drive file first: ' + d.calls.filter(c => /^(PUT|POST)/.test(c)).join(' | ')); assert.strictEqual(JSON.parse(d.text('F1')).attendance['2026-10-28'][k[0]].h, 1);
     const st = await p.evaluate(() => [App.driveInfo().save, App.driveStyle.get(), App.dirty()]); assert.deepStrictEqual(st, [true, 'inplace', false], 'saving still goes to Drive, in place, and nothing is unsaved: ' + st.join());
-    const patches = () => d.calls.filter(c => /^PATCH .*upload/.test(c)).length, before = patches(); await mark(p, '2026-10-28', k[1], 'h'); await save(p); await p.waitForTimeout(900);
+    const patches = () => d.calls.filter(c => /^PUT .*upload/.test(c)).length, before = patches(); await mark(p, '2026-10-28', k[1], 'h'); await save(p); await p.waitForTimeout(900);
     assert.strictEqual(patches(), before + 1, 'the next save updated the same Drive file'); assert(!d.calls.some(c => /^POST/.test(c)), 'and did not make a new one'); assert.strictEqual(JSON.parse(d.text('F1')).attendance['2026-10-28'][k[1]].h, 1); await ctx.close();
   });
   await test('a copy cannot save over a Drive file from a newer format (R17: an older copy meeting a version 6 file takes this same path)', async () => {
     const d = fresh(), { p, seen, ctx } = await prep(d); await inplace(p); const k = await kids(p), newer = JSON.parse(ORIG); newer.version = 99; d.rev('F1', JSON.stringify(newer)); const head = d.text('F1');
     await mark(p, '2026-10-28', k[0], 'h'); await save(p); await p.waitForTimeout(1500);
-    assert.strictEqual(d.calls.filter(c => /^PATCH .*upload/.test(c)).length, 0, 'nothing was written to Drive: ' + d.calls.join(' | ')); assert.strictEqual(d.text('F1'), head, 'Drive still holds the newer file untouched');
+    assert.strictEqual(d.calls.filter(c => /^PUT .*upload/.test(c)).length, 0, 'nothing was written to Drive: ' + d.calls.join(' | ')); assert.strictEqual(d.text('F1'), head, 'Drive still holds the newer file untouched');
     assert.strictEqual(await p.evaluate(() => App.dirty()), true, 'the open file is still unsaved'); assert(seen.dialogs.some(m => /newer version/.test(m)), 'the person is told why: ' + seen.dialogs.join(' | ')); await ctx.close();
   });
   await test('a Drive save after an import here, while someone else saved attendance: Drive holds their marks and this copy\'s whole export record (R17)', async () => {

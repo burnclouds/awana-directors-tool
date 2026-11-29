@@ -1,9 +1,10 @@
-// N9 point 1 (point 5 folded in): what is in the committed deploy/ folder is checked, not just dev. Only app files go out; the try/ folder holds only invented TEST club files; no secret reaches the public site.
+// N9 point 1, N73 and N89: check the live and playtest trees for missing assets, stray files, non-TEST demo data, and secrets.
 // The Drive client ID and API key in drive-config.js are public by design (browser keys, restricted by referrer in Google's console): they are not secrets.
 // Planted problems are only ever written to temporary copies, never to the repo. Invented data only. Usage: node test/deploy-contents.test.js
 const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path');
+const { spawnSync } = require('child_process');
 let passed = 0, failed = 0;
-function test(name, fn) { try { fn(); passed++; console.log('  ok   ' + name); } catch (e) { failed++; console.log('  FAIL ' + name + '\n       ' + String(e.message).split('\n')[0]); } }
+function test(name, fn) { try { const r = fn(); passed++; console.log('  ' + (r === 'skip' ? 'skip ' : 'ok   ') + name); } catch (e) { failed++; console.log('  FAIL ' + name + '\n       ' + String(e.message).split('\n')[0]); } }
 const TEXT = /\.(js|html|css|json|csv|svg|md|txt)$/i;
 const walk = (dir, rel = '') => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(dir, e.name), path.join(rel, e.name)) : [path.join(rel, e.name)]);
 const EMAIL = /[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[a-z]{2,})/gi, PHONE = /(?<!\d)(\d{3})[-. ](\d{3})[-. ](\d{4})(?!\d)/g;
@@ -33,22 +34,258 @@ function problems(app) {
   if (fs.existsSync(sw) && /__RELEASE__|__SHELL__/.test(fs.readFileSync(sw, 'utf8'))) out.push('sw.js has an unstamped placeholder (__RELEASE__ or __SHELL__)');
   return out;
 }
-const real = path.join(__dirname, '..', '..', '..', 'deploy', 'app');
-test('the committed deploy/ folder is clean', () => { assert(fs.existsSync(real), 'no deploy/app folder'); assert.deepStrictEqual(problems(real), []); });
 
-// Invented phone shape: NNN-555-01xx (the exchange is 555, the last four digits 01xx).
-// Each planted case copies deploy/app to a temporary folder and adds one problem; the check must name it.
-const copyTo = dir => { fs.cpSync(real, dir, { recursive: true }); return dir; };
-const planted = (label, plant, expect) => test('a planted ' + label + ' is caught', () => {
-  const tmp = copyTo(fs.mkdtempSync(path.join(os.tmpdir(), 'deploy-contents-')));
-  try { plant(tmp); const p = problems(tmp); assert(p.some(x => x.includes(expect)), 'not reported; got: ' + (p.join(' | ') || 'nothing')); }
-  finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+function missing(app) {
+  const required = new Set(['manifest.json', 'try/manifest.json']);
+  const isFile = file => fs.statSync(path.join(app, file), { throwIfNoEntry: false })?.isFile();
+  const read = file => isFile(file) ? fs.readFileSync(path.join(app, file), 'utf8') : undefined;
+
+  const manifest = read('manifest.json');
+  if (manifest !== undefined) {
+    for (const { src } of JSON.parse(manifest).icons || []) required.add(src);
+  }
+  for (const [link] of (read('index.html') || '').matchAll(/<link\b[^>]*>/gi)) {
+    const rel = link.match(/\srel\s*=\s*["'](manifest|apple-touch-icon)["']/i);
+    const href = link.match(/\shref\s*=\s*["']([^"']+)["']/i);
+    if (rel && href) required.add(href[1]);
+  }
+  const shell = (read('sw.js') || '').match(/^\s*const SHELL\s*=\s*(\[.*\]);\s*$/m);
+  if (shell) {
+    for (const file of JSON.parse(shell[1])) required.add(file);
+  }
+  const demo = read('try/manifest.json');
+  if (demo !== undefined) {
+    const entries = JSON.parse(demo);
+    for (const key of ['data', 'export', 'import']) {
+      if (entries[key]) required.add('try/' + entries[key]);
+    }
+  }
+  return [...required].filter(file => !isFile(file)).map(file => 'missing ' + file);
+}
+
+const override = process.env.DEPLOY_CONTENTS_ROOT;
+const channel = process.env.DEPLOY_CONTENTS_CHANNEL;
+const root = override ?? path.join(__dirname, '..', '..', '..', 'deploy');
+const liveName = 'the committed deploy/ folder is clean';
+const playtestName = 'the committed deploy/playtest folder is clean';
+
+function isDirectory(dir) {
+  return fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory();
+}
+
+function checkDeploy(root) {
+  const liveApp = path.join(root, 'app');
+  const playtest = path.join(root, 'playtest');
+  const playtestApp = path.join(playtest, 'app');
+  return {
+    live: isDirectory(liveApp) ? [...problems(liveApp), ...missing(liveApp)] : ['no deploy/app folder'],
+    playtest: !fs.existsSync(playtest) ? 'absent' :
+      isDirectory(playtestApp) ? [...problems(playtestApp), ...missing(playtestApp)] : ['deploy/playtest has no app folder'],
+  };
+}
+
+const checks = checkDeploy(root);
+test(liveName, () => {
+  assert(channel === undefined || (channel === 'playtest' && override !== undefined),
+    'live: invalid DEPLOY_CONTENTS_CHANNEL');
+  if (channel === 'playtest' && !fs.lstatSync(path.join(root, 'app'), { throwIfNoEntry: false })) {
+    const entries = fs.readdirSync(root);
+    const playtest = path.join(root, 'playtest');
+    if (entries.length === 1 && entries[0] === 'playtest' &&
+        fs.lstatSync(playtest, { throwIfNoEntry: false })?.isDirectory() &&
+        fs.lstatSync(path.join(playtest, 'app'), { throwIfNoEntry: false })?.isDirectory()) return 'skip';
+  }
+  assert(checks.live.length === 0, 'live: ' + checks.live.join(' | '));
 });
-planted('stray file in the app folder', d => fs.writeFileSync(path.join(d, 'notes.txt'), 'x'), 'not an app file outside try/: notes.txt');
-planted('json in try/ without TEST in its name', d => { fs.mkdirSync(path.join(d, 'try'), { recursive: true }); fs.writeFileSync(path.join(d, 'try', 'club.json'), JSON.stringify({ fake: true })); }, 'not a TEST file in try/');
-planted('TEST json without the fake flag', d => { fs.mkdirSync(path.join(d, 'try'), { recursive: true }); fs.writeFileSync(path.join(d, 'try', 'x-TEST.json'), JSON.stringify({ people: [] })); }, 'not marked fake');
-planted('e-mail outside the invented domains', d => { fs.mkdirSync(path.join(d, 'try'), { recursive: true }); fs.writeFileSync(path.join(d, 'try', 'x-TEST.csv'), 'Email\nsomeone@realmail.test\n'); }, 'e-mail outside the invented domains');
-planted('phone number outside 555-01xx', d => { fs.mkdirSync(path.join(d, 'try'), { recursive: true }); fs.writeFileSync(path.join(d, 'try', 'x-TEST.csv'), 'Phone\n614-867-5309\n'); }, 'phone-shaped number outside 555-01xx');
-planted('secret in drive-config.js', d => fs.appendFileSync(path.join(d, 'drive-config.js'), '\n// client_secret: placeholder\n'), 'holds a secret');
-planted('unstamped service worker', d => fs.writeFileSync(path.join(d, 'sw.js'), "const RELEASE = '__RELEASE__';\n"), 'unstamped placeholder');
+test(playtestName, () => {
+  if (checks.playtest === 'absent') return 'skip';
+  assert(checks.playtest.length === 0, 'playtest: ' + checks.playtest.join(' | '));
+});
+
+if (override === undefined && channel === undefined) {
+  const liveApp = path.join(root, 'app');
+  const playtestApp = path.join(root, 'playtest', 'app');
+
+  function withTempDeploy(run, copyApps = false, copyPlaytest = copyApps) {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'deploy-contents-'));
+    try {
+      if (copyApps) {
+        fs.cpSync(liveApp, path.join(tmp, 'app'), { recursive: true });
+      }
+      if (copyPlaytest) {
+        fs.cpSync(isDirectory(playtestApp) ? playtestApp : liveApp, path.join(tmp, 'playtest', 'app'), { recursive: true });
+      }
+      run(tmp);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  }
+
+  function writeDemo(app, file, contents) {
+    const dir = path.join(app, 'try');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, file), contents);
+  }
+
+  function planted(label, plant, expected) {
+    for (const channel of ['live', 'playtest']) {
+      test(channel + ': a planted ' + label + ' is caught', () => withTempDeploy(tmp => {
+        const app = channel === 'live' ? path.join(tmp, 'app') : path.join(tmp, 'playtest', 'app');
+        const other = channel === 'live' ? 'playtest' : 'live';
+        plant(app);
+        const result = checkDeploy(tmp);
+        assert(result[channel] !== 'absent' && result[channel].some(problem => problem.includes(expected)),
+          channel + ': expected ' + expected + '; got ' + JSON.stringify(result[channel]));
+        assert(result[other].length === 0, other + ': expected no problems; got ' + JSON.stringify(result[other]));
+      }, true));
+    }
+  }
+
+  function validate(tmp, status, strict = process.env.AWANA_STRICT_DEPLOY, hint, useRoot = true) {
+    const env = { ...process.env, DEPLOY_CONTENTS_ROOT: tmp };
+    if (strict == null) delete env.AWANA_STRICT_DEPLOY;
+    else env.AWANA_STRICT_DEPLOY = strict;
+    if (!useRoot) delete env.DEPLOY_CONTENTS_ROOT;
+    if (hint === undefined) delete env.DEPLOY_CONTENTS_CHANNEL;
+    else env.DEPLOY_CONTENTS_CHANNEL = hint;
+    const capture = fs.mkdtempSync(path.join(os.tmpdir(), 'deploy-validator-'));
+    const log = path.join(capture, 'validator.log');
+    const fd = fs.openSync(log, 'w');
+    try {
+      const result = spawnSync(process.execPath, [__filename], { env, stdio: ['ignore', fd, fd] });
+      if (result.error) throw result.error;
+      const output = fs.readFileSync(log, 'utf8');
+      assert.strictEqual(result.status, status,
+        'expected exit ' + status + ', got ' + result.status + ': ' + JSON.stringify(output));
+      assert(!output.includes('SKIP: needs real files'), 'validator used the runner skip marker');
+      return output;
+    } finally {
+      fs.closeSync(fd);
+      fs.rmSync(capture, { recursive: true, force: true });
+    }
+  }
+
+  planted('stray file in the app folder', d => fs.writeFileSync(path.join(d, 'notes.txt'), 'x'), 'not an app file outside try/: notes.txt');
+  planted('json in try/ without TEST in its name', d => writeDemo(d, 'club.json', '{"fake":true}'), 'not a TEST file in try/');
+  planted('TEST json without the fake flag', d => writeDemo(d, 'x-TEST.json', '{"people":[]}'), 'not marked fake');
+  planted('e-mail outside the invented domains', d => writeDemo(d, 'x-TEST.csv', 'Email\nsomeone@realmail.test\n'), 'e-mail outside the invented domains');
+  planted('phone number outside 555-01xx', d => writeDemo(d, 'x-TEST.csv', 'Phone\n000-555-0200\n'), 'phone-shaped number outside 555-01xx');
+  planted('secret in drive-config.js', d => fs.appendFileSync(path.join(d, 'drive-config.js'), '\n// client_secret: placeholder\n'), 'holds a secret');
+  planted('unstamped service worker', d => fs.writeFileSync(path.join(d, 'sw.js'), "const RELEASE = '__RELEASE__';\n"), 'unstamped placeholder');
+
+  test('a missing live app fails the live check', () => withTempDeploy(tmp => {
+    const output = validate(tmp, 1);
+    assert(output.includes('  FAIL ' + liveName + '\n       live: no deploy/app folder'), 'missing live app diagnostic');
+  }));
+
+  const liveFailure = '  FAIL ' + liveName;
+  const playtestFailure = '  FAIL ' + playtestName;
+  const liveSkip = '  skip ' + liveName;
+  for (const [label, plant, status, expected] of [
+    ['a clean playtest-only candidate', () => {}, 0, liveSkip],
+    ['broken playtest demo', tmp => writeDemo(path.join(tmp, 'playtest/app'), 'x-TEST.json', '{}'), 1, playtestFailure],
+    ['incomplete playtest app', tmp => fs.rmSync(path.join(tmp, 'playtest/app/manifest.json')), 1, playtestFailure],
+    ['missing playtest app', tmp => fs.rmSync(path.join(tmp, 'playtest/app'), { recursive: true }), 1, liveFailure],
+    ['absent playtest', tmp => fs.rmSync(path.join(tmp, 'playtest'), { recursive: true }), 1, liveFailure],
+    ['invalid live app', tmp => fs.mkdirSync(path.join(tmp, 'app')), 1, 'live: missing manifest.json'],
+    ['stray App directory', tmp => fs.mkdirSync(path.join(tmp, 'App')), 1, liveFailure],
+    ['stray redirect', tmp => fs.writeFileSync(path.join(tmp, 'index.html'), 'TEST'), 1, liveFailure],
+    ['non-directory live entry', tmp => fs.writeFileSync(path.join(tmp, 'app'), 'TEST'), 1, liveFailure],
+    ['dangling live link', tmp => fs.symlinkSync('missing', path.join(tmp, 'app')), 1, liveFailure],
+  ]) {
+    test('playtest opt-in handles ' + label, () => withTempDeploy(tmp => {
+      plant(tmp);
+      assert(validate(tmp, status, null, 'playtest').includes(expected));
+    }, false, true));
+  }
+  test('a clean playtest-only candidate without the opt-in fails', () => withTempDeploy(tmp => {
+    assert(validate(tmp, 1).includes(liveFailure));
+  }, false, true));
+  test('playtest opt-in requires an override root', () => withTempDeploy(tmp => {
+    const output = validate(tmp, 1, null, 'playtest', false);
+    assert(output.includes('live: invalid DEPLOY_CONTENTS_CHANNEL'));
+  }));
+  test('the override rejects an invalid channel hint', () => withTempDeploy(tmp => {
+    assert(validate(tmp, 1, null, 'live').includes('live: invalid DEPLOY_CONTENTS_CHANNEL'));
+  }, true));
+
+  for (const strict of [null, '1']) {
+    test('an absent playtest channel is skipped' + (strict ? ' in strict mode' : ''), () => withTempDeploy(tmp => {
+      const output = validate(tmp, 0, strict);
+      assert(output.includes('  ok   ' + liveName + '\n'), 'missing clean live result');
+      assert(output.includes('  skip ' + playtestName + '\n'), 'missing playtest skip');
+      assert(output.includes('2 passed, 0 failed'), 'skip did not count as passed');
+    }, true, false));
+  }
+
+  test('a playtest channel without an app fails the playtest check', () => withTempDeploy(tmp => {
+    fs.mkdirSync(path.join(tmp, 'playtest'));
+    const output = validate(tmp, 1);
+    assert(output.includes('  ok   ' + liveName + '\n'), 'missing clean live result');
+    assert(output.includes('  FAIL ' + playtestName + '\n       playtest: deploy/playtest has no app folder'), 'missing playtest app diagnostic');
+  }, true, false));
+
+  function missingCase(label, change, channel = 'playtest') {
+    test(channel + ': ' + label, () => withTempDeploy(tmp => {
+      const app = channel === 'playtest' ? path.join(tmp, 'playtest', 'app') : path.join(tmp, 'app');
+      const file = change(app);
+      const output = validate(tmp, 1);
+      const otherName = channel === 'playtest' ? liveName : playtestName;
+      assert(output.includes('  ok   ' + otherName + '\n'), 'missing clean result for the other channel');
+      const diagnostic = output.split('\n').find(line => line.startsWith('       ' + channel + ': '));
+      assert(diagnostic?.trim().slice(channel.length + 2).split(' | ').includes('missing ' + file),
+        channel + ': expected missing ' + file + '; got ' + diagnostic);
+    }, true));
+  }
+
+  for (const file of ['manifest.json', 'icon-192.png', 'icon-512.png', 'try/manifest.json']) {
+    missingCase('removing ' + file + ' fails', app => {
+      fs.unlinkSync(path.join(app, file));
+      return file;
+    });
+  }
+  for (const key of ['data', 'export', 'import']) {
+    missingCase('removing the demo ' + key + ' file fails', app => {
+      const manifest = JSON.parse(fs.readFileSync(path.join(app, 'try', 'manifest.json'), 'utf8'));
+      const file = 'try/' + manifest[key];
+      fs.unlinkSync(path.join(app, file));
+      return file;
+    });
+  }
+  missingCase('a playtest app without its demo fails', app => {
+    fs.rmSync(path.join(app, 'try'), { recursive: true });
+    return 'try/manifest.json';
+  });
+
+  const brokenReferences = [
+    ['manifest.json', /("src"\s*:\s*")[^"]+/, '$1', 'icon-missing-manifest.png'],
+    ['index.html', /(<link rel="manifest" href=")[^"]+/, '$1', 'missing-linked-manifest.json'],
+    ['index.html', /(<link rel="apple-touch-icon" href=")[^"]+/, '$1', 'icon-missing-apple.png'],
+    ['sw.js', /^(const SHELL = \[.+)\];$/m, '$1,"', 'missing-shell.js', '"];'],
+  ];
+  for (const [source, pattern, prefix, file, suffix = ''] of brokenReferences) {
+    missingCase(source + ' referencing ' + file + ' fails', app => {
+      const target = path.join(app, source);
+      const original = fs.readFileSync(target, 'utf8');
+      const changed = original.replace(pattern, prefix + file + suffix);
+      assert.notStrictEqual(changed, original, 'could not plant reference in ' + source);
+      fs.writeFileSync(target, changed);
+      return file;
+    });
+  }
+  missingCase('removing the demo manifest fails', app => {
+    fs.unlinkSync(path.join(app, 'try', 'manifest.json'));
+    return 'try/manifest.json';
+  }, 'live');
+
+  test('the subprocess fails for a non-fake TEST json in playtest', () => withTempDeploy(tmp => {
+    const file = 'n73-subprocess-TEST.json';
+    writeDemo(path.join(tmp, 'playtest', 'app'), file, '{"people":[]}');
+    const output = validate(tmp, 1);
+    assert(output.includes('  ok   ' + liveName + '\n'), 'missing clean live result');
+    assert(output.includes('  FAIL ' + playtestName + '\n       playtest: try/ json is not marked fake: ' + path.join('try', file)),
+      'missing playtest fake flag diagnostic');
+  }, true));
+}
+
 console.log(passed + ' passed, ' + failed + ' failed'); process.exit(failed ? 1 : 0);

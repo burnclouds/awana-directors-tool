@@ -6,8 +6,20 @@ const { chromium } = require('playwright');
 const root = path.join(__dirname, '..', '..', '..'), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'awana-sw-'));
 let passed = 0, failed = 0;
 async function test(name, fn) { try { await fn(); passed++; console.log('  ok   ' + name); } catch (e) { failed++; console.log('  FAIL ' + name + '\n       ' + String(e.message).split('\n')[0]); } }
-cp.execSync('mkdir -p "' + tmp + '/dev" "' + tmp + '/deploy" && cp "' + root + '/make-deploy.sh" "' + tmp + '/" && cp "' + root + '/BACKLOG.md" "' + root + '/version-history.html" "' + tmp + '/" && cp -r "' + root + '/dev/app" "' + tmp + '/dev/app" && cp -r "' + root + '/dev/test-data" "' + tmp + '/dev/test-data" && rm -rf "' + tmp + '/dev/app/test" && mkdir -p "' + tmp + '/dev/tools" && cp "' + root + '/dev/tools/minify.js" "' + root + '/dev/tools/backlog-html.js" "' + tmp + '/dev/tools/" && cp "' + root + '/dev/tools/stamp-source.sh" "' + tmp + '/dev/tools/" && ln -s "' + root + '/node_modules" "' + tmp + '/node_modules"');
-cp.execSync('sh make-deploy.sh', { cwd: tmp, stdio: 'pipe' });
+function command(cmd, cwd) {
+  const output = path.join(tmp, 'commands.log');
+  const fd = fs.openSync(output, 'a');
+  try {
+    cp.execSync(cmd, { cwd, stdio: ['ignore', fd, fd] });
+  } catch (error) {
+    console.error(fs.readFileSync(output, 'utf8'));
+    throw error;
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+command('mkdir -p "' + tmp + '/dev" "' + tmp + '/deploy" && cp "' + root + '/make-deploy.sh" "' + tmp + '/" && cp "' + root + '/BACKLOG.md" "' + root + '/version-history.html" "' + tmp + '/" && cp -r "' + root + '/dev/app" "' + tmp + '/dev/app" && mkdir "' + tmp + '/dev/test-data" && printf \'%s\' \'{"fake":true}\' > "' + tmp + '/dev/test-data/club-TEST.json" && rm -rf "' + tmp + '/dev/app/test" && mkdir -p "' + tmp + '/dev/tools" "' + tmp + '/dev/app/test" && cp "' + root + '/dev/app/test/deploy-contents.test.js" "' + tmp + '/dev/app/test/" && cp "' + root + '/dev/tools/minify.js" "' + root + '/dev/tools/backlog-html.js" "' + tmp + '/dev/tools/" && cp "' + root + '/dev/tools/stamp-source.sh" "' + tmp + '/dev/tools/" && ln -s "' + root + '/node_modules" "' + tmp + '/node_modules"');
+command('sh make-deploy.sh live', tmp);
 const deploy = path.join(tmp, 'deploy'), types = { '.js': 'application/javascript', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json', '.csv': 'text/csv', '.woff2': 'font/woff2' };
 const server = http.createServer((req, res) => {
   let u = decodeURIComponent(req.url.split('?')[0]).replace(/^\//, ''); if (u === '' || u.endsWith('/')) u += 'index.html';

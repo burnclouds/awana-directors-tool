@@ -16,7 +16,7 @@ Run commands from `database/`:
 - `sh dev/tools/run-tests.sh --node-only` runs tests that do not need a browser.
 - `sh dev/tools/run-tests.sh` runs the full suite; browser tests use Playwright when available and otherwise report skips.
 - `sh dev/tools/run-tests.sh pace` runs tests with `pace` in the filename.
-- `sh make-deploy.sh` rebuilds `deploy/`, minifies scripts, and checks release/version and data-safety rules. Review generated changes before committing.
+- Run `sh make-deploy.sh live` on `public` or `main`, or `sh make-deploy.sh playtest` on `playtest`. The builder minifies scripts and checks release, version and data-safety rules. Review generated changes before committing.
 
 **Test cadence:** During work, run only the closest test file or `--node-only`. Run the full suite only before a commit, and only after the owner confirms.
 
@@ -28,10 +28,10 @@ Follow the existing vanilla JavaScript style: two-space indentation, semicolons,
 
 - **Claude Code leads design and independent review.** Explore unfamiliar code, resolve architecture questions, and document scope, acceptance criteria, and edge cases. Review the spec and diff before reading the implementer’s conclusions. Focus on correctness, data safety, and missing tests.
 - **Codex leads implementation.** Check the plan against the current branch, then own code, tests, integration, and frequent local checkpoints. Fix routine issues and confirmed review findings, and rerun the relevant tests. Bring decisions that change scope or intended behavior back to the design lead and owner. Use separate worktrees for approved parallel work. Prepare release output and publish only when the owner authorizes publication.
-- **Start a fresh Codex session for each backlog item.** Resume from the handoff note and the files it names, not from prior chat.
-- **Task inbox:** `BACKLOG-add.md` (repo root, git-ignored) is the owner's offline inbox for tasks to hand to Claude and Codex. At session start, read it. For each entry, write a spec under `docs/superpowers/plans/` before any code changes, and record the entry in the handoff note. Leave the inbox entry in place until the work is reviewed and accepted, then remove it. Never copy inbox contents into tracked files without the names check.
-- **Maintain one handoff note for active work:** `docs/handoff.md`. Update it at every checkpoint. Record the backlog item or plan, branch and checkpoint commit, changes made, tests run and skipped, open decisions, and the next concrete step. Include the files and decisions a fresh session needs to resume. Keep durable rules here and task details in the backlog and plans.
-- **Record Codex usage separately from context.** At each checkpoint, the owner pastes the latest `/status` output, and the handoff note records the five-hour window (only if the plan shows one) and weekly usage with a timestamp and reset times. Mark unavailable or stale readings explicitly. Claude cannot read Codex’s live counters or conversation, so plan from the handoff note. Pause and checkpoint as the five-hour window approaches its limit. At **90% weekly usage (10% remaining)**, stop work: update the handoff note, commit a local checkpoint if the owner has asked for commits, and stop.
+- **Start a fresh Codex session for each backlog item.** Resume from the task's handoff file (listed in `docs/handoff.md`) and the files it names, not from prior chat.
+- **Task inbox:** `BACKLOG-add.md` (repo root, git-ignored) is the owner's offline inbox for tasks to hand to Claude and Codex. At session start, read it. For each entry, write a spec under `docs/superpowers/plans/` before any code changes, and create a handoff file for the entry (see below), describing it without copying inbox text. Leave the inbox entry in place until the work is reviewed and accepted, then remove it. Never copy inbox contents into tracked files without the names check.
+- **One handoff file per task:** `docs/handoff/<ID>-<YYYY-MM-DD>.md`, where `<ID>` is the backlog ID, the plan's task ID, or a short lowercase slug, and the date is the day the file is created. `docs/handoff.md` is the index: add one line under `## Open` when you create a file, change it only when the task's state changes, and move it to `## Closed` when the task closes. Never write another task's file. Leave `## Detached builds` last; only the builder writes there. At every checkpoint, append a dated entry to your task's file with the backlog item or plan, branch and checkpoint commit, changes made, tests run and skipped, open decisions, and the next concrete step. Include the files and decisions a fresh session needs to resume. Keep durable rules here and task details in the backlog and plans.
+- **Record Codex usage separately from context.** At each checkpoint, the owner pastes the latest `/status` output, and the task's checkpoint entry records, on one line beginning `Codex usage, <date> <time> <zone>:`, the five-hour window (only if the plan shows one) and weekly usage with a timestamp and reset times. Mark unavailable or stale readings explicitly. Claude cannot read Codex’s live counters or conversation, so plan from the newest such line across the open task files. Pause and checkpoint as the five-hour window approaches its limit. At **90% weekly usage (10% remaining)**, stop work: update the task's handoff file, mark its index line `paused`, commit a local checkpoint if the owner has asked for commits, and stop.
 - **Commits and pushes:** Commit only when the owner asks. Never push.
 
 ## Model Selection
@@ -42,7 +42,7 @@ Follow the existing vanilla JavaScript style: two-space indentation, semicolons,
 - **Claude Haiku:** documentation tasks.
 - **Claude Opus:** large-scale review (cross-branch, data safety, security, and release review) and UX/UI recommendations.
 
-Use the cheapest model that fits the task. Escalate to a stronger model when a task fails twice or touches data safety, security, or privacy. Record any model change in the handoff note.
+Use the cheapest model that fits the task. Escalate to a stronger model when a task fails twice or touches data safety, security, or privacy. Record any model change in the task's handoff file.
 
 ## Changes & Data Safety
 

@@ -4,7 +4,12 @@ What changed in each app version (the `app-version` in `dev/app/index.html`, sho
 
 **Published:** 1.51.12q (live on GitHub Pages, Nov 16). 1.51.13 (below, combining all work since 1.51.12q) is live on GitHub Pages as of Nov 16 (pushed Nov 17 UTC). The public repo was reset to ONE commit for it, because the 1.51.12q commit had real children's names and a phone number in BACKLOG.md; the old commit is no longer on any branch but GitHub still serves it by its hash until it is purged (ask GitHub Support). Earlier: 1.51.12b (Nov 15), 1.51.12 (Nov 14), 1.51.11 (Nov 14), 1.51.10 (Nov 14), 1.51.08 (Nov 13), 1.51.07 (Nov 13), 1.51.05 (Nov 12), 1.51.04 (Nov 12), 1.51.03c (Nov 12), 1.51.01 (Nov 12), 1.51.00 (Nov 12), 1.50.45d (Nov 10), 1.50.38 (Nov 10), 1.50.36 (Nov 6). The version number is set only when a release is deployed; work in between is identified by commit. A change to the data-file format always gets its own mention here and an upgrade path; older files always open.
 
-## 1.51.21b (unreleased)
+## 1.51.22 (unreleased)
+- **Save receipt and saved-copy check (N86).** After a manual save, see where it went and how many edits are still unsaved. Check a download’s club year and recorded change count in memory. Downloading a copy while using Drive keeps pending edits unsaved.
+- **Internal (N84).** Moved the Reports tab’s drawing and printing code from `app.js` to `app-reports.js`.
+- **Internal (N90).** Moved task handoffs into individual files under `docs/handoff/` and kept `docs/handoff.md` as the index.
+
+## 1.51.21b (built 2026-11-23; in origin/main as b678106)
 - **Options.** AppleSeed appears above HoneyComb in Books. One help button covers book codes and this year’s book.
 - **Handbooks by book.** Cubbies and T&T children with no handbook assignment are counted under the book most recently marked received on Progress.
 
