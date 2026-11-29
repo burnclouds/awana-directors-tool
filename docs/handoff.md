@@ -27,3 +27,7 @@ Use one handoff file in `handoff/` per task. Name it `<ID>-<YYYY-MM-DD>.md` usin
 [Frozen handoff through the deployment transaction test split](retired/handoff-full-2026-11-27.md)
 
 ## Detached builds
+
+## Names check
+
+- 2026-11-29 01:57 UTC, HEAD d1727e3, checkpoint A, mode default, scope tracked+staged+untracked, 394 name patterns, 688 tracked files, result clean.
