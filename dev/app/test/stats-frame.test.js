@@ -85,5 +85,32 @@ test('Progress sections: sign-offs outside the frame are not counted; inside it 
   assert.strictEqual(row(frame).sections, 1, 'the year frame to today leaves out the 2099 sign-off');
 });
 
+test('undated awards (given with no date): counted in no frame and in All time to date, not in This quarter or the club year', () => {
+  // Find a child and an award on the group's list that they have not earned, so adding a no-date award is visible in the count.
+  const base = load();
+  const countFor = (s, id, frame) => { const r = Stats.compute({ master: s.master, season: s.season, calendar: s.calendar, frame }); const row = r.achievers.find(x => x.id === id); return row ? row.count : 0; };
+  const lastHeld = Season.heldNights(base.season, base.calendar).slice(-1)[0];
+  const frames = { year: Stats.frameDates('year', base.calendar, lastHeld), quarter: Stats.frameDates('quarter', base.calendar, lastHeld), all: Stats.frameDates('all', base.calendar, lastHeld) };
+  // the first active child, and the first award on their group's list that the child has not earned yet (and that is not one everyone gets)
+  let found = null;
+  for (const p of base.master.people.filter(p => M.isClubber(p) && M.isActive(p)) ) {
+    const id = p[M.X.ID], g = M.groupOf(M.room(p)), excl = ((base.season.config.exclude || {})[g] || []);
+    const earned = new Set(Season.earnedAwards(base.season, id, g, base.calendar).map(r => r.award));
+    const award = (base.season.config.awardLists[g] || []).find(a => !excl.includes(a) && !earned.has(a));
+    if (award) { found = { id, award }; break; }
+  }
+  assert.ok(found, 'a child and an award to test with');
+  // handed over, date unknown: given is stored as the day the box was ticked, and the award is listed in givenNoDate (as Season.setGiven with noDate does)
+  const withAward = () => { const s = load(); s.season.given[found.id] = Object.assign({}, s.season.given[found.id], { [found.award]: lastHeld }); s.season.givenNoDate = Object.assign({}, s.season.givenNoDate, { [found.id]: [found.award] }); return s; };
+  const base0 = countFor(load(), found.id, undefined);
+  // the child may already hold undated awards: the framed counts leave all of those out, so the expected framed count drops them too
+  const person = base.master.people.find(p => p[M.X.ID] === found.id), g = M.groupOf(M.room(person)), excl = ((base.season.config.exclude || {})[g] || []);
+  const undatedBefore = Season.earnedAwards(base.season, found.id, g, base.calendar).filter(r => !r.earned && !excl.includes(r.award)).length;
+  assert.strictEqual(countFor(withAward(), found.id, undefined), base0 + 1, 'no frame counts the undated award');
+  assert.strictEqual(countFor(withAward(), found.id, frames.all), base0 + 1, 'All time to date counts it');
+  assert.strictEqual(countFor(withAward(), found.id, frames.year), base0 - undatedBefore, 'Club year to date leaves it out');
+  assert.strictEqual(countFor(withAward(), found.id, frames.quarter), base0 - undatedBefore, 'This quarter leaves it out');
+});
+
 console.log(passed + ' passed, ' + failed + ' failed');
 if (failed) process.exit(1);
