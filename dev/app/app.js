@@ -145,6 +145,7 @@
       });
       playtestWrites = write.catch(() => {});
       const sent = await write;
+      if (sent && target.id) App.playtestSaved?.(target);      // a save to Drive keeps the one-click "Open …" button on the file just written
       if (note && sent) note.dest = target.id ? 'playtest-drive' : 'playtest-local';
       return sent;
     } catch (err) {

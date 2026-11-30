@@ -90,6 +90,9 @@
   // N41: the last Drive data file opened in this browser (its ID and exact name). Kept after sign-out. Blocked storage just means nothing is remembered.
   const LAST_KEY = /* PLAYTEST: 'playtest:' + */ 'awana-drive-last';
   const rememberLast = f => { try { localStorage.setItem(LAST_KEY, JSON.stringify({ id: f.id, name: f.name })); } catch (e) { /* storage blocked */ } };
+  // BEGIN PLAYTEST
+  App.playtestSaved = f => { if (f && f.id && f.name) rememberLast(f); };      // playtest4: a save to the playtest file on Drive updates the remembered file, so the one-click button never reopens an older copy
+  // END PLAYTEST
   const lastFile = () => { try { const v = JSON.parse(localStorage.getItem(LAST_KEY) || 'null'); return v && v.id && v.name ? v : null; } catch (e) { return null; } };
   // Load the picked Drive files (the same for the picker and the remembered file). The data file is remembered after a successful open.
   function openPicks(picks) { return queue(() => openPicksRun(picks)); }
