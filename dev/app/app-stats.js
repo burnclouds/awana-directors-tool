@@ -118,14 +118,17 @@
     const SUBS = [['attendance', 'Attendance', att], ['progress', 'Progress, awards and pace', pace + ach], ['teams', 'Color teams', tm || '<p class="status">No color team points have been recorded yet.</p>']];
     return { SUBS };
   }
+  // N94: the time-frame control, above every Statistics group (also when a frame has no nights yet).
+  function frameControl() {
+    const FRAMES = [['quarter', 'This quarter'], ['year', 'Club year to date'], ['all', 'All time to date']];
+    return '<div class="statspan noprint" role="group" aria-label="Time frame"><span class="status">Time frame:</span> ' + FRAMES.map(([k, t]) => '<button type="button" data-frame="' + k + '" aria-pressed="' + (k === frameKey ? 'true' : 'false') + '"' + (k === frameKey ? ' class="on"' : '') + '>' + t + '</button>').join('') + '</div>';
+  }
   function render() {
     const el = $('statsWrap'), b = build();
-    if (b.msg) { el.innerHTML = '<p class="status">' + b.msg + '</p>'; return; }
+    if (b.msg) { el.innerHTML = frameControl() + '<p class="status">' + b.msg + '</p>'; return; }      // N94: the frame control stays up, so a frame with no nights can be left
     const SUBS = b.SUBS;
     if (!SUBS.some(x => x[0] === sub)) sub = 'attendance';
-    const FRAMES = [['quarter', 'This quarter'], ['year', 'Club year to date'], ['all', 'All time to date']];
-    el.innerHTML = '<div class="statspan noprint" role="group" aria-label="Time frame"><span class="status">Time frame:</span> ' + FRAMES.map(([k, t]) => '<button type="button" data-frame="' + k + '" aria-pressed="' + (k === frameKey ? 'true' : 'false') + '"' + (k === frameKey ? ' class="on"' : '') + '>' + t + '</button>').join('') + '</div>' +
-      '<div class="statsubs" role="group" aria-label="Statistics sections">' + SUBS.map(x => '<button type="button" data-sub="' + x[0] + '" aria-pressed="' + (x[0] === sub ? 'true' : 'false') + '"' + (x[0] === sub ? ' class="on"' : '') + '>' + x[1] + '</button>').join('') + '</div>' + SUBS.find(x => x[0] === sub)[2];
+    el.innerHTML = frameControl() + '<div class="statsubs" role="group" aria-label="Statistics sections">' + SUBS.map(x => '<button type="button" data-sub="' + x[0] + '" aria-pressed="' + (x[0] === sub ? 'true' : 'false') + '"' + (x[0] === sub ? ' class="on"' : '') + '>' + x[1] + '</button>').join('') + '</div>' + SUBS.find(x => x[0] === sub)[2];
   }
   $('statsWrap').addEventListener('click', e => {
     const fr = e.target.closest('button[data-frame]');

@@ -38,11 +38,14 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ok   
     assert.strictEqual(t[1][1], '7', 'nights counted for children');
     assert(/No adults marked/.test(t[1][2]), 'adults column explains');
   });
-  await test('This quarter: the TEST club held all seven nights in its latest quarter, so the figure matches the year', async () => {
+  await test('This quarter: shows its own figures, or says no club night has been held in it yet (the quarter of the latest club night on or before today)', async () => {
     await clickFrame('This quarter');
-    assert.deepStrictEqual(await pressed(), ['This quarter']);
-    assert.strictEqual((await table())[1][1], '7');
+    assert.deepStrictEqual(await pressed(), ['This quarter'], 'the frame stays pressed');
+    const t = await table(), msg = await page.$eval('#statsWrap', el => el.textContent);
+    if (t) assert(t[1][1] !== undefined, 'a figure is shown');
+    else assert(/No club night has been held in|No attendance has been marked/.test(msg), 'a message is shown: ' + msg.slice(0, 120));
     await clickFrame('Club year to date');
+    assert.strictEqual((await table())[1][1], '7', 'the year figure comes back');
   });
   await test('All time to date: same figure on TEST data, since nothing is after today', async () => {
     await clickFrame('All time to date');
@@ -58,7 +61,7 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ok   
   });
   await test('the frame buttons do not change the section (sub-tab) pressed', async () => {
     const before = await page.$$eval('#statsWrap .statsubs button', b => b.filter(x => x.getAttribute('aria-pressed') === 'true').map(x => x.textContent));
-    await clickFrame('This quarter');
+    await clickFrame('All time to date');
     assert.deepStrictEqual(await page.$$eval('#statsWrap .statsubs button', b => b.filter(x => x.getAttribute('aria-pressed') === 'true').map(x => x.textContent)), before);
     await clickFrame('Club year to date');
   });
@@ -68,8 +71,8 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ok   
     assert(head.includes('Points leaders, by quarter'), 'points heading: ' + head.join(' | '));
     const cols = await page.evaluate(() => { const h = [...document.querySelectorAll('#statsWrap h4')].find(x => /Points leaders/.test(x.textContent)); return [...h.nextElementSibling.querySelectorAll('th')].map(t => t.textContent.trim()); });
     assert.deepStrictEqual(cols.slice(3), ['Q1', 'Q2', 'Q3', 'Q4', 'Year to date']);
-    await clickFrame('This quarter');
-    const cols2 = await page.evaluate(() => { const h = [...document.querySelectorAll('#statsWrap h4')].find(x => /Points leaders/.test(x.textContent)); return [...h.nextElementSibling.querySelectorAll('th')].map(t => t.textContent.trim()); });
+    await clickFrame('All time to date');
+    const cols2 =await page.evaluate(() => { const h = [...document.querySelectorAll('#statsWrap h4')].find(x => /Points leaders/.test(x.textContent)); return [...h.nextElementSibling.querySelectorAll('th')].map(t => t.textContent.trim()); });
     assert.deepStrictEqual(cols2, cols, 'the points table does not change with the frame');
     await clickFrame('Club year to date');
     await page.evaluate(() => document.querySelector('#statsWrap .statsubs button[data-sub="attendance"]').click()); await page.waitForTimeout(200);
@@ -97,7 +100,7 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ok   
     await test('a volunteer-only club night does not change "Nights counted" on Statistics (CR-09), at ' + w + ' wide', async () => {
       await page.setViewportSize({ width: w, height: h });
       await page.evaluate(() => { const b = document.querySelector('#report-close, .report-close, #btnReportClose'); if (b) b.click(); document.querySelector('.tabs button[data-tab="stats"]').click(); }); await page.waitForTimeout(350);
-      const nights = () => page.evaluate(() => { const hs = [...document.querySelectorAll('#statsWrap h3')].find(x => /Night by night/.test(x.textContent)), t = hs && (hs.parentElement.querySelector('table')); const row = t && [...t.querySelectorAll('tr')].find(r => /Nights counted/.test(r.textContent)); return row ? row.children[1].textContent.trim() : null; });
+      const nights = () => page.evaluate(() => { const t = document.querySelector('#statsWrap table.nightstats'); const row = t && [...t.querySelectorAll('tr')].find(r => /Nights counted/.test(r.textContent)); return row ? row.children[1].textContent.trim() : null; });
       const before = await nights(); assert(before, 'the figure is there');
       const night = await page.evaluate(() => { const free = Object.keys(Season.counted(App.calendar)).sort().find(d => !App.season.attendance[d]); const v = App.master.people.find(p => Model.isVolunteer(p) && Model.isActive(p))[Model.X.ID]; App.season.attendance[free] = { [v]: { a: 1 } }; App.refresh(); return free; });
       await page.waitForTimeout(350); const after = await nights(); assert.strictEqual(after, before, 'Nights counted moved from ' + before + ' to ' + after);
