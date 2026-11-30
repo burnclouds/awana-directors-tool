@@ -31,7 +31,25 @@
   App.pcRosterHtml = () =>
     '<p><button type="button" data-pc-connect' + (App.pcClient || !PC_CLIENT_ID ? ' disabled' : '') + '>Connect Planning Center</button> ' +
     '<span class="status" id="pcConnectStatus" role="status">' + esc(status || (PC_CLIENT_ID ? '' : 'Planning Center is not registered for this app yet.')) + '</span></p>' +
+    (localOnly() ? '<p><label>Test token, this page only (app ID:token) <input type="password" id="pcLocalPair" autocomplete="off"></label> ' +
+      '<button type="button" data-pc-local>Use for this page</button></p>' : '') +
     '<p><button type="button" data-pc-roster>Review a Planning Center signup</button></p>';
+
+  // Localhost only: a personal access token pasted for this page, for development and testing. It stays in memory, is never
+  // stored or deployed, and this path refuses to run on any other address (the deployed site is https).
+  const localOnly = () => location.protocol === 'http:' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  async function useLocalToken(pair) {
+    if (!localOnly()) return say('This test path works only on localhost.');
+    const at = pair.indexOf(':'), appId = at > 0 ? pair.slice(0, at).trim() : '', secret = at > 0 ? pair.slice(at + 1).trim() : '';
+    if (!appId || !secret) return say('Enter the app ID and the token, separated by a colon.');
+    App.pcClient = PlanningCenter.createClient({ accessToken: secret, authorization: 'Basic ' + btoa(appId + ':' + secret) });
+    const org = await PcRegistrations.readOrganization(App.pcClient);
+    if (org.status !== 'complete') {
+      App.pcClient = null;
+      return say('Could not read the organization (' + org.reason + ').');
+    }
+    say('Local test connection to ' + org.data.name + '. Organization ID ' + org.data.id + '. Enter it on Options.');
+  }
 
   async function connect() {
     if (!PC_CLIENT_ID) return say('Planning Center is not registered for this app yet.');
@@ -63,7 +81,15 @@
     say('Connected to ' + org.data.name + '. Organization ID ' + org.data.id + '. Enter it on Options to read signups.');
   }
 
-  document.addEventListener('click', e => { if (e.target.closest('[data-pc-connect]')) connect(); });
+  document.addEventListener('click', e => {
+    if (e.target.closest('[data-pc-connect]')) connect();
+    if (e.target.closest('[data-pc-local]')) {
+      const field = document.getElementById('pcLocalPair');
+      const pair = field ? field.value : '';
+      if (field) field.value = '';      // the pasted token is cleared from the field at once
+      useLocalToken(pair);
+    }
+  });
   App.pcResume = resume;     // run again by the browser test, which cannot redirect through Planning Center
   resume();
 })();

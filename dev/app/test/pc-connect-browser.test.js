@@ -45,5 +45,23 @@ const { open } = require('./lib/app-page');
   await org.dispatchEvent('change');
   assert.equal(await page.evaluate(() => App.pcOrg()), '900');
   assert.equal(await page.evaluate(() => App.season.config.pcOrganizationId), '900');
+
+  // 4. Localhost only: a pasted personal access token is used for this page, sent as Basic auth, cleared from the field, and never stored.
+  await page.evaluate(() => {
+    window.__auth = [];
+    window.fetch = async (url, init) => {
+      window.__auth.push((init && init.headers && init.headers.Authorization) || '');
+      return new Response(JSON.stringify({ data: { type: 'Organization', id: '900', attributes: { name: 'TEST Organization' } } }));
+    };
+    App.pcClient = null;
+  });
+  await page.evaluate(() => App.showTab('roster'));
+  await page.locator('#pcLocalPair').fill('TESTONLY-APP:TESTONLY-SECRET');
+  await page.getByRole('button', { name: 'Use for this page' }).click();
+  assert.match(await page.locator('#pcConnectStatus').textContent(), /Local test connection to TEST Organization/);
+  assert.equal(await page.locator('#pcLocalPair').inputValue(), '', 'the pasted token is cleared from the field');
+  assert.match(await page.evaluate(() => window.__auth[0]), /^Basic /, 'the personal access token is sent as Basic auth');
+  const kept = await page.evaluate(() => JSON.stringify({ ...sessionStorage }) + JSON.stringify({ ...localStorage }));
+  assert.equal(kept.includes('TESTONLY-SECRET'), false, 'the pasted token is never stored in the browser');
   await t.done();
 })().catch(e => { console.error(e); process.exit(1); });
