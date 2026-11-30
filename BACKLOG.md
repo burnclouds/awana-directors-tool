@@ -31,6 +31,8 @@ See the [unified implementation and test plan](docs/superpowers/plans/2026-11-23
 
 - [ ] **N91. Volunteer list by assignment or group. P3, proposed.** Keep a list of volunteers sorted by assignment or group, for printing and for the director's use. It lists adult contact details. Volunteer data gets the same privacy review as child data: which fields, who may see or print it, and whether contact details appear on paper. Not part of N87. Stage: 1 master plan (Opus, privacy) after the owner's decision on scope.
   <!-- publish: private -->
+- [ ] **N92. Statistics tab: keep column widths the same across views. P3, proposed.** The Night by night table changes column widths when you switch between Whole season, Q1 and Q2: the Children and Adults columns move and the figures shift. Keep the widths fixed so the table does not jump.
+  <!-- publish: private -->
 
 - [ ] **N3. Make a club calendar in the app, with no Excel or CSV import.** PAUSED 2026-11-18 by Mike: work the printables first (N8 and anything else on paper), then come back to this. A quick way to create and print the calendar: pick the club day (day of week), the first and last club night, then edit any night by hand (theme, no club, event, end of quarter), with holiday detection. The calendar maker and calendar safety plans are linked from the unified plan. Example: the club's Excel calendar sheet (Mike's screenshot of 2026-11-18).
   <!-- publish: Club calendar builder | Large, 2–4 days. Generate club nights, handle holidays and exceptions, and support editing and printing. Paused while print work is underway. -->
