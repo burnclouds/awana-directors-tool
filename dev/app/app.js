@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app.js'] = '1.77.19';
+(this.AwanaVersions = this.AwanaVersions || {})['app.js'] = '1.77.20';
 (function () {
   // BEGIN PLAYTEST
   const playtest = window.Playtest;
@@ -246,7 +246,7 @@
   // renamed or moved to another room is shown for review first.
   // What the To do tab shows about the file just imported: the file check, the counts, and who was added. The page opens when an import finishes.
   function recordImport(name, text, counts, newIds) {
-    let findings = []; try { findings = Validate.validate(text, name).findings; } catch (e) { /* the check is advisory */ }
+    let findings = []; try { findings = Validate.validate(text, name, today()).findings; } catch (e) { /* the check is advisory */ }
     const c = Object.assign({}, counts); delete c.ids; delete c.loose;      // (applyPlan also reports the people and the rows that belong to nobody, for the kept record; they are not counts to show)
     const cap = master && master.pcExport, kept = cap ? { cols: cap.names.length, unused: cap.names.filter(n => !Model.PC_KNOWN.includes(n) && !Model.PC_ROLES.some(r => r.col === n)).length, loose: cap.loose.length, blank: cap.blankRows } : null;
     App.lastImport = { name, text, asOf: master && master.pcAsOf, findings, counts: c, kept, newIds: newIds || new Set() };

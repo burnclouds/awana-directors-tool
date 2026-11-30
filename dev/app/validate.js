@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['validate.js'] = '1.18.6';
+(this.AwanaVersions = this.AwanaVersions || {})['validate.js'] = '1.19.0';
 // File checks for the Validate and Debug tabs. Pure functions: text in, findings out (nothing is read from or written to disk).
 //   validate(text, name) -> { kind, findings: [{ level: 'error' | 'warn' | 'info', msg, check }] }   (check: the part of the file the finding is about: a section name, 'config', 'roster', 'ghosts', 'calendar', 'history', 'replay' or 'file')
 //   inspect(text, name, lastModifiedMs) -> { kind, nameStamp, modified, facts }   (the dates and counts shown on the Debug tab)
@@ -33,7 +33,7 @@
   const CHECKED_CONFIG = ['clubDay', 'blueJewelWeeks', 'teamOrder', 'saveStyleDrive', 'saveStyleLocal', 'autoUpdate', 'autoSave', 'drivePinDays', 'sparksBooks', 'yearBook', 'placePoints', 'books', 'progress', 'awardLists', 'exclude', 'completion', 'endOfYear', 'store', 'teamPlan', 'teamsOk', 'todoIgnored', 'driveDirs', 'bundles', 'bookOrder', 'slideNames', 'medRead', 'medPrinted', 'clubTitle', 'driveKeepName', 'cubbiesDetail', 'tntBook', 'carriedThrough', 'bugButton', 'startTab', 'timeZone', 'pcOrganizationId', 'lessons', 'showHiddenNotes', 'breaks', 'easterFlag', 'clubTagline', 'lastYearCalendar'];
 
   // ---------- the data file ----------
-  function validateData(text, name, out) {
+  function validateData(text, name, out, today) {
     let cur = 'file';      // the part of the file the next finding is about (set before each block below)
     const err = m => out.push({ level: 'error', msg: m, check: cur }), warn = m => out.push({ level: 'warn', msg: m, check: cur }), info = m => out.push({ level: 'info', msg: m, check: cur });
     let o; try { o = JSON.parse(String(text).replace(/^﻿/, '')); } catch (e) { return err('This is not valid JSON (' + e.message + ').'); }
@@ -370,6 +370,27 @@
     cur = 'ghosts';
     if (ghosts) warn((ghosts === 1 ? '1 record refers to someone who is not on the roster' : ghosts + ' records refer to people who are not on the roster') + ' (' + [...ghost].slice(0, 3).join(', ') + (ghost.size > 3 ? ', …' : '') + ').');
 
+    // N94: a sign-off or attendance mark dated after today is never counted in Statistics. A warning only: the file stays valid. Needs today (YYYY-MM-DD); without it the check is skipped.
+    if (isDate(today || '')) {
+      const after = d => isDate(d) && d > today;
+      const note = (n, what, dates) => warn(plural(n, what + ' is', what + ' are') + ' dated after today (' + dates.slice(0, 3).join(', ') + '). Statistics do not count ' + (n === 1 ? 'it' : 'them') + ' until the date has passed.');
+      // date-keyed sections: a night (attendance, adult attendance, games, awards) is dated by its key
+      [['attendance', 'attendance night', 'attendance'], ['adults', 'adult attendance night', 'adults'], ['games', 'games night', 'games'], ['awards', 'awards night', 'awards']].forEach(([sec, what, c]) => {
+        cur = c;
+        const late = Object.keys(isObj(o[sec]) ? o[sec] : {}).filter(after).sort();
+        if (late.length) note(late.length, what, late);
+      });
+      // sign-offs and given dates: dated by their value
+      cur = 'progress';
+      const lateSign = [];
+      Object.keys(isObj(o.progress) ? o.progress : {}).forEach(id => { const kid = o.progress[id]; if (isObj(kid)) Object.keys(kid).forEach(b => { if (isObj(kid[b])) Object.keys(kid[b]).forEach(k => { if (after(kid[b][k])) lateSign.push(kid[b][k]); }); }); });
+      if (lateSign.length) note(lateSign.length, 'sign-off', lateSign.sort());
+      cur = 'given';
+      const lateGiven = [];
+      Object.keys(isObj(o.given) ? o.given : {}).forEach(id => { const g = o.given[id]; if (isObj(g)) Object.keys(g).forEach(a => { if (after(g[a])) lateGiven.push(g[a]); }); });
+      if (lateGiven.length) note(lateGiven.length, 'given date', lateGiven.sort());
+    }
+
     // calendar and rotation
     cur = 'calendar';
     const cal = Array.isArray(o.calendar) ? o.calendar : [];
@@ -509,9 +530,9 @@
     }
   }
 
-  function validate(text, name) {
+  function validate(text, name, today) {
     const out = [], kind = detect(text);
-    if (kind === 'data') validateData(text, name, out);
+    if (kind === 'data') validateData(text, name, out, today);
     else if (kind === 'json') {
       let o = null; try { o = JSON.parse(String(text).replace(/^﻿/, '')); } catch (e) { out.push({ level: 'error', msg: 'This is not valid JSON (' + e.message + ').' }); }
       if (o) out.push(isObj(o) && o.format !== undefined ? { level: 'error', msg: 'This is JSON but not an AWANA data file (its format is "' + o.format + '").' } : { level: 'warn', msg: 'This is JSON but not an AWANA data file, so this app cannot open it.' });
