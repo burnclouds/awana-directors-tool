@@ -33,6 +33,8 @@ See the [unified implementation and test plan](docs/superpowers/plans/2026-11-23
   <!-- publish: private -->
 - [ ] **N92. Statistics tab: keep column widths the same across views. P3, proposed.** The Night by night table changes column widths when you switch between Whole season, Q1 and Q2: the Children and Adults columns move and the figures shift. Keep the widths fixed so the table does not jump.
   <!-- publish: private -->
+- [ ] **N93. Debug: go to a location from the search box, and highlight the exact item tagged. P3, proposed.** Only when the debug option is enabled (the Bug button on in Options), entering a location ID or tag in the search box should take you there, as the Debug menu does. When a location is entered, the exact tagged item should be highlighted, not only its section.
+  <!-- publish: private -->
 
 - [ ] **N3. Make a club calendar in the app, with no Excel or CSV import.** PAUSED 2026-11-18 by Mike: work the printables first (N8 and anything else on paper), then come back to this. A quick way to create and print the calendar: pick the club day (day of week), the first and last club night, then edit any night by hand (theme, no club, event, end of quarter), with holiday detection. The calendar maker and calendar safety plans are linked from the unified plan. Example: the club's Excel calendar sheet (Mike's screenshot of 2026-11-18).
   <!-- publish: Club calendar builder | Large, 2–4 days. Generate club nights, handle holidays and exceptions, and support editing and printing. Paused while print work is underway. -->
