@@ -45,6 +45,11 @@ See the [unified implementation and test plan](docs/superpowers/plans/2026-11-23
 
 - [ ] **N71. Integrate the Planning Center API for roster updates.** Fetch the data needed for the existing Planning Center update workflow directly in the app, so users can update without exporting a file. Keep Planning Center CSV import available as an option. Preserve the existing review and apply workflow. During planning, verify that the API exposes the fields needed by the current import and determine how each organization authorizes access. [Planning Center developer documentation](https://www.planningcenter.com/developers)
   <!-- publish: Direct Planning Center updates | Planned. Fetch roster updates through the API and keep Planning Center CSV import as an option. Estimate after planning. -->
+  - Status (2026-11-30): built in dev and on the playtest branch: roster review (read a signup, link an attendee, show proposed changes), Apply as pending changes, stored links, organization ID on Options. Live reads were checked with a personal access token; the browser sign-in is not working yet.
+  - Blocker 1: the browser cannot call the Planning Center API (no CORS permission for our site). The sign-in and every browser call fail with "Failed to fetch." Options: a small proxy on the home server (also holds any client secret), or scripts that write a file the app reads. Decide before more browser work.
+  - Blocker 2: no OAuth application yet. It needs an Organization Administrator to create it in the Planning Center developer area; the file's ID is a personal access token app ID, and Planning Center returns 401 for it at sign-in. Redirect addresses to register: the live and playtest app pages (no index.html).
+  - Local test path: a personal access token can be pasted on localhost only (dev), not deployed. Use read-only calls. The real club signup is in the report, not in this file.
+  - Not done: person-level identity links for Check-Ins (waits on a parity check with a live Check-Ins event), status changes (deliberately excluded), version bumps before release.
 
 - [ ] **N72. Cross-check attendance and sign-offs with Planning Center Check-Ins.** Match the Planning Center event, session and person to the local club night and roster. Show discrepancies between Check-Ins and AWANA attendance for review. Keep unmatched or unavailable Check-Ins data distinct from a confirmed discrepancy.
   <!-- publish: Verify attendance and sign-offs | Planned. Compare Planning Center Check-Ins with club attendance and flag sign-off dates worth reviewing. Estimate after planning. -->
@@ -52,6 +57,9 @@ See the [unified implementation and test plan](docs/superpowers/plans/2026-11-23
   - Flag a dated sign-off on a date that was not a club night or on a club night when the child was not marked present. Start with the local calendar and attendance so this check can work before Check-Ins is connected. Skip sign-offs marked as having no known date.
   - Show the child, date and section so a leader can verify the student and date. Both cases can be legitimate. Warnings are for review and never block, move or change a sign-off or attendance mark.
   - See the [N72 implementation and test plan](docs/superpowers/plans/2026-11-23-check-ins-attendance-signoffs-plan.md).
+  - Status (2026-11-30): the local sign-off review, the club time zone (default Eastern), the season end prompt and the Check-Ins comparison panel are built. The Check-Ins path and the event-times listing were checked read-only; the panel shows "not linked" until identity links exist.
+  - Blocked by the same two items as N71 (browser access to the Planning Center API, and the OAuth application). The Check-Ins panel needs both before it can compare live data.
+  - Next when unblocked: verify the Registrations person ID matches the Check-Ins person ID on a real session, then store person-level links.
 
 - [ ] **N74. Require an explicit deployment channel.**
   <!-- publish: private -->
