@@ -8,6 +8,7 @@ Use one handoff file in `handoff/` per task. Name it `<ID>-<YYYY-MM-DD>.md` usin
 |---|---|---|---|
 | [N3 Club calendar](handoff/N3-2026-11-28.md) | `playtest` / `n-backlog-integration` | Paused since 2026-11-18 | paused |
 | [N68 Pace thresholds](handoff/N68-2026-11-28.md) | `playtest` / `n-backlog-integration` | First review 2026-11-30: keep thresholds; owner decision pending; review again mid-year | active |
+| [T4 PLAYTEST-block classification](handoff/T4-2026-11-30.md) | `playtest` / `n-backlog-integration` | Approved 2026-11-30: all blocks are channel safety; restore block rewritten and tested; not committed | active |
 | [N70 Shareable bug location code](handoff/N70-2026-11-28.md) | `playtest` / `n-backlog-integration` | Deferred for planning | paused |
 | [N71 Planning Center roster updates](handoff/N71-2026-11-28.md) | `playtest` / `n-backlog-integration` | Planned | active |
 | [N72 Planning Center Check-Ins and sign-offs](handoff/N72-2026-11-28.md) | `playtest` / `n-backlog-integration` | Planned | active |
