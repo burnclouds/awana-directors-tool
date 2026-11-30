@@ -87,7 +87,9 @@
     }).filter(r => r.count > 0).sort(byCount);
 
     // ----- Sparks pace: awards earned per night attended (sections entered on the Progress tab are shown beside it) -----
-    const sections = id => sum(Object.values(season.progress[id] || {}).map(b => Object.keys(b).length));
+    // N92 (this season only): a section counts when its date is on or after this season's start. Earlier years' sign-offs were carried in with the file (newSeason) and are not this season's work; an undated entry is not counted.
+    const cut = Season.seasonStart(season);
+    const sections = id => sum(Object.values(season.progress[id] || {}).map(b => Object.values(b).filter(d => !cut || (typeof d === 'string' && d >= cut)).length));
     const pace = people.filter(p => isKid(p) && M.isActive(p) && M.groupOf(M.room(p)) === 'Sparks').map(p => {
       const id = p[X.ID], n = dates.filter(d => present(d, id)).length, a = earnedBy(p);
       return { id, name: name(p), room: M.room(p), nights: n, awards: a, sections: sections(id), pace: n >= MIN_NIGHTS ? a / n : null };

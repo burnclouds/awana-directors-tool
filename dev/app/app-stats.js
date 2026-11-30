@@ -19,7 +19,7 @@
     return '<h3>Night by night: children and adults' + (span === 'season' ? '' : ', ' + esc(span)) + '</h3>' +
       '<div class="statspan noprint" role="group" aria-label="Which nights"><span class="status">Statistics for:</span> ' + spans.map(x => '<button type="button" data-span="' + x + '" aria-pressed="' + (x === span ? 'true' : 'false') + '"' + (x === span ? ' class="on"' : '') +
         (x !== 'season' && !have.has(x) ? ' disabled title="No club nights held in ' + x + ' yet"' : '') + '>' + (x === 'season' ? 'Whole season' : x) + '</button>').join('') + '</div>' +
-      (f.children.n ? table(['Figure', 'Children', 'Adults'], body) : '<p class="status">No club nights held in ' + esc(label) + ' yet.</p>') +
+      (f.children.n ? table(['Figure', 'Children', 'Adults'], body).replace('<table class="roster">', '<table class="roster nightstats">') :'<p class="status">No club nights held in ' + esc(label) + ' yet.</p>') +
       '<p class="status noprint">Only nights with at least one child present are counted. Adult figures leave out nights where no adult was marked: that means adults were not counted, not that none came. Standard deviation is shown two ways: population (σ) treats these nights as the whole set; sample (s) treats them as a sample of a longer run, so it is a little larger.</p>';
   }
   const md = Model.md;      // shared (model.js): an empty date gives empty text instead of NaN

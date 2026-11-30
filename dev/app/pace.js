@@ -65,7 +65,8 @@
       if (attended[i] !== d) offNight++;
       per[i]++;
     });
-    const last = s.core.slice().sort().pop() || '', lastExtra = s.extra.slice().sort().pop() || '';
+    const extraYear = s.extra.filter(d => !yearStart || d >= yearStart);      // playtest4: reviews count this club year only, like core sections
+    const last = core.slice().sort().pop() || '', lastExtra = extraYear.slice().sort().pop() || '';
     const overall = n >= CFG.MIN_NIGHTS ? core.length / n : null;
     const recent = n >= CFG.MIN_NIGHTS ? avg(per.slice(-W)) : null;
     const prior = n >= 2 * W ? avg(per.slice(-2 * W, -W)) : null;
@@ -77,7 +78,7 @@
       else if (recent >= CFG.RISE * overall && recent > prior) trend = 'up';
     }
     const first = per.length ? per[0] : 0;
-    return { id, name: M.fullName(p), room: M.room(p), group, guest: M.isGuest(p), nights: n, core: s.core.length, extra: s.extra.length, extraTotal: s.extraTotal, per, dates: attended,
+    return { id, name: M.fullName(p), room: M.room(p), group, guest: M.isGuest(p), nights: n, core: core.length, extra: extraYear.length, extraTotal: s.extraTotal, per, dates: attended,
       overall, recent, prior, peak, trend, last, lastExtra, nightsSince: last ? attended.filter(d => d > last).length : n, quiet, offNight, firstNight: first, earlierCore,
       list: '' };
   }
