@@ -67,9 +67,9 @@ See the [unified implementation and test plan](docs/superpowers/plans/2026-11-23
   <!-- publish: private -->
   - Stage, 2026-11-25. Builder and callers implemented. The live-only CI content check follows the N73 commit. Verification uses `make-deploy.test.js` and `deploy-stamp.test.js`.
 
-- [ ] **N84. Extract the report controller from `app.js`. P3, approved for 1.51.22.** Move the report rendering path (`renderBundle`, `renderReport`) behind the existing `App` entry points, keeping IDs and selected filters. Acceptance requires the report and print checks to pass with the existing buttons and IDs.
+- [x] **N84. Extract the report controller from `app.js`. P3, approved for 1.51.22. Done 2026-11-30 on `playtest` (`889d31c`, test fix `e6885b7`), in 1.51.22; not yet built or deployed.** Move the report rendering path (`renderBundle`, `renderReport`) behind the existing `App` entry points, keeping IDs and selected filters. Acceptance requires the report and print checks to pass with the existing buttons and IDs.
   <!-- publish: private -->
-  - **Stage:** 3 implemented 2026-11-28 for 1.51.22. Stage 4 browser verification and acceptance pending.
+  - **Stage:** 4 verified 2026-11-30. Browser: reports-subtabs 10, reports-cleanup 18, reports-new 8, print-clean 21, print-layout 6, print-rows 8, print-blank-dates 4, field-reports 5, stats-nights 15 (all passed, Playwright, invented test club). Node: replay-report 4, print-b7 5, print-b9-items 10, print-no-explanations 6, attendance-fill-print 3, teams-report-order 7 (passed). reports-season skipped (needs real files).
 
 The 2026-11-21 screenshot references are filenames in the local, Git-ignored `backlog screeshots/` folder.
 
