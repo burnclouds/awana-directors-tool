@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-season.js'] = '1.99.12';
+(this.AwanaVersions = this.AwanaVersions || {})['app-season.js'] = '1.99.13';
 // Season tabs: Attendance, Games, Awards, Progress, History. Talks to app.js through window.App.
 // The data JSON is the only file we write: season records, roster extras, calendar and rotation. Every edit goes through touchSeason().
 (function () {
@@ -1590,18 +1590,15 @@
       ' changes) from the file you are working on. A backup of the current file downloads first.', { title: 'Restore this version?', ok: 'Restore', danger: true }))) return;
     if (!(await askRestorePhrase())) { App.flash('Nothing was restored.', 'info'); return; }
     App.guardedSave(async () => {
-      // BEGIN PLAYTEST
       if (App.playtest) {
+        // BEGIN PLAYTEST
         const saved = await App.download(Season.fileName(season.year, new Date(), 'before-restore'), Season.toJson(season), 'application/json', { playtestBackup: true });
         if (!saved || !(await App.ask.confirm('The playtest backup saved. Go back to version ' + v + '?', { title: 'Backup saved', ok: 'Go back', danger: true }))) return;
-      } else
-      {
-      // END PLAYTEST
-      App.download(Season.fileName(season.year, new Date(), 'before-restore'), Season.toJson(season), 'application/json');
-      if (!(await App.ask.confirm('The backup was downloaded. Check that it saved, then go back to version ' + v + '.', { title: 'Backup downloaded', ok: 'It saved: go back', danger: true }))) return;
-      // BEGIN PLAYTEST
+        // END PLAYTEST
+      } else {
+        App.download(Season.fileName(season.year, new Date(), 'before-restore'), Season.toJson(season), 'application/json');
+        if (!(await App.ask.confirm('The backup was downloaded. Check that it saved, then go back to version ' + v + '.', { title: 'Backup downloaded', ok: 'It saved: go back', danger: true }))) return;
       }
-      // END PLAYTEST
       ui.hFrom = null; ui.hLatest = true;
       setSeason(Season.restoreTo(season, v).season, { noImport: true }); markEdit('Restored History version ' + v); status();
     });
