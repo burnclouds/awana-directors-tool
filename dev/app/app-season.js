@@ -370,14 +370,15 @@
         }
       };
       // BEGIN PLAYTEST
-      if (App.playtest) {
+      // A "to this computer" save (opts.local) is never the playtest Drive file: it falls through to the normal download below.
+      if (App.playtest && !(opts && opts.local)) {
         const sent = await App.download('awana-' + season.year + '.json', text, 'application/json', { auto, note });
         if (sent && season === savingSeason) markSaved(s0);
         finish(); return resolve(sent);
       }
       // END PLAYTEST
       let sent;
-      const options = driveOn ? { auto, seq: s0, note } : single ? { single: true, note } : { local: true, note };
+      const options = driveOn ? { auto, seq: s0, note } : single ? { single: true, note, local: !!(opts && opts.local) } : { local: true, note };
       try {
         sent = await App.download(driveOn ? Season.fileName(season.year) : localName, text, 'application/json', options);
       } catch (err) { sent = false; }

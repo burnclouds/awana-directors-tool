@@ -521,7 +521,7 @@ for f in dev/app/*.js dev/app/*.html; do
   fi
 done
 if [ "$channel" = playtest ]; then
-  playtest_suffix=-playtest.3
+  playtest_suffix=-playtest.4
   cp dev/app/playtest/playtest.js "$build/source/"
   printf '%s\n' "(this.AwanaVersions = this.AwanaVersions || {})['build-channel.js'] = '1.0.0';" "this.AwanaBuildChannel = 'playtest';" > "$build/source/build-channel.js"
   sed -i -e "s/\(name=\"app-version\" content=\"[^\"]*\)\"/\1$playtest_suffix\"/" \

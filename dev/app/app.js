@@ -69,7 +69,7 @@
     // (App.localHandle, reset when a file is opened); other browsers download the file. Resolves false when the person cancels the Save as box.
     download(name, text, type, opts) {
       // BEGIN PLAYTEST
-      if (playtest && type === 'application/json') return savePlaytest(name, text, opts);
+      if (playtest && type === 'application/json' && !opts?.local) return savePlaytest(name, text, opts);
       // END PLAYTEST
       const note = opts?.note;
       const final = testFiles.size ? testName(name) : name, local = (record = true) => {
