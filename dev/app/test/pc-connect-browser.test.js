@@ -64,8 +64,8 @@ const { open } = require('./lib/app-page');
   await page.waitForFunction(() => /Local test connection|Could not|works only|Enter the app/.test(document.getElementById('pcConnectStatus').textContent));      // the status is written when the read finishes
   assert.match(await page.locator('#pcConnectStatus').textContent(), /Local test connection to TEST Organization/);
   assert.equal(await page.locator('#pcLocalPair').inputValue(), '', 'the pasted token is cleared from the field');
-  await page.waitForFunction(() => window.__auth && window.__auth.length > 0);      // the request is made when the read starts; wait for it rather than the status text
-  assert.match(await page.evaluate(() => window.__auth[0]), /^Basic /, 'the personal access token is sent as Basic auth');
+  await page.waitForFunction(() => window.__auth && window.__auth.some(a => /^Basic /.test(a)));      // wait for the Planning Center read; another request (such as a background check) may reach the mock first with no header
+  assert.ok(await page.evaluate(() => window.__auth.some(a => /^Basic /.test(a))), 'the personal access token is sent as Basic auth');
   const kept = await page.evaluate(() => JSON.stringify({ ...sessionStorage }) + JSON.stringify({ ...localStorage }));
   assert.equal(kept.includes('TESTONLY-SECRET'), false, 'the pasted token is never stored in the browser');
   await t.done();
