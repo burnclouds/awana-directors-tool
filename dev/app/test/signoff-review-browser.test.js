@@ -4,12 +4,20 @@ const { open } = require('./lib/app-page');
 (async () => {
   const t = await open(), { page, assert } = t;
   await page.evaluate(() => { App.planningCenterOn = true; });      // N71 gate: the Check-Ins panel is shown in the playtest build; this test runs it on the dev page
+  // N98: the review button is on the Validate tab (not the Attendance bar or a child's Progress page)
+  const openReviewFromValidate = async () => {
+    await page.evaluate(() => { App.showTab('options'); document.querySelector('[data-optsub="validate"]').click(); });
+    // an unapplied change left on another page asks first: discard it (the tests start from saved data)
+    const discard = page.getByRole('button', { name: 'Discard and continue' });
+    if (await discard.count()) await discard.click();
+    await page.waitForSelector('#tab-validate [data-sign-review]', { state: 'visible', timeout: 5000 });
+    await page.click('#tab-validate [data-sign-review]');
+  };
   const state = () => page.evaluate(() => ({
-    file: Season.toJson(App.season),
-    edit: App.editSeq(),
+    // the records: the review must not change them. The season end and confirmed coverage are saved on purpose (N98) and each save is a logged History entry, so config settings and History are left out.
+    file: (() => { const c = JSON.parse(Season.toJson(App.season)); delete c.history; if (c.config) { delete c.config.seasonEnd; delete c.config.coverageConfirmed; } return c; })(),
     pending: App.signoffReviewData().pending,
-    dirty: App.dirty(),
-    undo: document.querySelector('#btnUndo').title
+    dirty: App.dirty()
   }));
   const child = await page.evaluate(() => {
     const p = App.master.people.find(p => Model.isClubber(p) && Model.groupOf(Model.room(p)) === 'Sparks');
@@ -35,11 +43,11 @@ const { open } = require('./lib/app-page');
   };
   await t.test('Attendance opens the local review and unlisted dates require coverage', async () => {
     const before = await state();
-    await page.locator('#attendBar [data-sign-review]').click();
+    await openReviewFromValidate();
     assert.equal(await review.getByLabel('Club time zone').inputValue(), 'America/New_York');
     await setEnd();
     assert.match(await review.textContent(), /club night with no Present mark/);
-    assert.match(await review.textContent(), /Calendar coverage needs review|Club calendar coverage needs review/);
+    assert.match(await review.textContent(), /This date is not on the calendar\. Confirm the days without club/);      // N98: the reworded explanation (was "Club calendar coverage needs review")
     await review.getByRole('button', { name: 'Confirm coverage' }).click();
     assert.match(await review.textContent(), /non-club date/);
     await review.getByRole('button', { name: 'Close', exact: true }).click();
@@ -47,8 +55,8 @@ const { open } = require('./lib/app-page');
   });
   await t.test('Progress review excludes unapplied edits and leaves the draft intact', async () => {
     await page.evaluate(id => App.showPerson(id, { sub: 'progress' }), child);
-    const openReview = page.locator('#progressWrap [data-sign-review]');
-    await openReview.click();
+    const openReview = page.locator('#tab-validate [data-sign-review]');
+    await openReviewFromValidate();
     await review.getByRole('button', { name: 'Close', exact: true }).click();
     await page.evaluate(id => App.showPerson(id, { sub: 'registration' }), child);
     assert.equal(await page.evaluate(() => App.isDraftView()), true);
@@ -71,7 +79,7 @@ const { open } = require('./lib/app-page');
     await page.evaluate(() => App.showTab('attend'));
     const discard = page.getByRole('button', { name: 'Discard and continue' });
     if (await discard.count()) await discard.click();
-    await page.locator('#attendBar [data-sign-review]').click();
+    await openReviewFromValidate();
     await review.getByLabel('Club time zone').selectOption('system');
     assert.equal(await page.evaluate(() => App.season.config.timeZone), 'system');
     await review.getByLabel('Club time zone').selectOption('America/New_York');
@@ -80,7 +88,7 @@ const { open } = require('./lib/app-page');
   });
   await t.test('the Check-Ins panel says when it is not connected and disables finding sessions', async () => {
     await page.evaluate(() => { App.checkInsClient = null; App.showTab('attend'); });
-    await page.locator('#attendBar [data-sign-review]').click();
+    await openReviewFromValidate();
     assert.match(await review.locator('#checkInsStatus').textContent(), /Not connected to Planning Center/);
     assert.equal(await review.getByRole('button', { name: 'Find session times' }).isDisabled(), true);
     await review.getByRole('button', { name: 'Close', exact: true }).click();
@@ -98,7 +106,7 @@ const { open } = require('./lib/app-page');
       } };
     }, child);
     await page.evaluate(() => App.showTab('attend'));
-    await page.locator('#attendBar [data-sign-review]').click();
+    await openReviewFromValidate();
     assert.match(await review.locator('#checkInsStatus').textContent(), /Connected/);
     await setEnd();
     await review.locator('[name=checkEvent]').fill('400');

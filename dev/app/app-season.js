@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-season.js'] = '1.99.13';
+(this.AwanaVersions = this.AwanaVersions || {})['app-season.js'] = '1.99.14';
 // Season tabs: Attendance, Games, Awards, Progress, History. Talks to app.js through window.App.
 // The data JSON is the only file we write: season records, roster extras, calendar and rotation. Every edit goes through touchSeason().
 (function () {
@@ -1278,7 +1278,7 @@
     };
     const tabs = '<div class="booktabs">' + codes.map(c => { const st = tabState(c);
       return '<button data-book="' + esc(c) + '" class="' + st[0] + (c === ui.prBook ? ' on' : '') + (c === cur ? ' cur' : '') + '"' + (st[2] ? ' title="' + esc(st[2] + (c === cur && st[0] !== 'st-cur' ? ' (the book this child is in)' : '')) + '"' : '') + '>' + esc(bname(c)) + (st[1] ? '<span class="bkmark" aria-hidden="true">' + st[1] + '</span>' : '') + (c === cur ? ' <span class="curdot" aria-label="(current book)">&#9679;</span>' : '') + '</button>'; }).join('') + addSheetMenu(codes) + '</div>';
-    h = tabs + (App.signoffReviewButton ? '<p>' + App.signoffReviewButton + '</p>' : '') + h + (ui.prBook ? sheetHtml(p, ui.prBook) : '');      // the book tabs come first, above the pace line and the sheet
+    h = tabs + h + (ui.prBook ? sheetHtml(p, ui.prBook) : '');      // N98: the file-wide review button is on the Validate tab, not here      // the book tabs come first, above the pace line and the sheet
     const sug = Season.suggestedAwards(season, id, g);
     if (sug.length) h += '<p class="ok"><b>Earned, not yet announced:</b> ' + sug.map(s => esc(s.award) + ' (' + (s.noDate ? 'no date' : esc(MD(s.date))) + ')').join(', ') + '. Announce them on the Awards tab.</p>';
     const past = Season.pastYearAwards(season, id);

@@ -151,7 +151,6 @@
       <span class="stepsel"><button type="button" id="attRoomPrev" title="Previous room" aria-label="Previous room">&#8249;</button><label>Class <select id="attRoom"></select></label><button type="button" id="attRoomNext" title="Next room" aria-label="Next room">&#8250;</button></span><i class="info" data-info="attend.room"></i>
       <button id="btnAllPresent">Mark everyone present</button>
       <button id="btnClearRoom">Clear this room</button>
-      <button type="button" data-sign-review>Review sign-off dates</button>
       <button type="button" class="noprint" data-attend-followup>Attendance follow-up</button>
       <span id="attFlagWrap"></span>
       <label class="hold" title="Off: every tick is kept as you tap it. On: the night waits until you press Apply changes."><input type="checkbox" id="attHold"> Hold changes until I apply them</label><i class="info" data-info="attend.hold"></i>
@@ -285,6 +284,8 @@
 
   <section id="tab-validate" hidden>
     <nav class="awsubs optsubs" aria-label="Options pages"><button type="button" data-optsub="options">Options</button><button type="button" data-optsub="validate" class="on">Validate</button><button type="button" data-optsub="debug">Debug</button></nav>
+    <p class="status">Review sign-off dates checks every sign-off in this file against the calendar and attendance. It is for the whole file, not one child; open a child from its list to fix it.</p>
+    <p><button type="button" data-sign-review>Review sign-off dates</button></p>
     <div class="bar">
       <label class="btn primary">Check files&hellip;<input type="file" id="vFiles" multiple class="vh" accept=".csv,.json,.txt,text/csv,application/json,text/plain"></label>
       <span class="status">a data file, a Planning Center export, or a calendar or colors CSV</span><i class="info" data-info="tools.validate"></i>

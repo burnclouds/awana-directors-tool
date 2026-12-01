@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-signoff-review.js'] = '1.0.0';
+(this.AwanaVersions = this.AwanaVersions || {})['app-signoff-review.js'] = '1.1.0';
 // N72: a local, read-only review of the committed season.
 (function () {
   const App = window.App, esc = App.esc, button = '<button type="button" data-sign-review>Review sign-off dates</button>';
@@ -7,7 +7,7 @@
   dialog.className = 'noprint';
   dialog.setAttribute('aria-labelledby', 'signoffReviewTitle');
   document.body.appendChild(dialog);
-  let source, options, rows;
+  let source, options, rows, notice = '';      // notice: what the last action did, shown on the dialog
 
   function sectionLabel(season, person, item) {
     const books = season.config.books || {}, group = person && Model.groupOf(Model.room(person));
@@ -22,7 +22,8 @@
   function message(item) {
     if (item.reason === 'non-club') return 'Signed on a non-club date.';
     if (item.reason === 'no-present') return 'Signed on a club night with no Present mark.' + (item.emptyNight ? ' No attendance entered for this night.' : '');
-    return item.reason === 'person' ? 'No matching person in this file.' : 'Club calendar coverage needs review.';
+    // N98: say what the leader does. A sign-off on a date that is not on the calendar needs the days without club confirmed below.
+    return item.reason === 'person' ? 'No matching person in this file.' : 'This date is not on the calendar. Confirm the days without club under Calendar coverage, or add the club nights to the calendar.';
   }
 
   function list(title, items, season, people, view) {
@@ -63,7 +64,8 @@
         'Review period ' + view.from + ' through ' + view.through + '.';
     dialog.querySelector('#signoffReviewStatus').textContent = status +
       (pending ? ' Unapplied edits are excluded.' : '') +
-      (options.coverage && !view.confirmed ? ' Enter a date range within the review period.' : '');
+      (options.coverage && !view.confirmed ? ' Enter a date range within the review period.' : '') +
+      (notice ? ' ' + notice : '');
     dialog.querySelector('#signoffReviewRows').innerHTML = list('Check these sign-offs', warnings, season, people, view) +
       list('Needs more information', unresolved, season, people, view) +
       (view.status === 'ready' && !warnings.length && !unresolved.length ? '<p>No dated sign-offs to review.</p>' : '');
@@ -72,8 +74,10 @@
   function open() {
     const data = App.signoffReviewData();
     if (!data || dialog.open) return;
-    source = App.season;
-    options = { timeZone: App.season.config.timeZone || SignoffReview.DEFAULT_TIME_ZONE };
+    source = App.season; notice = '';
+    // N98: the season end and the confirmed coverage are saved in the file (config), so they last between openings.
+    const cfg = App.season.config;
+    options = { timeZone: cfg.timeZone || SignoffReview.DEFAULT_TIME_ZONE, seasonEnd: cfg.seasonEnd || '', coverage: cfg.coverageConfirmed || null };
     const setting = options.timeZone, zoneOption = (value, label) => '<option value="' + value + '"' + (setting === value ? ' selected' : '') + '>' + label + '</option>';
     const initial = SignoffReview.schedule(data.season);
     dialog.innerHTML = '<h2 id="signoffReviewTitle">Review sign-off dates</h2>' +
@@ -106,12 +110,23 @@
   dialog.addEventListener('submit', e => {
     e.preventDefault();
     const f = e.target.elements;
+    // N98: saved in the file (config.seasonEnd, config.coverageConfirmed) with History, and the result is said on the dialog.
+    const cfg = App.season.config, realDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(Date.parse(d + 'T00:00:00Z'));
+    const open = () => { const o = SignoffReview.local(App.season, options); return o.warnings.length + o.unresolved.length; };
+    const before = open();
     if (e.submitter && e.submitter.name === 'reviewEnd') {
-      options.seasonEnd = f.seasonEnd.value;
-      delete options.coverage;
+      const v = f.seasonEnd.value;
+      if (!realDate(v)) { notice = 'Enter a real season end date first.'; refresh(); return; }
+      cfg.seasonEnd = v; delete cfg.coverageConfirmed; options.seasonEnd = v; options.coverage = null;
+      notice = 'Season end saved: ' + v + '.';
     } else {
-      options.coverage = { from: f.coverageFrom.value, through: f.coverageThrough.value };
+      const from = f.coverageFrom.value, through = f.coverageThrough.value;
+      if (!realDate(from) || !realDate(through) || from > through) { notice = 'Enter a From date on or before a Through date.'; refresh(); return; }
+      cfg.coverageConfirmed = { from, through }; options.coverage = cfg.coverageConfirmed;
+      const now = open(), cleared = before - now;
+      notice = 'Coverage confirmed from ' + from + ' through ' + through + '. ' + cleared + ' item' + (cleared === 1 ? '' : 's') + ' cleared; ' + now + ' still ' + (now === 1 ? 'needs' : 'need') + ' review.';
     }
+    App.touch();
     refresh();
   });
   dialog.addEventListener('click', e => {
