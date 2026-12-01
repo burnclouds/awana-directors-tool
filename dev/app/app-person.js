@@ -77,6 +77,15 @@
       (opts.length ? '<div class="pgrid">' + opts.map(([l, v]) => '<div class="pf"><span>' + esc(l) + '</span> ' + esc(v) + ' <button type="button" data-usephone="' + esc(v) + '">Use</button></div>').join('') + '</div>' : '') +
       '<p class="pf wide"><input type="text" id="emergPhoneTyped" size="18" placeholder="or type a number"> <button type="button" data-usetyped="1">Use typed number</button></p></section>';
   }
+  // N91: a volunteer's phone typed in by hand. It is always the primary phone: it overrides the Planning Center mobile and home numbers on the volunteer list. Clear removes it.
+  function secVolPhone(p) {
+    if (!Model.isVolunteer(p)) return '';
+    const manual = String(Model.eff(p, 'x_VolPhone') || '').trim(), shown = Model.hasPhoneDigits(manual) ? manual : '';
+    return '<section class="pcard" id="volPhoneCard"><h3>Volunteer phone</h3>' +
+      '<p class="status">Shown on the volunteer list in every binder, so volunteers can reach each other. A number typed here is always the primary one. Leave it empty to use the Planning Center mobile, then home.</p>' +
+      '<p>' + (shown ? 'Primary (typed here): <b>' + esc(shown) + '</b> <button type="button" data-volphone-clear="1">Clear</button>' : '<span class="status">None typed here.</span>') + '</p>' +
+      '<p class="pf wide"><input type="text" id="volPhoneTyped" size="18" inputmode="tel" placeholder="type a number"> <button type="button" data-volphone-save="1">Save as primary</button></p></section>';
+  }
   function secClub(p, g, season) {
     const teams = Model.hasColorTeams(g), opt = (v, x) => '<option' + (v === x ? ' selected' : '') + '>' + esc(x) + '</option>';
     return '<section class="pcard"><h3>Club record</h3><div class="pgrid">' +
@@ -197,7 +206,7 @@
       el.innerHTML = full ? (PR.includes(g) ? awardsTab(p, g, season) : '') + '<details class="pcard"><summary>Fix announced dates (un-announce one)</summary>' + secAwards(p, g, season) + '</details>' :
         (kid && !season ? '<p class="status">Open or start a data file to see awards.</p>' : '<p class="status">Volunteers have no awards here.</p>');
     } else {
-      el.innerHTML = (Model.isGuest(p) ? secGuest(p) : '') + secPc(p) + secEmergPhone(p) + secClub(p, g, season) + (kid ? secUniform(p) : '') + (season ? secHistory(p, season) : '');
+      el.innerHTML = (Model.isGuest(p) ? secGuest(p) : '') + secPc(p) + secEmergPhone(p) + secVolPhone(p) + secClub(p, g, season) + (kid ? secUniform(p) : '') + (season ? secHistory(p, season) : '');
     }
     applyAttention(p);
   }
@@ -291,6 +300,9 @@
     if (t.closest('[data-linkpc]')) { App.linkGuest(idOf(p)); return; }
     if (t.closest('[data-backtodo]')) { App.showTab('todo'); return; }
     if (t.closest('[data-clearattn]')) { ui.attn = ''; render(); return; }
+    // N91: the volunteer's typed phone. A number needs 7 or more digits; saving makes it the primary phone (x_VolPhone, never a Planning Center field).
+    if (t.closest('[data-volphone-save]')) { const box = document.getElementById('volPhoneTyped'), v = box ? box.value.trim() : ''; if ((v.match(/\d/g) || []).length < 7) { if (box) box.focus(); return; } p['x_VolPhone'] = v; changed(true); return; }
+    if (t.closest('[data-volphone-clear]')) { p['x_VolPhone'] = ''; changed(true); return; }
     const useBtn = t.closest('button[data-usephone]'); if (useBtn) { const v = useBtn.dataset.usephone; if (v && !Model.hasPhoneDigits(v)) return; p[Model.X.EMERG_PHONE] = v; changed(true); return; }      // a non-empty value must be a real number; Clear (empty) still works
     if (t.closest('button[data-usetyped]')) { const box = document.getElementById('emergPhoneTyped'), v = box ? box.value.trim() : ''; if ((v.match(/\d/g) || []).length < 7) { if (box) box.focus(); return; } p[Model.X.EMERG_PHONE] = v; changed(true); return; }
     const a = t.closest('a[data-reset],a[data-rmaward],a[data-addaward],a[data-rmmove]');
