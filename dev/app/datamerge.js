@@ -67,11 +67,13 @@
     const A = clone(ours), B = clone(theirs), res = { ours: A, theirs: B, took: '', newer: null };
     if (!isObj(A.roster) || !isObj(B.roster)) return res;
     const ids = Object.keys(A.roster.people || {}).filter(id => id in (B.roster.people || {})), b = pcBlock(base && base.roster, ids), o = pcBlock(A.roster, ids), t = pcBlock(B.roster, ids);
-    const oc = !same(o, b), tc = !same(t, b), so = stampOf(A.roster), st = stampOf(B.roster);
-    if (opts && opts.keepTheirs) { if (!same(o, t)) { setPcBlock(A.roster, t); res.took = 'theirs'; if (later(so, st) > 0) res.newer = { asOf: so.asOf, at: so.at }; } return res; }
+    // The time an export was captured (pcExport.at) is not data: a copy that only stamped it has not changed its Planning Center values.
+    const cmp = x => { const c = JSON.parse(JSON.stringify(x)); if (c.pcExport) delete c.pcExport.at; return c; };
+    const oc = !same(cmp(o), cmp(b)), tc = !same(cmp(t), cmp(b)), so = stampOf(A.roster), st = stampOf(B.roster);
+    if (opts && opts.keepTheirs) { if (!same(cmp(o), cmp(t))) { setPcBlock(A.roster, t); res.took = 'theirs'; if (later(so, st) > 0) res.newer = { asOf: so.asOf, at: so.at }; } return res; }
     if (oc && !tc) { setPcBlock(B.roster, b); res.took = 'ours'; }
     else if (tc && !oc) { setPcBlock(A.roster, b); res.took = 'theirs'; }
-    else if (oc && tc && !same(o, t)) { if (later(so, st) > 0) { setPcBlock(B.roster, b); res.took = 'ours'; res.newer = { asOf: so.asOf, at: so.at }; } else { setPcBlock(A.roster, b); res.took = 'theirs'; res.newer = { asOf: st.asOf, at: st.at }; } res.both = true; }
+    else if (oc && tc && !same(cmp(o), cmp(t))) { if (later(so, st) > 0) { setPcBlock(B.roster, b); res.took = 'ours'; res.newer = { asOf: so.asOf, at: so.at }; } else { setPcBlock(A.roster, b); res.took = 'theirs'; res.newer = { asOf: st.asOf, at: st.at }; } res.both = true; }
     return res;
   }
   const isPcBlockPath = p => p[0] === 'roster' && (PC_BLOCK.includes(p[1]) || (p[1] === 'people' && p[3] === 'pc'));

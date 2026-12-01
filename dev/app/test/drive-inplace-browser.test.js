@@ -256,6 +256,8 @@ const kids = p => p.evaluate(() => Object.keys(App.season.roster.people).slice(0
     assert.equal(d.files.F1.revs.length, 2);
     for (const select of await p.locator('#calendarReview select').all()) await select.selectOption('other');
     await p.click('#calendarReview [data-apply]');
+    // the Planning Center record exists on this copy only (the Drive copy never had one): a real difference, so the merge asks once more
+    await applyMerge(p);
     await settle(p);
     const saved = JSON.parse(d.text('F1'));
     assert.equal(d.files.F1.revs.length, 3);
