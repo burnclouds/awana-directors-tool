@@ -6,7 +6,7 @@ const { open } = require('./lib/app-page');
   const t = await open(), { page, assert } = t;
 
   // 1. The client ID is set, so Connect is enabled and no "not registered" message shows.
-  await page.evaluate(() => { App.planningCenterOn = true; App.showTab('roster'); });      // N71 gate: shown in the playtest build; this test runs them on the dev page
+  await page.evaluate(() => { App.planningCenterOn = true; App.showTab('roster'); App.refresh(); });      // N71 gate: shown in the playtest build; this test runs them on the dev page
   const connect = page.locator('[data-pc-connect]');
   assert.equal(await connect.isDisabled(), false);
   assert.doesNotMatch(await page.locator('#pcConnectStatus').textContent(), /not registered/);
@@ -55,9 +55,13 @@ const { open } = require('./lib/app-page');
     };
     App.pcClient = null;
   });
-  await page.evaluate(() => App.showTab('roster'));
+  await page.evaluate(() => { App.planningCenterOn = true; App.refresh(); App.showTab('roster'); });      // N71 gate: redraw first, then switch to the Roster
+  // Leaving Options with a change not yet applied asks first. The organization ID is already saved (step 3), so apply and continue.
+  const apply = page.getByRole('button', { name: 'Apply and continue' });
+  if (await apply.count()) await apply.click();
   await page.locator('#pcLocalPair').fill('TESTONLY-APP:TESTONLY-SECRET');
   await page.getByRole('button', { name: 'Use for this page' }).click();
+  await page.waitForFunction(() => /Local test connection|Could not|works only|Enter the app/.test(document.getElementById('pcConnectStatus').textContent));      // the status is written when the read finishes
   assert.match(await page.locator('#pcConnectStatus').textContent(), /Local test connection to TEST Organization/);
   assert.equal(await page.locator('#pcLocalPair').inputValue(), '', 'the pasted token is cleared from the field');
   assert.match(await page.evaluate(() => window.__auth[0]), /^Basic /, 'the personal access token is sent as Basic auth');
