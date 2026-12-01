@@ -142,6 +142,7 @@
     if (Array.isArray(s.calendar)) s.calendar = s.calendar.map(Calendar.tidy);
     // A top-level key this app does not know (a newer tool's, or a hand-added one) is kept as it is and written back, never dropped (R17). Not a section, so History does not track it.
     { const unknown = Object.keys(o).filter(k => !KNOWN_TOP.includes(k)); if (unknown.length) { s.unknownKeys = {}; unknown.forEach(k => { s.unknownKeys[k] = o[k]; }); } }
+    upgradePersonUuids(s);      // before the snapshot: a new UUID is not a change to the data, so it is not logged in History (N93; the N2 rule above)
     const beforeUpgrade = snapshot(s);
     const oldT = s.config.progress && s.config.progress.Sparks;
     if (oldT && (oldT.perBook || []).some(b => (b.items || []).includes('rev'))) s.config.progress = Object.assign({}, s.config.progress, { Sparks: Catalog.sparksTemplate() });
@@ -308,6 +309,16 @@
     const people = s.roster && isObj(s.roster.people) ? s.roster.people : {};
     Object.keys(people).forEach(id => { const v = isObj(people[id]) && people[id].v; if (isObj(v)) Object.keys(v).forEach(k => { if (/^team:(\d{4}-\d{2}:)?Q[1-4]$/.test(k)) v[k] = canon(v[k]); }); });
     if (isObj(s.teamMoves)) Object.keys(s.teamMoves).forEach(id => { if (Array.isArray(s.teamMoves[id])) s.teamMoves[id].forEach(m => { if (isObj(m)) m.team = canon(m.team); }); });
+  }
+  // Every person in the roster gets a UUID (person.uuid): a random, opaque ID that holds no name, registration number or contact detail. Location codes use it to name a row (N93). A file that lacks one gets one on open; a person who already has one keeps it.
+  function newUuid() {
+    if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
+    const h = Array.from({ length: 16 }, () => Math.floor(Math.random() * 256).toString(16).padStart(2, '0')).join('');
+    return h.slice(0, 8) + '-' + h.slice(8, 12) + '-4' + h.slice(13, 16) + '-8' + h.slice(17, 20) + '-' + h.slice(20, 32);
+  }
+  function upgradePersonUuids(s) {
+    const people = s.roster && isObj(s.roster.people) ? s.roster.people : {};
+    Object.keys(people).forEach(id => { const p = people[id]; if (isObj(p) && (typeof p.uuid !== 'string' || !p.uuid)) p.uuid = newUuid(); });
   }
   // Plan item 1: save and update settings live in the file. A file that lacks one takes the default; nothing is copied from a browser.
   function upgradeSettings(s) {

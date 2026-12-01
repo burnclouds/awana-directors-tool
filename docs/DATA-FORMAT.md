@@ -152,9 +152,10 @@ roster = {
   pcAsOf: "2026-10-28",                // date of the export these values come from (yyyymmdd in its file name)
   pcSource: "20261028 -- club.csv",    // the export's file name
   pcExport: { ... },                   // the kept export (below); version 6 on
-  people: { "<id>": { "pc": <values>, "v": { <owned fields> } } }
+  people: { "<id>": { "uuid": "<random UUID>", "pc": <values>, "v": { <owned fields> } } }
 }
 ```
+**`uuid` (N93):** each person has a random UUID (RFC 4122 text, 36 characters). It holds no name, registration number or contact detail, and is never derived from them. Opening a file adds one to any person who lacks it; a person who has one keeps it. Adding it is not a History change (it is written before the History snapshot). Location codes name a row by this UUID. A person added to the roster after the file was opened gets one on the next open.
 **`pcExport`: everything the last export said (R17, version 6).** Every column and value of the export is kept: columns the app has never heard of, columns Planning Center adds later, blank and odd rows, rows nobody was added for. Keys (`Model.CAPTURE_KEYS`; the data-format test checks each is documented here):
 - `at`: when the export was imported (ISO UTC; its own date stays in `pcAsOf`, its name in `pcSource`).
 - `hash`: "the same export again": FNV-1a 32-bit hex of the text (byte order mark removed), a dash, and its length. The anonymizer empties it.

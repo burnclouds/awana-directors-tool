@@ -511,7 +511,7 @@ test('a version 1 season file (no roster, calendar or rotation) still opens, wit
 
 test('roster, calendar and rotation survive a JSON round trip unchanged', () => {
   const s = S.blank('2026-27');
-  s.roster = { cols: ['award:x'], people: { 'r1_Ann_Lee': { pc: { 'First Name': 'Ann' }, v: { 'team:Q1': 'Red' } } } };
+  s.roster = { cols: ['award:x'], people: { 'r1_Ann_Lee': { uuid: '00000000-0000-4000-8000-0000000000a1', pc: { 'First Name': 'Ann' }, v: { 'team:Q1': 'Red' } } } };      // a person already has a UUID, so opening keeps it (the round trip is then unchanged)
   s.calendar = cal.map(clone); s.rotation = [['Time', 'Sparks'], ['6:30', 'Game']];
   const back = S.fromJson(S.toJson(s));
   assert.deepStrictEqual([back.roster, back.calendar, back.rotation], [s.roster, s.calendar, s.rotation]);

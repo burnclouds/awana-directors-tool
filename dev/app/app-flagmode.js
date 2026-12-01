@@ -64,7 +64,10 @@
     const tab = App.tab, dlg = $('dlg');
     const target = Object.entries(LC.targets[tab] || {}).find(([, selector]) => el.closest(selector))?.[0];
     const adapter = App.locationViews && App.locationViews[tab];
-    const share = LC.capture(tab, target, adapter ? adapter.get() : {});
+    // N93: the row clicked, by the child's UUID (person.uuid in the file) and its position in the table. No name or registration number is taken.
+    const tr = el.closest('tr'), roster = (App.season && App.season.roster && App.season.roster.people) || {}, uuid = tr && roster[tr.dataset.id] && roster[tr.dataset.id].uuid;
+    const row = tr && tr.parentElement ? Object.assign({ n: [...tr.parentElement.children].indexOf(tr) }, uuid ? { id: uuid } : {}) : null;
+    const share = LC.capture(tab, target, adapter ? adapter.get() : {}, row && row.n >= 0 && row.n <= 999 ? row : null);
     setMode(false);
     dlg.innerHTML = '<h3 style="margin-top:0">Share a location</h3><p>Send this code with your description. The recipient can open it in Debug.</p>' +
       (!target ? '<p class="status">This code opens the screen.</p>' : '') +
@@ -98,6 +101,13 @@
       hit.classList.add('flashflag');
       setTimeout(() => hit.classList.remove('flashflag'), 2500);
     } else App.pageScroll.to(0);
+    // N93: the exact row. With a UUID the row is that child's, found through the file (none if the child is not in this file: the screen says so, and no other row is guessed); without one, the row at that position.
+    if (value.row) {
+      const scope = visible ? hit : root(), people = (App.season && App.season.roster && App.season.roster.people) || {};
+      const row = value.row.id ? [...scope.querySelectorAll('tr[data-id]')].find(r => people[r.dataset.id] && people[r.dataset.id].uuid === value.row.id) : [...scope.querySelectorAll('tbody > tr')][value.row.n];
+      if (row) { row.scrollIntoView({ block: 'center' }); row.classList.add('flashflag'); setTimeout(() => row.classList.remove('flashflag'), 2500); }
+      else skipped.push('highlighted row');
+    }
     if (value.target && !visible) skipped.push('highlighted area');
     App.flash(skipped.length ? 'Opened ' + tabName(value.tab) + '. Unavailable here: ' + skipped.join(', ') + '.' : 'Opened ' + tabName(value.tab) + '.', skipped.length ? 'warn' : 'info');
   };
