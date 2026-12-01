@@ -1,5 +1,9 @@
 # Deterministic person UUIDs
 
+- Item: person UUIDs (N93 prerequisite; supports N97 location codes)
+- Branch and worktree: `playtest` / `n-backlog-integration`
+- Earlier notes: see the plan linked below.
+
 - Plan: [Deterministic person UUIDs](../superpowers/plans/2026-12-01-person-uuid.md).
 
 ### 2026-12-01 13:17 EST checkpoint

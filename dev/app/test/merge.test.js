@@ -58,7 +58,8 @@ test('roster, calendar and settings edits by different people combine', () => {
 });
 test('the merged file passes the same round trip as any other (JSON out and back, history still rebuilds every version)', () => {
   const { r } = fork(s => S.setMark(s, '2026-10-28', 'b', 'a', 1), s => S.setMark(s, '2026-10-28', 'a', 'h', 1));
-  const back = S.fromJson(S.toJson(r.season)); assert.deepStrictEqual(S.snapshot(back), S.snapshot(r.season));
+  // a file is opened before it is saved (opening gives every person a UUID), so the round trip is checked from the opened file
+  const once = S.fromJson(S.toJson(r.season)), back = S.fromJson(S.toJson(once)); assert.deepStrictEqual(S.snapshot(back), S.snapshot(once));
   for (let i = 0; i <= back.history.length; i++) S.at(back, i);
 });
 console.log(passed + ' passed, ' + failed + ' failed'); process.exit(failed ? 1 : 0);

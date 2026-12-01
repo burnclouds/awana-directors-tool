@@ -209,6 +209,15 @@ node test/stats.test.js                       # statistics checked against raw a
 node test/stats-frame.test.js                 # the Statistics time frame (This quarter, Club year to date, All time to date): frames, points, undated awards
 node test/validate-future.test.js             # Validate warns about attendance, sign-offs and awards dated after today
 node test/playtest-strip-parse.test.js        # every app script still parses with the PLAYTEST blocks removed (the live build)
+node test/location-registry.test.js           # the location registry: generated output, lint for duplicate, computed or interpolated keys
+node test/person-uuid.test.js                 # person UUIDs: a keyed hash of the roster key, stored once; kept on open
+NODE_PATH=<dir with playwright> node test/location-row-browser.test.js   # a code names a row by UUID or position; the exact spot is highlighted; a missing UUID is unavailable
+NODE_PATH=<dir with playwright> node test/search-location-browser.test.js # a location code typed in the search box opens its place with Debug on
+NODE_PATH=<dir with playwright> node test/person-volphone-browser.test.js # the volunteer phone on the Person tab: saved as primary, shown on the list
+NODE_PATH=<dir with playwright> node test/review-signoff-scope-browser.test.js # Review sign-off dates is on the Validate tab; season end and coverage saved in the file
+NODE_PATH=<dir with playwright> node test/todo-note-child-browser.test.js # a To do note saved without its child names the child in its trail
+NODE_PATH=<dir with playwright> node test/todo-note-layout-browser.test.js # the To do note layout keeps the Where column usable at phone width
+NODE_PATH=<dir with playwright> node test/todo-notes-layout-real-browser.test.js # the To do notes layout on the real list, at phone and desktop width
 NODE_PATH=<dir with playwright> node test/pcneed-bar-browser.test.js   # the bar under the tabs: changes Planning Center still needs, beside Apply or alone; top line no longer repeats them
 NODE_PATH=<dir with playwright> node test/stats-subtabs-browser.test.js   # Statistics: three groups, one at a time; pressed state, focus, refresh, phone
 NODE_PATH=<dir with playwright> node test/attend-person-browser.test.js   # a name on Attendance opens the Person tab; Back to Attendance returns to the same night, class and place
@@ -423,7 +432,7 @@ NODE_PATH=<dir with playwright> node test/browser.test.js <export.csv> <calendar
 5. Hard-refresh the page. The splash screen and the header show the version; the Debug tab shows every file's version and date.
 6. **After a deploy, update the private version history artifact.** Publish the same history file with the Artifact tool to the private link https://claude.ai/artifact/DSVoBfFjNvpxf1WcYdeyT5 (only the owner can open it until shared).
 
-Script load order matters and is enforced by `versions.test.js`: `csv, info, model, planning-center, planning-center-identity, pc-registrations, calendar, rotation, teams, catalog, season, datamerge, flagtrail, location-code, teamplan, calendar-safety, pace, signoff-review, attendance-followup, intake, check, validate, todo, reports, reports-season, slides, stats, store, save-receipt, app, app-reports, app-ask, app-season, app-calendar-maker, app-person, app-signoff-review, app-pc-connect, app-pc-roster, app-attendance-followup, app-todo, app-teamgrid, app-stats, app-store, app-options, app-update, app-sw, app-info, app-flagpop, app-help, app-trail, app-merge, app-flagmode, app-flagmarks, app-tools, app-search, app-topbar`, then the optional Drive files `drive-config, drive, app-drive`.
+Script load order matters and is enforced by `versions.test.js`: `csv, info, model, planning-center, planning-center-identity, pc-registrations, calendar, rotation, teams, catalog, season, datamerge, flagtrail, location-registry, location-code, teamplan, calendar-safety, pace, signoff-review, attendance-followup, intake, check, validate, todo, reports, reports-season, slides, stats, store, save-receipt, app, app-reports, app-ask, app-season, app-calendar-maker, app-person, app-signoff-review, app-pc-connect, app-pc-roster, app-attendance-followup, app-todo, app-teamgrid, app-stats, app-store, app-options, app-update, app-sw, app-info, app-flagpop, app-help, app-trail, app-merge, app-flagmode, app-flagmarks, app-tools, app-search, app-topbar`, then the optional Drive files `drive-config, drive, app-drive`.
 
 ## Known open items
 

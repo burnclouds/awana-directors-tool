@@ -219,8 +219,17 @@
       const incoming = repair ? Season.fromJson(repair.local) : local;
       if (!interactive && !opts?.auto) throw new Error('The Drive merge summary could not open. Reopen the app to review this save.');
       if (!interactive) {      // the Planning Center block (the export record, its columns, "as of" and every person's values) goes whole from one side, never mixed (R17)
-        const theirs = Season.fromJson(remote), al = window.DataMerge && DataMerge.alignPc ? DataMerge.alignPc(base, incoming, theirs) : { ours: incoming, theirs };
-        merged = Season.merge3(base, al.ours, al.theirs, { from: 'another save' });
+        const theirs = Season.fromJson(remote);
+        // A person's UUID is an identity: the base and this copy take the Drive copy's UUID, so a copy made with another secret is not a clash.
+        const withUuidOf = (x, from) => {
+          const people = (x.roster && x.roster.people) || {}, src = (from.roster && from.roster.people) || {};
+          const fix = Object.keys(people).filter(id => src[id] && src[id].uuid && people[id] && people[id].uuid !== src[id].uuid);
+          if (!fix.length) return x;      // nothing to change: the object goes to the merge exactly as before
+          const c = JSON.parse(JSON.stringify(x)); fix.forEach(id => { c.roster.people[id].uuid = src[id].uuid; }); return c;
+        };
+        const baseA = withUuidOf(base, theirs), incomingA = withUuidOf(incoming, theirs);
+        const al = window.DataMerge && DataMerge.alignPc ? DataMerge.alignPc(baseA, incomingA, theirs) : { ours: incomingA, theirs };
+        merged = Season.merge3(baseA, al.ours, al.theirs, { from: 'another save' });
         return acceptMerge(al.ours, al.theirs, revision);
       }
       const P = DataMerge.plan(Season.fromJson(remote), incoming, Object.assign({ base, pc: true, removals: true, from: 'this copy' }, App.mergeNames(ours)));

@@ -88,13 +88,18 @@
     // opts.removals: a removal made in the other copy is a real edit and is applied (a Drive save: "other" is this very copy, and a night or mark deleted here was meant).
     const { snap, shared } = opts.base ? { snap: opts.base, shared: 1 } : findBase(mine, other);
     // Calendar arrays compare as serialized values. Give the base the same field order as the saved sides.
-    const base = Array.isArray(snap.calendar) ? { ...snap, calendar: JSON.parse(Season.toJson({ calendar: snap.calendar })).calendar } : snap;
+    let base = Array.isArray(snap.calendar) ? { ...snap, calendar: JSON.parse(Season.toJson({ calendar: snap.calendar })).calendar } : snap;
+    // A person's UUID is an identity, not an edit: the base takes this copy's UUID, so a copy made with another secret never looks "changed".
+    const bp = (base.roster && base.roster.people) || {}, mp = (mine.roster && mine.roster.people) || {};
+    base = { ...base, roster: { ...base.roster, people: Object.fromEntries(Object.keys(bp).map(id => [id, mp[id] && mp[id].uuid && bp[id] && bp[id].uuid !== mp[id].uuid ? { ...bp[id], uuid: mp[id].uuid } : bp[id]])) } };
     const { A, kept } = prepare(mine, other, base, opts);
     const al = alignPc(base, A, mine, { keepTheirs: !opts.pc });      // the Planning Center block goes whole from one side: this file's in a file merge, the newer import's in a Drive save
     const r = Season.merge3(base, al.ours, al.theirs, { now: opts.now, from: opts.from });      // result: this copy plus what the other file added
     const state = clone(r.season); state.history = clone(mine.history || []);
+    Object.keys((state.roster && state.roster.people) || {}).forEach(id => { const m = mp[id]; if (m && m.uuid && state.roster.people[id]) state.roster.people[id].uuid = m.uuid; });
     const conflicts = [], blanks = [], cleared = [];      // blanks: entered on one side and blank on the other: merged without a question, flagged Review
     r.conflicts.forEach(c => {
+      if (c.path[0] === 'roster' && c.path[1] === 'people' && c.path[3] === 'uuid') return;      // identity: settled above, never a question
       const whole = isObj(c.ours) || isObj(c.theirs);
       // N91: the one exception to "a blank never beats a value": a cleared volunteer phone stays cleared (the other side's number was typed over the old one, and the old number is the one that was meant to go).
       if (!whole && isVolPhone(c.path) && !blankV(c.base) && ((c.ours === '' && !blankV(c.theirs)) || (c.theirs === '' && !blankV(c.ours)))) { setPath(state, c.path, true, ''); cleared.push({ p: c.path, mine: c.theirs, other: c.ours, took: c.ours === '' ? 'other' : 'mine' }); return; }
