@@ -42,10 +42,7 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ok   
     await page.click('#attRoom');
     await page.waitForSelector('#shareLocationCode');
     code = await page.inputValue('#shareLocationCode');
-    // N97: a code also carries the spot's trail (labels with names removed); the tab, target and view are what this test checks
-    const dec = await page.evaluate(c => LocationCode.decode(c), code);
-    assert.deepStrictEqual({ tab: dec.tab, target: dec.target, view: dec.view }, { tab: 'attend', target: 'room', view: att });
-    assert.ok(Array.isArray(dec.trail) && dec.trail.length >= 1, 'the code carries the spot’s trail');
+    assert.deepStrictEqual(await page.evaluate(c => LocationCode.decode(c), code), { tab: 'attend', target: 'room', view: att });
     await page.click('#shareLocationClose');
     assert.strictEqual(await page.getAttribute('#btnBugMode', 'aria-pressed'), 'false');
     await page.evaluate(() => App.places.attend.set({ date: '', room: '' }));

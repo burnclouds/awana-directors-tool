@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-flagmode.js'] = '1.6.0';
+(this.AwanaVersions = this.AwanaVersions || {})['app-flagmode.js'] = '1.5.0';
 // Flag anything: the Flag button in the top bar turns on flag mode; click any part of any tab to leave a note about it. The note is saved in the data file and listed on To do, with Go.
 // The flag stores a trail of labels (flagtrail.js), not a screen position. Esc or the Flag button again leaves the mode.
 (function () {
@@ -41,20 +41,6 @@
     return out;
   }
   App.flagScope = scopeNow;
-  // N97: a trail with every name and contact detail removed. A part that holds a roster name (full, or a first or last name as a whole word) or an e-mail or a 7-digit run is dropped; the rest is kept as labels.
-  function scrubTrail(parts) {
-    const people = (App.master && App.master.people) || [], full = new Set(), words = new Set();
-    people.forEach(p => { const n = String(Model.fullName(p) || '').toLowerCase().trim(); if (n) full.add(n); n.split(/\s+/).forEach(w => { if (w.length >= 3) words.add(w); }); });
-    return (parts || []).map(s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim()).filter(s => {
-      const l = s.toLowerCase();
-      if (!s || /@|\d{7,}/.test(s)) return false;
-      for (const n of full) if (n && l.includes(n)) return false;
-      return !l.split(/[^a-z0-9']+/).some(w => words.has(w));
-    });
-  }
-  App.flagScrubTrail = scrubTrail;      // for the tests
-  App.flagCandidates = () => candidates();      // a code's trail finds its spot on this page, as a flag does
-  App.flagTrailOf = el => infoOf(el).trail;      // for the tests
   // The view check leaves the child out: a flag's child is compared element by element (FT.find, and the dialog below), because most tabs (Attendance, Awards, Uniforms) show many children at once.
   const viewOk = (f, sc) => FT.scopeOk(Object.assign({}, f, { kid: '' }), sc);
   function infoOf(el, sc) {
@@ -80,11 +66,8 @@
     const adapter = App.locationViews && App.locationViews[tab];
     // N93: the row clicked, by the child's UUID (person.uuid in the file) and its position in the table. No name or registration number is taken.
     const tr = el.closest('tr'), roster = (App.season && App.season.roster && App.season.roster.people) || {}, uuid = tr && roster[tr.dataset.id] && roster[tr.dataset.id].uuid;
-    // A spot that is not in a table row carries its flag position (the n-th spot with the same trail), so a code finds that one and not another with the same labels.
-    const row = tr && tr.parentElement ? Object.assign({ n: [...tr.parentElement.children].indexOf(tr) }, uuid ? { id: uuid } : {}) : { n: infoOf(el).rowIndex || 0 };
-    // N97: the spot's trail, as a flag keeps it (tab, heading, the element's label), with every name and contact detail removed. The row is named by its UUID or position, never by its label.
-    const trail = scrubTrail(FT.build({ tab: tabName(App.tab), heading: headingOf(el), row: '', label: labelOf(el) }));
-    const share = LC.capture(tab, target, adapter ? adapter.get() : {}, row && row.n >= 0 && row.n <= 999 ? row : null, trail.length ? trail : null);
+    const row = tr && tr.parentElement ? Object.assign({ n: [...tr.parentElement.children].indexOf(tr) }, uuid ? { id: uuid } : {}) : null;
+    const share = LC.capture(tab, target, adapter ? adapter.get() : {}, row && row.n >= 0 && row.n <= 999 ? row : null);
     setMode(false);
     dlg.innerHTML = '<h3 style="margin-top:0">Share a location</h3><p>Send this code with your description. The recipient can open it in Debug.</p>' +
       (!target ? '<p class="status">This code opens the screen.</p>' : '') +
@@ -119,17 +102,11 @@
       setTimeout(() => hit.classList.remove('flashflag'), 2500);
     } else App.pageScroll.to(0);
     // N93: the exact row. With a UUID the row is that child's, found through the file (none if the child is not in this file: the screen says so, and no other row is guessed); without one, the row at that position.
-    if (value.row && (value.row.id || !value.trail)) {      // a row named by UUID, or an older code with only a position; a trail finds its own spot below
+    if (value.row) {
       const scope = visible ? hit : root(), people = (App.season && App.season.roster && App.season.roster.people) || {};
       const row = value.row.id ? [...scope.querySelectorAll('tr[data-id]')].find(r => people[r.dataset.id] && people[r.dataset.id].uuid === value.row.id) : [...scope.querySelectorAll('tbody > tr')][value.row.n];
       if (row) { row.scrollIntoView({ block: 'center' }); row.classList.add('flashflag'); setTimeout(() => row.classList.remove('flashflag'), 2500); }
       else skipped.push('highlighted row');
-    }
-    // N97: a code with a trail finds its spot the way a flag does (the same labels, the row's position); nothing is guessed when the spot is not on this page.
-    if (value.trail) {
-      const hit = FT.find({ trail: value.trail, rowIndex: value.row ? value.row.n : 0 }, App.flagCandidates()), spot = hit && hit.ref;
-      if (spot) { spot.scrollIntoView({ block: 'center' }); spot.classList.add('flashflag'); setTimeout(() => spot.classList.remove('flashflag'), 2500); }
-      else skipped.push('highlighted spot');
     }
     if (value.target && !visible) skipped.push('highlighted area');
     App.flash(skipped.length ? 'Opened ' + tabName(value.tab) + '. Unavailable here: ' + skipped.join(', ') + '.' : 'Opened ' + tabName(value.tab) + '.', skipped.length ? 'warn' : 'info');
