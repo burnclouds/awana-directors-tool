@@ -236,4 +236,39 @@ test('a volunteer phone kept over the other file clearing it is listed without t
   const P = plan(f), Sm = M.summary(P); assert(noDigits(M.toText(P, Sm)) && noDigits(M.toCsv(Sm)));
 });
 
+// ---------- N91: a cleared volunteer phone wins (that field only) ----------
+function phoneFork(editMine, editOther, field) {
+  const base = start(); edit(base, '2026-10-27T20:00:00Z', x => { x.roster.people.a.v[field || 'x_VolPhone'] = '5551230001'; });
+  const f = { mine: clone(base), other: clone(base) }; if (editMine) edit(f.mine, '2026-10-28T20:00:00Z', editMine); if (editOther) edit(f.other, '2026-10-28T20:05:00Z', editOther); return f;
+}
+const phoneOf = s => s.roster.people.a.v.x_VolPhone, rowsFor = (Sm, f) => Sm.rows.filter(r => r.p[4] === (f || 'x_VolPhone'));
+test('clear wins: the other file cleared the phone, this copy unchanged', () => {
+  const P = plan(phoneFork(null, setPhone(''))), Sm = M.summary(P); assert.strictEqual(P.conflicts.length, 0); assert.strictEqual(phoneOf(M.finish(P, {})), '');
+  assert(noDigits(M.toText(P, Sm)) && noDigits(M.toCsv(Sm)));
+});
+test('clear wins: this copy cleared, the other unchanged', () => {
+  const P = plan(phoneFork(setPhone(''), null)); assert.strictEqual(P.conflicts.length, 0); assert.strictEqual(phoneOf(M.finish(P, {})), '');
+});
+test('clear wins: the other file cleared, this copy typed a different number (no Review row, no conflict)', () => {
+  const P = plan(phoneFork(setPhone('5559990002'), setPhone(''))), Sm = M.summary(P), rs = rowsFor(Sm);
+  assert.strictEqual(P.conflicts.length, 0); assert.strictEqual(P.blanks.length, 0); assert.strictEqual(phoneOf(M.finish(P, {})), '');
+  assert.strictEqual(rs.length, 1); assert.strictEqual(rs[0].tag, 'Changed'); assert(/cleared/.test(rs[0].from)); assert(noDigits(M.toText(P, Sm)) && noDigits(M.toCsv(Sm)));
+  assert.strictEqual(M.finish(P, {}).history.filter(h => /Merged/.test(h.label || '')).length, 1, 'one Merged History entry');
+});
+test('clear wins: this copy cleared, the other typed a different number (mirrored)', () => {
+  const P = plan(phoneFork(setPhone(''), setPhone('5559990002'))), Sm = M.summary(P), rs = rowsFor(Sm);
+  assert.strictEqual(P.conflicts.length, 0); assert.strictEqual(phoneOf(M.finish(P, {})), ''); assert.strictEqual(rs.length, 1); assert(noDigits(M.toText(P, Sm)) && noDigits(M.toCsv(Sm)));
+});
+test('clear wins for the volunteer phone only: another field cleared in the other file keeps this copy value and is flagged Review', () => {
+  const P = plan(phoneFork(x => { x.roster.people.a.v.x_Notes = 'Blue'; }, x => { x.roster.people.a.v.x_Notes = ''; }, 'x_Notes'));
+  assert.strictEqual(P.blanks.length + P.kept.length + P.conflicts.length >= 1, true); assert.strictEqual(M.finish(P, {}).roster.people.a.v.x_Notes, 'Blue');
+  assert(rowsFor(M.summary(P), 'x_Notes').some(r => r.tag === 'Review'));
+});
+test('a phone that was blank in the base and added by the other file is a plain add, not a clear', () => {
+  const P = plan(fork(null, setPhone('5551230001'))); assert.strictEqual(P.cleared.length, 0); assert.strictEqual(phoneOf(M.finish(P, {})), '5551230001');
+});
+test('two different phone numbers over a blank base are an ordinary conflict, not a clear', () => {
+  const P = plan(fork(setPhone('5559990002'), setPhone('5551230001'))); assert.strictEqual(P.cleared.length, 0); assert.strictEqual(P.conflicts.length, 1);
+});
+
 console.log(passed + ' passed, ' + failed + ' failed'); process.exit(failed ? 1 : 0);

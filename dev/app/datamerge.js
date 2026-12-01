@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['datamerge.js'] = '1.1.9';
+(this.AwanaVersions = this.AwanaVersions || {})['datamerge.js'] = '1.1.10';
 // Merging another leader's data file into the one that is open (BACKLOG item J). Nothing here touches the screen or the open file: plan() works out what a merge would do,
 // summary() lists it as a categorized diff, and finish() builds the merged season once the leader has decided the real conflicts.
 // Rules (Mike, 2026-11-12):
@@ -6,6 +6,7 @@
 //     Files that never met use an empty base.
 //   - A value only one side changed is taken. The same value on both sides is "agreed". Dates, marks and scores over a blank merge without a question (two leaders, two classes, one night).
 //   - A blank never beats a value: if the other file cleared something that this copy still holds, this copy's value is kept and the row is flagged Review.
+//     One exception (N91): a volunteer phone cleared in either copy stays cleared, even if the other copy typed a new number over the old one (no Review row, a Changed row without digits).
 //   - Planning Center fields (roster pc) are never merged; the Planning Center import owns them. Club-edited fields (roster v: team, uniform, flags, ...) merge like everything else.
 //     The whole Planning Center block (pcCols, pcAsOf, pcSource, pcExport and every shared person's pc) moves as one unit from one side (alignPc, R17).
 //   - A real conflict is two different non-empty values at the same place, or a whole night or child removed here that the other file edited. The leader decides each one.
@@ -92,14 +93,16 @@
     const al = alignPc(base, A, mine, { keepTheirs: !opts.pc });      // the Planning Center block goes whole from one side: this file's in a file merge, the newer import's in a Drive save
     const r = Season.merge3(base, al.ours, al.theirs, { now: opts.now, from: opts.from });      // result: this copy plus what the other file added
     const state = clone(r.season); state.history = clone(mine.history || []);
-    const conflicts = [], blanks = [];      // blanks: entered on one side and blank on the other: merged without a question, flagged Review
+    const conflicts = [], blanks = [], cleared = [];      // blanks: entered on one side and blank on the other: merged without a question, flagged Review
     r.conflicts.forEach(c => {
       const whole = isObj(c.ours) || isObj(c.theirs);
+      // N91: the one exception to "a blank never beats a value": a cleared volunteer phone stays cleared (the other side's number was typed over the old one, and the old number is the one that was meant to go).
+      if (!whole && isVolPhone(c.path) && !blankV(c.base) && ((c.ours === '' && !blankV(c.theirs)) || (c.theirs === '' && !blankV(c.ours)))) { setPath(state, c.path, true, ''); cleared.push({ p: c.path, mine: c.theirs, other: c.ours, took: c.ours === '' ? 'other' : 'mine' }); return; }
       if (!whole && blankV(c.ours) && !blankV(c.theirs)) { blanks.push({ p: c.path, mine: c.theirs, other: c.ours, took: 'mine' }); return; }
       if (!whole && !blankV(c.ours) && blankV(c.theirs)) { setPath(state, c.path, true, c.ours); blanks.push({ p: c.path, mine: c.theirs, other: c.ours, took: 'other' }); return; }
       conflicts.push({ id: key(c.path), p: c.path, mine: c.theirs, other: c.ours, base: c.base });
     });
-    const P = { mine, other, base, shared, from: opts.from || '', state, applied: r.applied, agreed: r.agreed, conflicts, blanks, kept, pc: { took: al.took, newer: al.newer, both: !!al.both, keepTheirs: !opts.pc, mine: stampOf(mine.roster), other: stampOf(other.roster) }, names: opts.names || (id => id), bookName: opts.bookName || (c => c), now: opts.now };
+    const P = { mine, other, base, shared, from: opts.from || '', state, applied: r.applied, agreed: r.agreed, conflicts, blanks, cleared, kept, pc: { took: al.took, newer: al.newer, both: !!al.both, keepTheirs: !opts.pc, mine: stampOf(mine.roster), other: stampOf(other.roster) }, names: opts.names || (id => id), bookName: opts.bookName || (c => c), now: opts.now };
     P.conflicts.sort((x, y) => (x.p[0] === 'roster' ? 0 : 1) - (y.p[0] === 'roster' ? 0 : 1) || x.id.localeCompare(y.id));
     return P;
   }
@@ -137,7 +140,7 @@
   const shownAt = (p, v) => isVolPhone(p) ? (blankV(v) ? '(blank)' : '(hidden)') : shown(v);
   function leaves(p, v, out) { if (isObj(v) && Object.keys(v).length) Object.keys(v).sort().forEach(k => leaves(p.concat(k), v[k], out)); else out.push({ p, v }); return out; }
   function rowsOf(P, state, chosen) {
-    const rows = [], rev = new Set(P.blanks.map(b => key(b.p))), keptKeys = new Set(P.kept.map(k => key(k.p)));
+    const rows = [], rev = new Set(P.blanks.map(b => key(b.p))), keptKeys = new Set(P.kept.map(k => key(k.p))), clearedKeys = new Set(P.cleared.map(k => key(k.p)));
     // The Planning Center block is one unit: its many field changes are not listed, one row says what happened to it (R17).
     const pcNote = P.pc && P.pc.keepTheirs && P.pc.newer ? { tag: 'Review', now: 'this file’s (as of ' + (P.pc.mine.asOf || 'unknown') + ')', after: 'this file’s (as of ' + (P.pc.mine.asOf || 'unknown') + '); the other file’s is as of ' + P.pc.newer.asOf, from: 'kept: this file’s Planning Center data stays whole' }
       : P.pc && !P.pc.keepTheirs && P.pc.took ? { tag: P.pc.both ? 'Review' : 'Changed', now: 'as of ' + (P.pc.mine.asOf || 'unknown'), after: 'as of ' + ((P.pc.took === 'ours' ? P.pc.other : P.pc.mine).asOf || 'unknown'), from: P.pc.both ? 'took the newer export (as of ' + P.pc.newer.asOf + ')' : 'this copy’s Planning Center import, carried whole' } : null;
@@ -145,10 +148,12 @@
     Season.diff(Season.snapshot(P.mine), Season.snapshot(state)).filter(c => !isPcBlockPath(c.p)).forEach(c => {
       const list = c.n !== undefined && c.o === undefined && isObj(c.n) ? leaves(c.p, c.n, []).map(l => ({ p: l.p, o: undefined, n: l.v })) : [c];
       list.forEach(x => {
+        if (clearedKeys.has(key(x.p))) return;      // listed once below
         const k = key(x.p), decided = chosen && chosen.has(k), tag = rev.has(k) ? 'Review' : x.o === undefined ? 'Added' : 'Changed';
         rows.push({ cat: categoryOf(x.p), tag: decided ? 'Changed' : tag, where: words(P, x.p), now: shownAt(x.p, x.o), after: shownAt(x.p, x.n), from: decided ? 'you chose' : 'the other file', p: x.p });
       });
     });
+    P.cleared.forEach(c => rows.push({ cat: categoryOf(c.p), tag: 'Changed', where: words(P, c.p), now: shownAt(c.p, c.mine), after: '(blank)', from: 'cleared in one copy: a clear wins for the volunteer phone', p: c.p }));
     P.kept.forEach(c => rows.push({ cat: categoryOf(c.p), tag: 'Review', where: words(P, c.p), now: shownAt(c.p, c.mine), after: shownAt(c.p, c.mine), from: 'kept: the other file cleared it, blank does not replace a value', p: c.p }));
     P.blanks.filter(b => b.took === 'mine').forEach(b => rows.push({ cat: categoryOf(b.p), tag: 'Review', where: words(P, b.p), now: shownAt(b.p, b.mine), after: shownAt(b.p, b.mine), from: 'kept: the other file has it blank', p: b.p }));
     unevenRows(P, state).forEach(r => rows.push(r));
