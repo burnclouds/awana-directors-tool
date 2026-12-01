@@ -43,7 +43,9 @@
   // Later steps settle earlier ones: a uniform given out (a date, or the no-date box) needs no order and no receive date; one received needs no order date.
   const uniToOrder = p => !p[UNI.ORDERED] && !p[UNI.RECEIVED] && !uniGiven(p);
   const uniToReceive = p => !p[UNI.RECEIVED] && !uniGiven(p);
-  const BASE_USER_COLS = [X.ID, X.ACTIVE, X.NOPHOTOS, X.NOTES, X.FIRST_SEEN, X.LAST_SEEN, X.EMERG_PHONE].concat(Object.values(UNI));
+  // N91: a volunteer's phone typed in by hand. A user-owned column (x_ prefix), never a Planning Center field, so it is never sent back to Planning Center.
+  const VOL_PHONE = 'x_VolPhone';
+  const BASE_USER_COLS = [X.ID, X.ACTIVE, X.NOPHOTOS, X.NOTES, X.FIRST_SEEN, X.LAST_SEEN, X.EMERG_PHONE, VOL_PHONE].concat(Object.values(UNI));
   const USER_RE = /^(x_|ov:|team:|att:|prog:|award:)/;
   const isUserCol = c => USER_RE.test(c);
 

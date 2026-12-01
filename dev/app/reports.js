@@ -298,15 +298,21 @@
 
   // ---------- volunteers ----------
   function volunteers(ctx) {
-    // Volunteers are the people whose Planning Center Selection is a volunteer. Phone and email: the first one filled in, in this order.
-    const firstOf = (p, cols) => cols.map(c => M.eff(p, c)).find(v => v) || '';
+    // Volunteers are the people whose Planning Center Selection is a volunteer. N91: one phone each, for leaders to reach each other: a phone entered by hand (x_VolPhone, always primary), else Mobile, else Home. Work, other and email are never shown.
+    const onePhone = p => {
+      const manual = String(M.eff(p, 'x_VolPhone') || '').trim();
+      if (M.hasPhoneDigits(manual)) return manual;
+      for (const c of ['Mobile Phone Number', 'Home Phone Number']) {
+        const first = String(M.eff(p, c) || '').split(';').map(x => x.trim()).find(Boolean) || '';
+        if (M.hasPhoneDigits(first)) return first;
+      }
+      return '';
+    };
     const volRank = p => M.room(p) === 'Volunteers' ? 1000 : M.roomRank(M.room(p));      // N13: class order (Puggles, Cubbies, Sparks, T&T...), then name; volunteers with no class last
-    // Planning Center joins several numbers or addresses in one cell with a bare ";". Show them "a; b", and keep each one whole so a long list wraps between them (flag 16).
-    const pieces = v => String(v || '').split(';').map(x => x.trim()).filter(Boolean);
     const rows = ctx.master.people.filter(p => M.isActive(p) && /volunteer/i.test(M.eff(p, C.SELECTION) || '')).sort((a, b) => volRank(a) - volRank(b) || M.room(a).localeCompare(M.room(b)) || byLast(a, b)).map(p =>['<span class="nw">' + esc(last(p) + ', ' + first(p)) + '</span>', esc(M.room(p)),
-      pieces(firstOf(p, ['Mobile Phone Number', 'Home Phone Number', 'Work Phone Number', 'Other Phone Number'])).map(x => '<span class="nw">' + esc(x) + '</span>').join('; '),
-      pieces(firstOf(p, ['Home Email Address', 'Work Email Address', 'Other Email Address'])).map(esc).join('; ')]);
-    return sheet('Volunteer Contact List', table(['Name', 'Assignment (class)', 'Phone', 'Email'], rows, '', [24, 24, 19, 33]), 'portrait');      // N37 F4: the class column is wide enough for "T&T Girls (Group A)" on one line
+      '<span class="nw">' + esc(onePhone(p)) + '</span>']);
+    return sheet('Volunteer Contact List', table(['Name', 'Assignment (class)', 'Phone'], rows, '', [30, 30, 24]) +
+      '<p class="status">For club leaders only. Do not post or hand out.</p>', 'portrait');      // N37 F4: the class column is wide enough for "T&T Girls (Group A)" on one line
   }
 
   // ---------- changes needed in Planning Center ----------

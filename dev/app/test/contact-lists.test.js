@@ -1,4 +1,5 @@
-// Contact lists print several phone numbers / email addresses from one Planning Center cell with "; " between them (Planning Center joins them with a bare ";"), and the cell can wrap (flag 16).
+// The volunteer list (N91): each volunteer's name, class and ONE phone. Order: a phone entered by hand (x_VolPhone, always primary), then Mobile, then Home.
+// Work, other and email are never printed. Planning Center joins several numbers in one cell with a bare ";": only the first is used.
 // Invented values only. Usage: node test/contact-lists.test.js
 const assert = require('assert');
 const M = require('../model.js'), Reports = require('../reports.js');
@@ -10,25 +11,31 @@ function master(vals) {
   M.addManualPerson(m, rec, '2026-10-01'); Object.assign(m.people[0], vals); return m;
 }
 const render = m => Reports.LIST.find(r => r.id === 'volunteers').render({ master: m, settings: { quarter: 'Q1', club: 'x' }, calendar: [], opts: {} });
-const cells = html => [...html.matchAll(/<tr><td>([\s\S]*?)<\/td><td>([\s\S]*?)<\/td><td>([\s\S]*?)<\/td><td>([\s\S]*?)<\/td><\/tr>/g)].map(r => ({ phone: r[3], email: r[4] }));
+const cells = html => [...html.matchAll(/<tr><td>([\s\S]*?)<\/td><td>([\s\S]*?)<\/td><td>([\s\S]*?)<\/td><\/tr>/g)].map(r => ({ name: r[1], cls: r[2], phone: r[3] }));
 const text = h => h.replace(/<[^>]+>/g, '');
+const phoneOf = vals => text(cells(render(master(vals)))[0].phone);
 
-test('several phone numbers in one cell are printed "a; b", each number kept whole on one line, and the cell can wrap between them', () => {
-  const c = cells(render(master({ 'Mobile Phone Number': '555-0100;555-0101' })))[0];
-  assert(c, 'the volunteer is on the list'); assert.strictEqual(text(c.phone), '555-0100; 555-0101');
-  assert(!/;[^ ]/.test(text(c.phone)), 'every ; is followed by a space');
-  assert((c.phone.match(/class="nw"/g) || []).length === 2, 'each number is its own no-break piece, so a long list can wrap between numbers: ' + c.phone);
+test('the list has one phone per volunteer, and no email, work or other number anywhere on the sheet', () => {
+  const html = render(master({ 'Mobile Phone Number': '555-0100', 'Work Phone Number': '555-0199', 'Other Phone Number': '555-0198', 'Home Email Address': 'v@x.test' }));
+  assert.ok(!/@/.test(html), 'no email address');
+  assert.ok(!/555-0199|555-0198/.test(html), 'no work or other number');
+  assert.ok(!/Email|Work|Other/.test(html.replace(/<[^>]+>/g, ' ')), 'no column for them');
+  assert.strictEqual(phoneOf({ 'Mobile Phone Number': '555-0100', 'Home Phone Number': '555-0102' }), '555-0100', 'mobile before home');
 });
-test('several email addresses are printed "a; b"', () => {
-  const c = cells(render(master({ 'Home Email Address': 'a@x.test;b@x.test' })))[0]; assert.strictEqual(text(c.email), 'a@x.test; b@x.test');
+test('a phone entered by hand is used and is always primary, even when Mobile is on file', () => {
+  assert.strictEqual(phoneOf({ 'Mobile Phone Number': '555-0100', 'x_VolPhone': '(937) 555-0150' }), '(937) 555-0150');
 });
-test('values already separated by "; ", extra spaces, empty pieces and single values come out the same way', () => {
-  const p = v => text(cells(render(master({ 'Mobile Phone Number': v })))[0].phone);
-  assert.strictEqual(p('555-0100; 555-0101'), '555-0100; 555-0101'); assert.strictEqual(p('555-0100 ;  555-0101'), '555-0100; 555-0101'); assert.strictEqual(p('555-0100;;'), '555-0100'); assert.strictEqual(p('555-0100'), '555-0100'); assert.strictEqual(p(''), '');
+test('with no mobile, the home number is used; a number with fewer than 7 digits is skipped', () => {
+  assert.strictEqual(phoneOf({ 'Mobile Phone Number': '', 'Home Phone Number': '555-0102' }), '555-0102');
+  assert.strictEqual(phoneOf({ 'Mobile Phone Number': '555-01' }), '', 'too short: no phone shown');
 });
-test('the first filled column is still the one used, and markup in a value is escaped', () => {
-  const c = cells(render(master({ 'Mobile Phone Number': '', 'Home Phone Number': '555-0102', 'Home Email Address': '<b>x</b>@x.test;y@x.test' })))[0];
-  assert.strictEqual(text(c.phone), '555-0102'); assert(!/<b>/.test(c.email) && /&lt;b&gt;/.test(c.email), c.email);
+test('a cell holding several numbers shows only the first one', () => {
+  assert.strictEqual(phoneOf({ 'Mobile Phone Number': '555-0100;555-0101' }), '555-0100');
+  assert.strictEqual(phoneOf({ 'Mobile Phone Number': ' 555-0100 ;  555-0101 ' }), '555-0100');
+});
+test('markup in a name or a typed phone is escaped', () => {
+  const html = render(master({ 'x_VolPhone': '<b>555-0150</b>' }));
+  assert.ok(!/<b>/.test(html) && /&lt;b&gt;/.test(html), 'escaped');
 });
 
 test('N13 the list is ordered by class (the app\'s class order), then last name; a volunteer with no class comes after every class', () => {
