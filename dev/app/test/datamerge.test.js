@@ -218,4 +218,22 @@ test('every category a path can give is in CATEGORIES; an added volunteer absenc
   assert.strictEqual(S.categories.reduce((n, c) => n + c.rows.length, 0), S.rows.length, 'every row is in some category');
 });
 
+// ---------- N91: the volunteer phone is never printed in the summary, text or CSV ----------
+const setPhone = v => x => { x.roster.people.a.v.x_VolPhone = v; };
+const noDigits = t => !/\d{7}/.test(t);
+test('a volunteer phone added or changed in the other file is listed without its number (summary, text, CSV)', () => {
+  const f = fork(null, setPhone('5551230001')), P = plan(f), Sm = M.summary(P), r = Sm.rows.find(x => x.p[4] === 'x_VolPhone');
+  assert(r, 'the change is listed'); assert.strictEqual(r.tag, 'Added'); assert.strictEqual(r.now, '(blank)'); assert.strictEqual(r.after, '(hidden)'); assert(/Volunteer phone/.test(r.where));
+  assert.strictEqual(M.finish(P, {}).roster.people.a.v.x_VolPhone, '5551230001', 'the merged file keeps the real number');
+  assert(noDigits(M.toText(P, Sm)) && noDigits(M.toCsv(Sm)), 'no number in the text or CSV');
+  const g = fork(setPhone('5551230001'), setPhone('5559990002')), Q = plan(g), c = Q.conflicts.find(x => x.p[4] === 'x_VolPhone');
+  assert(c, 'two different numbers is an ordinary conflict'); const S2 = M.summary(Q, { [c.id]: { pick: 'other' } });
+  assert(noDigits(M.toText(Q, S2)) && noDigits(M.toCsv(S2)), 'decided rows hide the numbers too');
+});
+test('a volunteer phone kept over the other file clearing it is listed without the number', () => {
+  const base = start(); edit(base, '2026-10-27T20:00:00Z', x => { x.roster.people.a.v.x_VolPhone = '5551230001'; });
+  const f = { mine: clone(base), other: clone(base) }; edit(f.other, '2026-10-28T20:05:00Z', x => { x.roster.people.a.v.x_VolPhone = ''; }); edit(f.mine, '2026-10-28T20:00:00Z', x => { x.roster.people.a.v.x_VolPhone = '5559990002'; });
+  const P = plan(f), Sm = M.summary(P); assert(noDigits(M.toText(P, Sm)) && noDigits(M.toCsv(Sm)));
+});
+
 console.log(passed + ' passed, ' + failed + ' failed'); process.exit(failed ? 1 : 0);

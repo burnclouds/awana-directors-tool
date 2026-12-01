@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['datamerge.js'] = '1.1.8';
+(this.AwanaVersions = this.AwanaVersions || {})['datamerge.js'] = '1.1.9';
 // Merging another leader's data file into the one that is open (BACKLOG item J). Nothing here touches the screen or the open file: plan() works out what a merge would do,
 // summary() lists it as a categorized diff, and finish() builds the merged season once the leader has decided the real conflicts.
 // Rules (Mike, 2026-11-12):
@@ -126,11 +126,15 @@
       else if (people[s] && i < 2) parts.push(P.names(s));
       else if (p[0] === 'attendance' && MARK[s] && i === 2) parts.push(MARK[s]);
       else if (P.mine.config && P.mine.config.books && P.mine.config.books[s]) parts.push(P.bookName(s));
+      else if (isVolPhone(p) && i === 3) parts.push('Volunteer phone');
       else if (!(p[0] === 'roster' && (s === 'people' || s === 'v'))) parts.push(String(s));
     });
     return parts.join(' › ');
   }
+  // N91: a volunteer phone number is never printed in the summary, the text copy or the CSV (they are shared); the row says it changed, not what it is.
+  const isVolPhone = p => p[0] === 'roster' && p[1] === 'people' && p[3] === 'v' && p[4] === 'x_VolPhone' && p.length === 5;
   const shown = v => v === undefined ? '(blank)' : isObj(v) || Array.isArray(v) ? JSON.stringify(v) : String(v);
+  const shownAt = (p, v) => isVolPhone(p) ? (blankV(v) ? '(blank)' : '(hidden)') : shown(v);
   function leaves(p, v, out) { if (isObj(v) && Object.keys(v).length) Object.keys(v).sort().forEach(k => leaves(p.concat(k), v[k], out)); else out.push({ p, v }); return out; }
   function rowsOf(P, state, chosen) {
     const rows = [], rev = new Set(P.blanks.map(b => key(b.p))), keptKeys = new Set(P.kept.map(k => key(k.p)));
@@ -142,11 +146,11 @@
       const list = c.n !== undefined && c.o === undefined && isObj(c.n) ? leaves(c.p, c.n, []).map(l => ({ p: l.p, o: undefined, n: l.v })) : [c];
       list.forEach(x => {
         const k = key(x.p), decided = chosen && chosen.has(k), tag = rev.has(k) ? 'Review' : x.o === undefined ? 'Added' : 'Changed';
-        rows.push({ cat: categoryOf(x.p), tag: decided ? 'Changed' : tag, where: words(P, x.p), now: shown(x.o), after: shown(x.n), from: decided ? 'you chose' : 'the other file', p: x.p });
+        rows.push({ cat: categoryOf(x.p), tag: decided ? 'Changed' : tag, where: words(P, x.p), now: shownAt(x.p, x.o), after: shownAt(x.p, x.n), from: decided ? 'you chose' : 'the other file', p: x.p });
       });
     });
-    P.kept.forEach(c => rows.push({ cat: categoryOf(c.p), tag: 'Review', where: words(P, c.p), now: shown(c.mine), after: shown(c.mine), from: 'kept: the other file cleared it, blank does not replace a value', p: c.p }));
-    P.blanks.filter(b => b.took === 'mine').forEach(b => rows.push({ cat: categoryOf(b.p), tag: 'Review', where: words(P, b.p), now: shown(b.mine), after: shown(b.mine), from: 'kept: the other file has it blank', p: b.p }));
+    P.kept.forEach(c => rows.push({ cat: categoryOf(c.p), tag: 'Review', where: words(P, c.p), now: shownAt(c.p, c.mine), after: shownAt(c.p, c.mine), from: 'kept: the other file cleared it, blank does not replace a value', p: c.p }));
+    P.blanks.filter(b => b.took === 'mine').forEach(b => rows.push({ cat: categoryOf(b.p), tag: 'Review', where: words(P, b.p), now: shownAt(b.p, b.mine), after: shownAt(b.p, b.mine), from: 'kept: the other file has it blank', p: b.p }));
     unevenRows(P, state).forEach(r => rows.push(r));
     return rows;
   }
