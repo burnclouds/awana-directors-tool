@@ -31,7 +31,7 @@ See the [unified implementation and test plan](docs/superpowers/plans/2026-11-23
 
 - [ ] **N91. Volunteer list by assignment or group. P3, proposed.** Keep a list of volunteers sorted by assignment or group, for printing and for the director's use. It lists adult contact details. Phone: show one number per volunteer, the first one on file in this order: primary, cell/mobile, home. Volunteer data gets the same privacy review as child data: which fields, who may see or print it, and whether contact details appear on paper. Not part of N87. Stage: 1 master plan (Opus, privacy) after the owner's decision on scope.
   <!-- publish: private -->
-- [ ] **N92. Statistics tab: keep column widths the same across views. P3, proposed.** The Night by night table changes column widths when you switch between Whole season, Q1 and Q2: the Children and Adults columns move and the figures shift. Keep the widths fixed so the table does not jump.
+- [x] **N92. Statistics tab: keep column widths the same across views. P3. Done in 1.51.22 (playtest commit 989c535; browser check in stats-nights-browser).** The Night by night table changes column widths when you switch between Whole season, Q1 and Q2: the Children and Adults columns move and the figures shift. Keep the widths fixed so the table does not jump.
   <!-- publish: private -->
 - [ ] **N93. Debug: go to a location from the search box, and highlight the exact item tagged. P3, proposed.** Only when the debug option is enabled (the Bug button on in Options), entering a location ID or tag in the search box should take you there, as the Debug menu does. When a location is entered, the exact tagged item should be highlighted, not only its section.
   <!-- publish: private -->
@@ -39,10 +39,10 @@ See the [unified implementation and test plan](docs/superpowers/plans/2026-11-23
   <!-- publish: private -->
 - [ ] **N95. To do note row layout. P3, proposed.** In the To do list, the Where column is too narrow: the person link and class wrap onto many short lines and words break mid-word ("Clubbe / r"), and the Go, Edit, Reply, Hide and Clear buttons run past the right edge of the card. Give Where a usable minimum width and let the buttons wrap or scroll inside the card. Seen on the To do tab with a note on a child's record (name left out here).
   <!-- publish: private -->
-- [ ] **N96. To do: a note made on a child's Person page has an empty Child. P2, proposed.** The note records the Person page in its Where trail but not the child, so the Child column shows a dash. Set the child from the Person page when the note is made. Also fall back to the name in the Where trail for notes already saved without one. Seen with a note from the Person page's HangGlider Progress entry (child name left out here).
+- [x] **N96. To do: a note made on a child's Person page has an empty Child. P2. Done 2026-11-30 on playtest (d8652a2): a note saved without a child names the one roster child in its Where trail. Test: todo-note-child-browser (3 passed). The new-note case was not reproduced; the fallback covers notes already saved.** The note records the Person page in its Where trail but not the child, so the Child column shows a dash. Set the child from the Person page when the note is made. Also fall back to the name in the Where trail for notes already saved without one. Seen with a note from the Person page's HangGlider Progress entry (child name left out here).
   <!-- publish: private -->
 
-- [ ] **N3. Make a club calendar in the app, with no Excel or CSV import.** PAUSED 2026-11-18 by Mike: work the printables first (N8 and anything else on paper), then come back to this. A quick way to create and print the calendar: pick the club day (day of week), the first and last club night, then edit any night by hand (theme, no club, event, end of quarter), with holiday detection. The calendar maker and calendar safety plans are linked from the unified plan. Example: the club's Excel calendar sheet (Mike's screenshot of 2026-11-18).
+- [x] **N3. Make a club calendar in the app, with no Excel or CSV import.** Built on playtest (see the N3 handoff); ships in 1.51.22. Browser checks passed 2026-11-30 (calendar-maker 3, calendar-correction 16, drive-inplace 33, drive-autosave 23). The earlier pause (2026-11-18) is history. Original scope: A quick way to create and print the calendar: pick the club day (day of week), the first and last club night, then edit any night by hand (theme, no club, event, end of quarter), with holiday detection. The calendar maker and calendar safety plans are linked from the unified plan. Example: the club's Excel calendar sheet (Mike's screenshot of 2026-11-18).
   <!-- publish: Club calendar builder | Large, 2–4 days. Generate club nights, handle holidays and exceptions, and support editing and printing. Paused while print work is underway. -->
 
 - [ ] **N68. Review pace thresholds.** Wait until about 2026-11-25 for enough sign-off history, then review Stats > Pace and record any threshold changes separately.
@@ -63,7 +63,7 @@ See the [unified implementation and test plan](docs/superpowers/plans/2026-11-23
   - Show the child, date and section so a leader can verify the student and date. Both cases can be legitimate. Warnings are for review and never block, move or change a sign-off or attendance mark.
   - See the [N72 implementation and test plan](docs/superpowers/plans/2026-11-23-check-ins-attendance-signoffs-plan.md).
 
-- [ ] **N74. Require an explicit deployment channel.**
+- [x] **N74. Require an explicit deployment channel.** Done: the builder and its callers require the channel; in 1.51.22.
   <!-- publish: private -->
   - Stage, 2026-11-25. Builder and callers implemented. The live-only CI content check follows the N73 commit. Verification uses `make-deploy.test.js` and `deploy-stamp.test.js`.
 
