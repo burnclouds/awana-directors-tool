@@ -9,6 +9,7 @@ What changed in each app version (the `app-version` in `dev/app/index.html`, sho
 - **Planning Center controls (N71) are playtest-only.** The Roster connect button, the Options organization card and the Check-Ins panel are hidden in the live build until N71 phase 1 and its privacy review enable them.
 - **Statistics time frame (N94).** One control at the top of Statistics sets This quarter, Club year to date (the default) or All time to date, and every section follows it. Night by night uses the same frame in place of the Q1–Q4 buttons. Awards recorded by hand (no date) count only in All time to date. Points are shown for each quarter and the year to date, whatever the frame. Items dated after today are warned about on Validate and never counted.
 - **Save receipt and saved-copy check (N86).** After a manual save, see where it went and how many edits are still unsaved. Check a download’s club year and recorded change count in memory. Downloading a copy while using Drive keeps pending edits unsaved.
+- **Volunteer phone stays out of History (N91).** History says "volunteer phone changed", "added" or "cleared" and never shows the number; the saved file still keeps it so undo works.
 - **Internal (N84).** Moved the Reports tab’s drawing and printing code from `app.js` to `app-reports.js`.
 - **Internal (N90).** Moved task handoffs into individual files under `docs/handoff/` and kept `docs/handoff.md` as the index.
 

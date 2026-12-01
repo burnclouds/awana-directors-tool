@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['season.js'] = '1.74.7';
+(this.AwanaVersions = this.AwanaVersions || {})['season.js'] = '1.74.8';
 // Season store: everything recorded during one club year, kept in one JSON file keyed by person ID
 // (attendance, games, awards, handbooks, section-by-section progress, the roster) plus the lists and templates they use.
 //
@@ -1756,6 +1756,7 @@
         if (p.length === 3) return nm(p[2]) + (has(c.n) ? ' added to the roster' : ' removed from the roster');
         if (p[3] === 'pc') return nm(p[2]) + ' · ' + p[4] + ' (from Planning Center): ' + show(c.o) + ' → ' + show(c.n);
         const col = p[4] || '';
+        if (col === 'x_VolPhone' && p.length === 5) { const on = v => v !== undefined && v !== null && v !== ''; return nm(p[2]) + ' · volunteer phone ' + (on(c.n) ? (on(c.o) ? 'changed' : 'added') : 'cleared'); }   // N91: History shows the fact, never the number; the stored entry keeps the real values for undo
         return nm(p[2]) + ' · ' + (col.startsWith('ov:') ? 'pending Planning Center change to ' + col.slice(3) : col) + ': ' + show(c.o) + ' → ' + show(c.n);
       }
       case 'calendar': {
