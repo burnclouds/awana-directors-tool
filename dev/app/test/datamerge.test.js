@@ -271,4 +271,12 @@ test('two different phone numbers over a blank base are an ordinary conflict, no
   const P = plan(fork(setPhone('5559990002'), setPhone('5551230001'))); assert.strictEqual(P.cleared.length, 0); assert.strictEqual(P.conflicts.length, 1);
 });
 
+test('a whole person record in a merge row never prints its volunteer phone (summary, text, CSV)', () => {
+  const f = phoneFork(null, x => { delete x.roster.people.a; }), P = plan(f), Sm = M.summary(P);
+  const row = Sm.rows.find(r => r.p.length === 3 && r.p[2] === 'a'); assert(row, 'a whole-person row is listed'); assert(/hidden/.test(row.now), 'the record is shown with the phone replaced');
+  assert(noDigits(JSON.stringify(Sm.rows)) && noDigits(M.toText(P, Sm)) && noDigits(M.toCsv(Sm)));
+  const shownRoster = M.summary(plan(phoneFork(x => { x.roster.people.a.v = { x_VolPhone: '5559990002', team: 'Blue' }; }, null)));
+  assert(noDigits(JSON.stringify(shownRoster.rows)));
+});
+
 console.log(passed + ' passed, ' + failed + ' failed'); process.exit(failed ? 1 : 0);

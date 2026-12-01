@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['datamerge.js'] = '1.1.10';
+(this.AwanaVersions = this.AwanaVersions || {})['datamerge.js'] = '1.1.11';
 // Merging another leader's data file into the one that is open (BACKLOG item J). Nothing here touches the screen or the open file: plan() works out what a merge would do,
 // summary() lists it as a categorized diff, and finish() builds the merged season once the leader has decided the real conflicts.
 // Rules (Mike, 2026-11-12):
@@ -137,7 +137,9 @@
   // N91: a volunteer phone number is never printed in the summary, the text copy or the CSV (they are shared); the row says it changed, not what it is.
   const isVolPhone = p => p[0] === 'roster' && p[1] === 'people' && p[3] === 'v' && p[4] === 'x_VolPhone' && p.length === 5;
   const shown = v => v === undefined ? '(blank)' : isObj(v) || Array.isArray(v) ? JSON.stringify(v) : String(v);
-  const shownAt = (p, v) => isVolPhone(p) ? (blankV(v) ? '(blank)' : '(hidden)') : shown(v);
+  // Any object or array is scrubbed first: a whole person record (or a roster v object) carries x_VolPhone at some depth, and JSON.stringify would print it.
+  const scrub = v => Array.isArray(v) ? v.map(scrub) : isObj(v) ? Object.keys(v).reduce((o, k) => { o[k] = k === 'x_VolPhone' && !blankV(v[k]) ? '(hidden)' : scrub(v[k]); return o; }, {}) : v;
+  const shownAt = (p, v) => isVolPhone(p) ? (blankV(v) ? '(blank)' : '(hidden)') : shown(scrub(v));
   function leaves(p, v, out) { if (isObj(v) && Object.keys(v).length) Object.keys(v).sort().forEach(k => leaves(p.concat(k), v[k], out)); else out.push({ p, v }); return out; }
   function rowsOf(P, state, chosen) {
     const rows = [], rev = new Set(P.blanks.map(b => key(b.p))), keptKeys = new Set(P.kept.map(k => key(k.p))), clearedKeys = new Set(P.cleared.map(k => key(k.p)));
