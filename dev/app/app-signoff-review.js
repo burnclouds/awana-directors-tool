@@ -90,13 +90,13 @@
         '<div class="bar"><label>From <input type="date" name="coverageFrom"></label> <label>Through <input type="date" name="coverageThrough"></label> ' +
         '<button type="submit" name="confirmCoverage">Confirm coverage</button></div></fieldset>' +
       '</form><div id="signoffReviewRows"></div>' +
-      // Check-Ins comparison (N72 phase 3). Buttons only; no form submit. Needs App.checkInsClient (set by the Planning Center connection step).
-      '<fieldset id="checkInsPanel"><legend>Compare with Check-Ins</legend>' +
+      // Check-Ins comparison (N72 phase 3). Buttons only; no form submit. Needs App.checkInsClient (set by the Planning Center connection step). N71 gate: shown only when App.planningCenterOn.
+      (App.planningCenterOn ? '<fieldset id="checkInsPanel"><legend>Compare with Check-Ins</legend>' +
         '<p class="status" id="checkInsStatus" role="status"></p>' +
         '<div class="bar"><label>Event ID <input type="text" name="checkEvent" inputmode="numeric"></label> ' +
         '<label>Club night <input type="date" name="checkDate"></label> ' +
         '<button type="button" data-checkins-find>Find session times</button></div>' +
-        '<div id="checkInsTimes"></div><div id="checkInsResult"></div></fieldset>' +
+        '<div id="checkInsTimes"></div><div id="checkInsResult"></div></fieldset>' : '') +
       '<div class="dlgbtns"><button type="button" data-review-close>Close</button></div>';
     dialog.showModal();
     setCheckInsStatus();

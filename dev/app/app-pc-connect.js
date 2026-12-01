@@ -4,6 +4,8 @@
 // Only the PKCE verifier and state wait in this tab's sessionStorage for the redirect back, and are removed on return.
 (function () {
   const App = window.App, esc = App.esc;
+  // N71 gate: Planning Center controls (Roster connect button, Options organization card, Check-Ins panel) are shown only in the playtest build (window.Playtest exists there; playtest.js is left out of the live build). Live stays off until N71 phase 1 and its privacy review enable it.
+  App.planningCenterOn = !!window.Playtest;
   // The public OAuth client ID (PKCE: no client secret in the browser). Connecting is refused while this is empty.
   const PC_CLIENT_ID = 'ca0192ca05131f01e6da5de783ec7bc5e7739c9a129ed71081bb0a7116a74c9e843d82a3';
   // The redirect is this page's own address, so the live site and each playtest build return to themselves.

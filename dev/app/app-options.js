@@ -99,7 +99,7 @@
   }
   // The Planning Center organization for this file (config.pcOrganizationId). Digits only; absent = not set. Kept in the data file.
   function pcOrgHtml() {
-    if (!App.season) return '';
+    if (!App.season || !App.planningCenterOn) return '';      // N71 gate: hidden outside the playtest build
     const cur = App.season.config.pcOrganizationId || '';
     return '<section class="pcard" id="optPcOrg"><h3>Planning Center organization</h3><p><label>Organization ID <input type="text" id="optPcOrgId" inputmode="numeric" value="' + App.esc(cur) + '"></label></p>' +
       '<p class="status">Shared by everyone who opens this file. Connect to Planning Center first; the connection status shows the ID to enter here. Signup reads need it.</p></section>';
