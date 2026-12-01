@@ -93,7 +93,9 @@ test('a child that only the other file has comes in whole (club fields and Plann
 test('the whole merge is one History entry named for the file, and undoing it gives the open file back', () => {
   const f = fork(x => S.setMark(x, '2026-10-28', 'c', 'a', 1), x => S.setMark(x, '2026-10-28', 'd', 'a', 1)), P = plan(f, 'Sam\'s copy'), out = M.finish(P, {});
   assert.strictEqual(out.history.length, f.mine.history.length + 1); assert(/^Merged \(Sam's copy\): /.test(out.history.at(-1).label), out.history.at(-1).label);
-  assert.deepStrictEqual(S.snapshot(S.at(out, f.mine.history.length)), S.snapshot(f.mine));
+  // compare without the person UUIDs: each open adds its own random UUID, which is not part of the data the leader edits
+  const noUuid = o => { const c = JSON.parse(JSON.stringify(o)); Object.values(c.roster.people).forEach(p => { delete p.uuid; }); return c; };
+  assert.deepStrictEqual(noUuid(S.snapshot(S.at(out, f.mine.history.length))), noUuid(S.snapshot(S.fromJson(S.toJson(f.mine)))));
 });
 test('planning and finishing never change the open file or the other file', () => {
   const f = fork(x => { x.progress.a.HG['R.1'] = '2026-10-02'; }, x => { x.progress.a.HG['R.1'] = '2026-10-03'; S.setMark(x, '2026-10-28', 'd', 'a', 1); }), m0 = JSON.stringify(f.mine), o0 = JSON.stringify(f.other), P = plan(f);

@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['datamerge.js'] = '1.1.7';
+(this.AwanaVersions = this.AwanaVersions || {})['datamerge.js'] = '1.1.8';
 // Merging another leader's data file into the one that is open (BACKLOG item J). Nothing here touches the screen or the open file: plan() works out what a merge would do,
 // summary() lists it as a categorized diff, and finish() builds the merged season once the leader has decided the real conflicts.
 // Rules (Mike, 2026-11-12):
@@ -75,8 +75,14 @@
   }
   const isPcBlockPath = p => p[0] === 'roster' && (PC_BLOCK.includes(p[1]) || (p[1] === 'people' && p[3] === 'pc'));
   const norm = s => Season.fromJson(Season.toJson(s));      // what a saved file reads back as: keys in a fixed order, so the same data compares equal whether it was just edited or just opened
+  // N93 (UUID): each copy gets its own random person UUID when it is opened, so two copies of the same person would look "Changed". A person's UUID is not a merged field: both copies take the open file's, so no UUID row appears in the merge.
+  function alignUuids(a, b) {
+    const pa = (a.roster && a.roster.people) || {}, pb = (b.roster && b.roster.people) || {};
+    Object.keys(pa).forEach(id => { if (pb[id] && pa[id] && pa[id].uuid && pb[id].uuid !== pa[id].uuid) pb[id].uuid = pa[id].uuid; });
+    Object.keys(pb).forEach(id => { if (pa[id] && pb[id] && pb[id].uuid && !pa[id].uuid) pa[id].uuid = pb[id].uuid; });
+  }
   function plan(mine, other, opts) {
-    opts = opts || {}; mine = norm(mine); other = norm(other);
+    opts = opts || {}; mine = norm(mine); other = norm(other); alignUuids(mine, other);
     // opts.base: the file as this copy opened it (the Drive save knows it exactly). opts.pc: also merge Planning Center fields (a Drive save must not lose an import done here).
     // opts.removals: a removal made in the other copy is a real edit and is applied (a Drive save: "other" is this very copy, and a night or mark deleted here was meant).
     const { snap, shared } = opts.base ? { snap: opts.base, shared: 1 } : findBase(mine, other);
