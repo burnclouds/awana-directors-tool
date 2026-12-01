@@ -323,7 +323,9 @@ table.grid.emerg { table-layout:fixed; } table.grid.emerg .nw.nm { white-space:n
 .badge:not(:empty) { display:inline-block; min-width:18px; padding:0 5px; margin-left:4px; border-radius:9px; background:#b45309; color:#fff; font-size:12px; line-height:18px; text-align:center; }
 .warnline { color:var(--warntxt); } td.wrap { white-space:normal; max-width:560px; }
 table.roster td.wrap { white-space:normal; overflow-wrap:anywhere; min-width:260px; }      /* table.roster td (nowrap) is more specific than td.wrap, so a long message ran under the link beside it */
-.flagcard table.roster { width:100%; } .flagcard table.roster td.wrap { max-width:none; } .flagcard table.roster td:nth-child(2) { white-space:normal; overflow-wrap:anywhere; }      /* To do notes: the note and the Where place take the width left over and wrap, so a long note or place never pushes Added, Go and Clear off the card */
+.flagcard table.roster { width:100%; } .flagcard table.roster td.wrap { max-width:none; } .flagcard table.roster td:nth-child(2) { white-space:normal; overflow-wrap:break-word; min-width:12em; }      /* To do notes: the Where place has a usable width and wraps between words (N95: it used to break mid-word); a long word alone may still break */
+.flagcard table.roster td:last-child { white-space:normal; min-width:14em; }      /* N95: Go, Edit, Reply, Hide and Clear wrap inside the card instead of running past its right edge */
+.flagcard table.roster td:last-child button { margin:2px 4px 2px 0; }
 @media print { #tab-todo { display:none !important; } }
 .tabs { flex-wrap:wrap; } .tabs button { white-space:nowrap; } select[data-room] { min-width:170px; }
 

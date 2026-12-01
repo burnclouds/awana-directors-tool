@@ -81,7 +81,15 @@
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
       else if (e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); move(1); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); move(-1); }
-      else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); open(); }
+      else if (e.key === 'Enter') {
+        e.preventDefault(); e.stopPropagation();
+        // N93: with the Debug option on (the Bug button switch), a location code typed in the search box opens that place, as the Debug screen does; the item is highlighted there.
+        const q = (($('gSearchQ') || {}).value || '').trim();
+        if (App.season && App.season.config && App.season.config.bugButton === true && /^AW1\./.test(q)) {
+          close();
+          try { App.openLocation(q); } catch (err) { App.flash(err.message, 'warn'); }
+        } else open();
+      }
       return;
     }
     if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
