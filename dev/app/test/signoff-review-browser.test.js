@@ -67,7 +67,10 @@ const { open } = require('./lib/app-page');
     assert.deepEqual(await state(), before);
   });
   await t.test('the club time zone is saved in the data file and the default is stored as absence', async () => {
+    // the Progress test above leaves a draft on the Person page: leaving it asks first, so discard that test-only draft
     await page.evaluate(() => App.showTab('attend'));
+    const discard = page.getByRole('button', { name: 'Discard and continue' });
+    if (await discard.count()) await discard.click();
     await page.locator('#attendBar [data-sign-review]').click();
     await review.getByLabel('Club time zone').selectOption('system');
     assert.equal(await page.evaluate(() => App.season.config.timeZone), 'system');
