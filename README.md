@@ -206,6 +206,9 @@ NODE_PATH=<dir with playwright> node test/quarter-browser.test.js # fresh browse
 NODE_PATH=<dir with playwright> node test/phone-attendance.test.js [screenshot-dir]   # club night at 390 x 844
 NODE_PATH=<dir with playwright> node test/club-title.test.js      # the automatic report title
 node test/stats.test.js                       # statistics checked against raw attendance
+node test/stats-frame.test.js                 # the Statistics time frame (This quarter, Club year to date, All time to date): frames, points, undated awards
+node test/validate-future.test.js             # Validate warns about attendance, sign-offs and awards dated after today
+node test/playtest-strip-parse.test.js        # every app script still parses with the PLAYTEST blocks removed (the live build)
 NODE_PATH=<dir with playwright> node test/pcneed-bar-browser.test.js   # the bar under the tabs: changes Planning Center still needs, beside Apply or alone; top line no longer repeats them
 NODE_PATH=<dir with playwright> node test/stats-subtabs-browser.test.js   # Statistics: three groups, one at a time; pressed state, focus, refresh, phone
 NODE_PATH=<dir with playwright> node test/attend-person-browser.test.js   # a name on Attendance opens the Person tab; Back to Attendance returns to the same night, class and place

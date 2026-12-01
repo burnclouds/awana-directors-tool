@@ -23,8 +23,8 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ok   
     const other = ['Q1', 'Q2', 'Q3', 'Q4'].find(q => q !== gridQ); await page.click('[data-tgbq="' + other + '"]'); await page.waitForTimeout(150); assert(new RegExp('the grid shows ' + gridQ).test(await page.textContent('.tgbal .tgscope')), await page.textContent('.tgbal .tgscope'));
     assert(/Grid quarter/.test(await page.textContent('label:has(#tQuarter)')), 'the grid picker says what it is'); await ctx.close();
   });
-  await test('Statistics pills say "Statistics for:"; the Binders button says Print class binders', async () => {
-    const { page, ctx } = await open(); await page.evaluate(() => App.showTab('stats')); await page.waitForSelector('.statspan'); assert(/Statistics for:/.test(await page.textContent('.statspan')));
+  await test('Statistics frame control says "Time frame:"; the Binders button says Print class binders', async () => {
+    const { page, ctx } = await open(); await page.evaluate(() => App.showTab('stats')); await page.waitForSelector('.statspan'); assert(/Time frame:/.test(await page.textContent('.statspan')));
     await page.evaluate(() => App.showTab('reports')); await page.click('#rSubs [data-rsub="binders"]'); assert(/Print class binders/.test(await page.textContent('#btnBinders'))); await ctx.close();
   });
   await browser.close(); console.log(passed + ' passed, ' + failed + ' failed'); process.exit(failed ? 1 : 0);

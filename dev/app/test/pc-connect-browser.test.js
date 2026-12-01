@@ -6,7 +6,7 @@ const { open } = require('./lib/app-page');
   const t = await open(), { page, assert } = t;
 
   // 1. The client ID is set, so Connect is enabled and no "not registered" message shows.
-  await page.evaluate(() => App.showTab('roster'));
+  await page.evaluate(() => { App.planningCenterOn = true; App.showTab('roster'); });      // N71 gate: shown in the playtest build; this test runs them on the dev page
   const connect = page.locator('[data-pc-connect]');
   assert.equal(await connect.isDisabled(), false);
   assert.doesNotMatch(await page.locator('#pcConnectStatus').textContent(), /not registered/);

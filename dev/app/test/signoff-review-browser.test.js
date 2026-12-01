@@ -3,6 +3,7 @@ const { open } = require('./lib/app-page');
 
 (async () => {
   const t = await open(), { page, assert } = t;
+  await page.evaluate(() => { App.planningCenterOn = true; });      // N71 gate: the Check-Ins panel is shown in the playtest build; this test runs it on the dev page
   const state = () => page.evaluate(() => ({
     file: Season.toJson(App.season),
     edit: App.editSeq(),

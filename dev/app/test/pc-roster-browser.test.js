@@ -20,7 +20,7 @@ const { open } = require('./lib/app-page');
         : { status: 'complete', rows: [register].map(r => opts.project(r, [{ type: 'Person', id: '21', attributes: { first_name: 'Adult', last_name: 'Test' } }])) },
     };
   });
-  await page.evaluate(() => App.showTab('roster'));
+  await page.evaluate(() => { App.planningCenterOn = true; App.showTab('roster'); });      // N71 gate: the controls are shown in the playtest build; this test runs them on the dev page
   await page.locator('[data-pc-roster]').click();
   const review = page.locator('#pcRosterReview');
   // The roster is not in the season file, so snapshot every person record too.
