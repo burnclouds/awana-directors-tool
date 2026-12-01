@@ -60,6 +60,11 @@ Everything else the app reads is CSV (the Planning Center export, an old master,
 ### 2.3 Person IDs
 `<Registration ID>_<First name>_<Last name>`, for example `7000001_Test_Kid`. A second person that would get the same ID gets a `#2` suffix (`7000001_Test_Kid#2`). The ID is **frozen when the person is first added** (stored as `x_ClubberID`, which is the key of `roster.people`): a later spelling change in Planning Center does not change it, because every other section refers to it. A person added by hand may have an empty registration part. IDs contain names, so any file with IDs is personal data.
 
+**Two identifiers, two jobs (decision noted 2026-11-30; no change to storage).**
+- The **roster key** (`RegID_First_Last`) is the storage key. Every section refers to it. It is readable and tied to the Planning Center record, but it contains names. Keep it as it is for now.
+- The **`uuid`** (section 5.2) is the external identifier. It holds no name and is used for anything that leaves the file: location codes and row highlights (N93), and any future sharing or merge.
+- A full move of the storage key to UUIDs is deferred. Attrition (new people get UUIDs, old people keep name keys) is rejected: it leaves two key styles in one file. If that move happens later, it is a single planned re-key with a backup, a History entry, tests, and an Opus privacy review.
+
 ### 2.4 Empty and absent
 - A record that becomes empty is **deleted**, not stored empty: setters delete an emptied per-child object, an emptied night, an emptied list. A file therefore rarely holds `{}` below the top level.
 - Some top-level sections are **left out of the file while empty** (`toJson`): `givenNoDate`, `held`, `flags`, `doneBooks`, `doneReviews`, `received`, `progressNoDate`, `extraSheets`, `announcedNoDate`, `blueWings`, `blueOverrides`, `blueDrops`, `pastTurnout`, `absences`, and `config.teamPlan`. The others (`handbooks`, `attendance`, `awards`, `given`, `adults`, `teamMoves`, `games`, `progress`) are always written, as `{}` when empty.
