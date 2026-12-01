@@ -214,12 +214,22 @@
       }
       return Season.toJson(merged.season);
     };
+    // A file with no UUID secret gets a new random one on each parse. Calendar review rereads the same revision, so the first parse's secret and UUIDs are kept for that revision: the approval key then still matches.
+    const remoteSeason = (text, revision) => {
+      const s = Season.fromJson(text);
+      if (JSON.parse(text).config?.uuidSecret !== undefined) return s;
+      const kept = c.remoteIds;
+      if (!kept || kept.revision !== revision) { c.remoteIds = { revision, secret: s.config.uuidSecret, uuids: Object.fromEntries(Object.entries(s.roster?.people || {}).map(([id, p]) => [id, p.uuid])) }; return s; }
+      s.config.uuidSecret = kept.secret;
+      Object.entries(s.roster?.people || {}).forEach(([id, p]) => { if (kept.uuids[id]) p.uuid = kept.uuids[id]; });
+      return s;
+    };
     const merge = async (remote, revision, repair) => {
       const base = repair ? Season.snapshot(Season.fromJson(repair.base)) : c.base;
       const incoming = repair ? Season.fromJson(repair.local) : local;
       if (!interactive && !opts?.auto) throw new Error('The Drive merge summary could not open. Reopen the app to review this save.');
       if (!interactive) {      // the Planning Center block (the export record, its columns, "as of" and every person's values) goes whole from one side, never mixed (R17)
-        const theirs = Season.fromJson(remote);
+        const theirs = remoteSeason(remote, revision);
         // A person's UUID is an identity: the base and this copy take the Drive copy's UUID, so a copy made with another secret is not a clash.
         const withUuidOf = (x, from) => {
           const people = (x.roster && x.roster.people) || {}, src = (from.roster && from.roster.people) || {};
@@ -232,7 +242,7 @@
         merged = Season.merge3(baseA, al.ours, al.theirs, { from: 'another save' });
         return acceptMerge(al.ours, al.theirs, revision);
       }
-      const P = DataMerge.plan(Season.fromJson(remote), incoming, Object.assign({ base, pc: true, removals: true, from: 'this copy' }, App.mergeNames(ours)));
+      const P = DataMerge.plan(remoteSeason(remote, revision), incoming, Object.assign({ base, pc: true, removals: true, from: 'this copy' }, App.mergeNames(ours)));
       for (const conflict of P.conflicts) {
         const fingerprint = JSON.stringify(conflict);
         if (fingerprints[conflict.id] !== fingerprint) delete choices[conflict.id];
