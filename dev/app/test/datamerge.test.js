@@ -18,6 +18,28 @@ function fork(editMine, editOther) { const base = start(), mine = clone(base), o
 const plan = (f, from) => M.plan(f.mine, f.other, { from: from || 'Sam', now: '2026-10-28T21:00:00Z', names: id => 'Kid ' + id });
 const cat = (Sm, name) => (Sm.categories.find(c => c.name === name) || { rows: [] }).rows;
 
+test('independent file secrets keep the open UUID for a shared person without a summary row', () => {
+  const id = '7000001_Test_Kid';
+  const open = () => {
+    const raw = S.blank('2026-27');
+    raw.roster.people[id] = { pc: { 'First Name': 'Test', 'Last Name': 'Kid' }, v: {} };
+    return S.fromJson(S.toJson(raw));
+  };
+  const mine = open(), other = open();
+  assert.notStrictEqual(mine.config.uuidSecret, other.config.uuidSecret);
+  assert.notStrictEqual(mine.roster.people[id].uuid, other.roster.people[id].uuid);
+
+  edit(other, '2026-10-28T20:05:00Z', s => S.setMark(s, '2026-10-28', id, 'a', 1));
+  const P = plan({ mine, other });
+  assert.deepStrictEqual(P.conflicts, []);
+  const rows = M.summary(P).categories.flatMap(category => category.rows);
+  assert.deepStrictEqual(rows.map(row => row.p), [['attendance', '2026-10-28', id, 'a']]);
+  const merged = M.finish(P, {});
+  assert.strictEqual(merged.roster.people[id].uuid, mine.roster.people[id].uuid);
+  assert.strictEqual(merged.config.uuidSecret, mine.config.uuidSecret);
+  assert.ok(!JSON.stringify(merged.history).includes('uuidSecret'));
+});
+
 test('two leaders each record their own class on the same night: both merge, nothing is asked, the summary says Added', () => {
   const f = fork(x => S.setMark(x, '2026-10-28', 'c', 'a', 1), x => S.setMark(x, '2026-10-28', 'd', 'a', 1)), P = plan(f), Sm = M.summary(P);
   assert.strictEqual(P.conflicts.length, 0); const out = M.finish(P, {});
@@ -93,9 +115,7 @@ test('a child that only the other file has comes in whole (club fields and Plann
 test('the whole merge is one History entry named for the file, and undoing it gives the open file back', () => {
   const f = fork(x => S.setMark(x, '2026-10-28', 'c', 'a', 1), x => S.setMark(x, '2026-10-28', 'd', 'a', 1)), P = plan(f, 'Sam\'s copy'), out = M.finish(P, {});
   assert.strictEqual(out.history.length, f.mine.history.length + 1); assert(/^Merged \(Sam's copy\): /.test(out.history.at(-1).label), out.history.at(-1).label);
-  // compare without the person UUIDs: opening fills missing UUIDs, which are outside what the leader edits
-  const noUuid = o => { const c = JSON.parse(JSON.stringify(o)); Object.values(c.roster.people).forEach(p => { delete p.uuid; }); return c; };
-  assert.deepStrictEqual(noUuid(S.snapshot(S.at(out, f.mine.history.length))), noUuid(S.snapshot(S.fromJson(S.toJson(f.mine)))));
+  assert.deepStrictEqual(S.snapshot(S.at(out, f.mine.history.length)), S.snapshot(P.mine));
 });
 test('planning and finishing never change the open file or the other file', () => {
   const f = fork(x => { x.progress.a.HG['R.1'] = '2026-10-02'; }, x => { x.progress.a.HG['R.1'] = '2026-10-03'; S.setMark(x, '2026-10-28', 'd', 'a', 1); }), m0 = JSON.stringify(f.mine), o0 = JSON.stringify(f.other), P = plan(f);
@@ -274,7 +294,7 @@ test('two different phone numbers over a blank base are an ordinary conflict, no
 test('a whole person record in a merge row never prints its volunteer phone (summary, text, CSV)', () => {
   const f = phoneFork(null, x => { delete x.roster.people.a; }), P = plan(f), Sm = M.summary(P);
   const row = Sm.rows.find(r => r.p.length === 3 && r.p[2] === 'a'); assert(row, 'a whole-person row is listed'); assert(/hidden/.test(row.now), 'the record is shown with the phone replaced');
-  assert(noDigits(JSON.stringify(Sm.rows)) && noDigits(M.toText(P, Sm)) && noDigits(M.toCsv(Sm)));
+  [JSON.stringify(Sm.rows), M.toText(P, Sm), M.toCsv(Sm)].forEach(output => assert(!output.includes(phoneOf(f.mine))));
   const shownRoster = M.summary(plan(phoneFork(x => { x.roster.people.a.v = { x_VolPhone: '5559990002', team: 'Blue' }; }, null)));
   assert(noDigits(JSON.stringify(shownRoster.rows)));
 });

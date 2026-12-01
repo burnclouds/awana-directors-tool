@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['season.js'] = '1.74.8';
+(this.AwanaVersions = this.AwanaVersions || {})['season.js'] = '1.74.9';
 // Season store: everything recorded during one club year, kept in one JSON file keyed by person ID
 // (attendance, games, awards, handbooks, section-by-section progress, the roster) plus the lists and templates they use.
 //
@@ -142,7 +142,7 @@
     if (Array.isArray(s.calendar)) s.calendar = s.calendar.map(Calendar.tidy);
     // A top-level key this app does not know (a newer tool's, or a hand-added one) is kept as it is and written back, never dropped (R17). Not a section, so History does not track it.
     { const unknown = Object.keys(o).filter(k => !KNOWN_TOP.includes(k)); if (unknown.length) { s.unknownKeys = {}; unknown.forEach(k => { s.unknownKeys[k] = o[k]; }); } }
-    upgradePersonUuids(s);      // before the snapshot: a new UUID is not a change to the data, so it is not logged in History (N93; the N2 rule above)
+    upgradePersonUuids(s);      // before the snapshot so UUID initialization stays out of History (N93)
     const beforeUpgrade = snapshot(s);
     const oldT = s.config.progress && s.config.progress.Sparks;
     if (oldT && (oldT.perBook || []).some(b => (b.items || []).includes('rev'))) s.config.progress = Object.assign({}, s.config.progress, { Sparks: Catalog.sparksTemplate() });
@@ -310,16 +310,13 @@
     Object.keys(people).forEach(id => { const v = isObj(people[id]) && people[id].v; if (isObj(v)) Object.keys(v).forEach(k => { if (/^team:(\d{4}-\d{2}:)?Q[1-4]$/.test(k)) v[k] = canon(v[k]); }); });
     if (isObj(s.teamMoves)) Object.keys(s.teamMoves).forEach(id => { if (Array.isArray(s.teamMoves[id])) s.teamMoves[id].forEach(m => { if (isObj(m)) m.team = canon(m.team); }); });
   }
-  // Fixed namespace for person UUIDs. Changing it would change the UUID for every unsaved key.
-  const PERSON_UUID_NAMESPACE = '8f85cdcc-03c8-422f-8476-51fe2e8b250e';
+  const SHA1_BLOCK_SIZE = 64;
+  const hexOf = bytes => Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
 
-  function newUuid(key) {
-    const name = new TextEncoder().encode(key);
-    const length = 16 + name.length;
-    const bytes = new Uint8Array(Math.ceil((length + 9) / 64) * 64);
-    const namespace = PERSON_UUID_NAMESPACE.replace(/-/g, '');
-    for (let i = 0; i < 16; i++) bytes[i] = parseInt(namespace.slice(i * 2, i * 2 + 2), 16);
-    bytes.set(name, 16);
+  function sha1(input) {
+    const length = input.length;
+    const bytes = new Uint8Array(Math.ceil((length + 9) / SHA1_BLOCK_SIZE) * SHA1_BLOCK_SIZE);
+    bytes.set(input);
     bytes[length] = 0x80;
 
     // SHA-1 pads the input with its original bit length as a big-endian 64-bit integer.
@@ -330,7 +327,7 @@
     const words = new Uint32Array(80);
     const rotate = (word, bits) => (word << bits) | (word >>> (32 - bits));
 
-    for (let offset = 0; offset < bytes.length; offset += 64) {
+    for (let offset = 0; offset < bytes.length; offset += SHA1_BLOCK_SIZE) {
       for (let i = 0; i < 16; i++) words[i] = view.getUint32(offset + i * 4);
       for (let i = 16; i < 80; i++) words[i] = rotate(words[i - 3] ^ words[i - 8] ^ words[i - 14] ^ words[i - 16], 1);
       let a = h0, b = h1, c = h2, d = h3, e = h4;
@@ -363,16 +360,45 @@
       h4 = (h4 + e) | 0;
     }
 
-    // UUID v5 uses the first 128 bits with the version and variant bits replaced.
-    h1 = (h1 & 0xffff0fff) | 0x00005000;
-    h2 = (h2 & 0x3fffffff) | 0x80000000;
-    const hex = [h0, h1, h2, h3].map(word => (word >>> 0).toString(16).padStart(8, '0')).join('');
+    const digest = new Uint8Array(20);
+    const result = new DataView(digest.buffer);
+    [h0, h1, h2, h3, h4].forEach((word, i) => result.setUint32(i * 4, word));
+    return digest;
+  }
+
+  function newUuid(secret, key) {
+    if (typeof secret !== 'string' || !/^[0-9a-f]{64}$/i.test(secret)) throw new Error('The UUID secret must encode 32 bytes in hexadecimal.');
+    const name = new TextEncoder().encode(key);
+    const inner = new Uint8Array(SHA1_BLOCK_SIZE + name.length);
+    const outer = new Uint8Array(SHA1_BLOCK_SIZE + 20);
+    // HMAC pads the 32-byte secret to one block before applying the two pads.
+    inner.fill(0x36, 0, SHA1_BLOCK_SIZE);
+    outer.fill(0x5c, 0, SHA1_BLOCK_SIZE);
+    for (let i = 0; i < 32; i++) {
+      const byte = parseInt(secret.slice(i * 2, i * 2 + 2), 16);
+      inner[i] ^= byte;
+      outer[i] ^= byte;
+    }
+    inner.set(name, SHA1_BLOCK_SIZE);
+    outer.set(sha1(inner), SHA1_BLOCK_SIZE);
+    const digest = sha1(outer);
+    digest[6] = (digest[6] & 0x0f) | 0x50;
+    digest[8] = (digest[8] & 0x3f) | 0x80;
+    const hex = hexOf(digest.subarray(0, 16));
     return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
   }
 
   function upgradePersonUuids(s) {
     const people = s.roster && isObj(s.roster.people) ? s.roster.people : {};
-    Object.keys(people).forEach(id => { const p = people[id]; if (isObj(p) && (typeof p.uuid !== 'string' || !p.uuid)) p.uuid = newUuid(id); });
+    Object.keys(people).forEach(id => {
+      const person = people[id];
+      if (!isObj(person) || (typeof person.uuid === 'string' && person.uuid)) return;
+      if (s.config.uuidSecret === undefined) {
+        const bytes = root.crypto ? root.crypto.getRandomValues(new Uint8Array(32)) : require('crypto').randomBytes(32);
+        s.config.uuidSecret = hexOf(bytes);
+      }
+      person.uuid = newUuid(s.config.uuidSecret, id);
+    });
   }
   // Plan item 1: save and update settings live in the file. A file that lacks one takes the default; nothing is copied from a browser.
   function upgradeSettings(s) {
@@ -1622,6 +1648,7 @@
   const snapshot = s => { const o = {}; SECTIONS.forEach(k => { o[k] = clone(s[k] === undefined ? {} : s[k]); }); return o; };
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   function diffInto(a, b, p, out) {
+    if (p.length === 2 && p[0] === 'config' && p[1] === 'uuidSecret') return; // file identity stays out of History and merges
     if (isObj(a) && isObj(b)) { [...new Set(Object.keys(a).concat(Object.keys(b)))].sort().forEach(k => diffInto(a[k], b[k], p.concat(k), out)); return; }
     if (same(a, b) || p[p.length - 1] === 'x_LastSeen') return;      // x_LastSeen is a stamp every export refresh rewrites, not an edit
     const c = { p }; if (a !== undefined) c.o = clone(a); if (b !== undefined) c.n = clone(b);

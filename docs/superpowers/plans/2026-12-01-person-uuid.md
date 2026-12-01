@@ -1,5 +1,7 @@
-# Deterministic person UUIDs
+# Keyed person UUIDs
 
-Generate missing person UUIDs as version 5 UUIDs from the UTF-8 roster key and a fixed namespace. Apply the upgrade on open before the History snapshot and preserve stored UUIDs. Keep the existing UUID field in location codes.
+Use the owner's HMAC-SHA-1 decision for missing person UUIDs. On open, generate a 32-byte random secret when the first missing UUID needs it and save it in `config.uuidSecret` as hex. Use the decoded bytes as the HMAC key and the UTF-8 roster key as the message. Format the first 16 digest bytes with UUID version 5 and variant bits. Preserve stored UUIDs.
 
-Verify repeat opens, independent file copies, distinct keys, the UUID version and variant, a reference SHA-1 result, and preservation of stored UUIDs. Run the requested Node and browser tests and record the missing-UUID location result.
+Keep the upgrade before the History snapshot. Exclude the file secret from change tracking and merges so the open file keeps its secret. Retain UUID alignment for shared people.
+
+Check deterministic derivation with Node crypto, secret persistence, independent files, old stored UUIDs, and the two-file merge summary. Run the requested targeted Node and browser tests.

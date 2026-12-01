@@ -32,10 +32,10 @@ test('loading it back gives exactly the same season as the one that was saved (a
 test('an older file (objects per person, indented, version 4) still opens and gives the same season', () => {
   const v4 = JSON.parse(legacyText), first = v4.roster.people[Object.keys(v4.roster.people)[0]].pc;
   assert(first && !Array.isArray(first) && v4.version === 4);
-  // fixtures may have different stored UUIDs: compare other fields and check that each person has a UUID
+  // fixtures may have different UUIDs and file secrets: compare other fields and check that each person has a UUID
   // opening also writes one "File upgrade" History entry for what it changed (by design): left out of the comparison
-  const noUuid = s => { const c = JSON.parse(JSON.stringify(s)); Object.values(c.roster.people).forEach(p => { delete p.uuid; }); c.history = (c.history || []).filter(h => h.label !== 'File upgrade'); return c; };
-  [Season.fromJson(legacyText), Season.fromJson(text)].forEach(s => { Object.values(s.roster.people).forEach(p => assert.ok(p.uuid, 'a UUID')); assert.deepStrictEqual(noUuid(s), noUuid(old)); });
+  const withoutIdentity = s => { const c = JSON.parse(JSON.stringify(s)); Object.values(c.roster.people).forEach(p => { delete p.uuid; }); delete c.config.uuidSecret; c.history = (c.history || []).filter(h => h.label !== 'File upgrade'); return c; };
+  [Season.fromJson(legacyText), Season.fromJson(text)].forEach(s => { Object.values(s.roster.people).forEach(p => assert.ok(p.uuid, 'a UUID')); assert.deepStrictEqual(withoutIdentity(s), withoutIdentity(old)); });
 });
 test('the export\'s column order (roster.pcCols) is kept as it is and is reused for the values, not overwritten or duplicated', () => {
   const s = Season.fromJson(packed), ids = Object.keys(s.roster.people), order = Object.keys(s.roster.people[ids[0]].pc).reverse().concat(['Unused Column']);

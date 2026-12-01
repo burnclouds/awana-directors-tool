@@ -76,7 +76,7 @@
   }
   const isPcBlockPath = p => p[0] === 'roster' && (PC_BLOCK.includes(p[1]) || (p[1] === 'people' && p[3] === 'pc'));
   const norm = s => Season.fromJson(Season.toJson(s));      // what a saved file reads back as: keys in a fixed order, so the same data compares equal whether it was just edited or just opened
-  // N93 (UUID): each copy gets its own random person UUID when it is opened, so two copies of the same person would look "Changed". A person's UUID is not a merged field: both copies take the open file's, so no UUID row appears in the merge.
+  // N93 (UUID): different file secrets can produce different UUIDs for the same person. A person's UUID is not a merged field: both copies take the open file's, so no UUID row appears in the merge.
   function alignUuids(a, b) {
     const pa = (a.roster && a.roster.people) || {}, pb = (b.roster && b.roster.people) || {};
     Object.keys(pa).forEach(id => { if (pb[id] && pa[id] && pa[id].uuid && pb[id].uuid !== pa[id].uuid) pb[id].uuid = pa[id].uuid; });

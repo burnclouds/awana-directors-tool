@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['validate.js'] = '1.19.1';
+(this.AwanaVersions = this.AwanaVersions || {})['validate.js'] = '1.19.2';
 // File checks for the Validate and Debug tabs. Pure functions: text in, findings out (nothing is read from or written to disk).
 //   validate(text, name) -> { kind, findings: [{ level: 'error' | 'warn' | 'info', msg, check }] }   (check: the part of the file the finding is about: a section name, 'config', 'roster', 'ghosts', 'calendar', 'history', 'replay' or 'file')
 //   inspect(text, name, lastModifiedMs) -> { kind, nameStamp, modified, facts }   (the dates and counts shown on the Debug tab)
@@ -30,7 +30,7 @@
   // What the data-file check covers. test/validate.test.js fails when a section (Season.SECTIONS) or a config key the code uses is missing here, so a new
   // one cannot be added without a check; each entry is exercised by a mutation test there.
   const CHECKED_SECTIONS = ['config', 'handbooks', 'attendance', 'awards', 'given', 'givenNoDate', 'held', 'flags', 'doneBooks', 'doneReviews', 'received', 'adults', 'teamMoves', 'games', 'progress', 'progressNoDate', 'extraSheets', 'announcedNoDate', 'blueWings', 'blueOverrides', 'blueDrops', 'pastTurnout', 'absences', 'roster', 'calendar', 'rotation'];      // (history is checked too, but is not one of Season.SECTIONS: it is the record of changes to them)
-  const CHECKED_CONFIG = ['seasonEnd', 'coverageConfirmed', 'clubDay', 'blueJewelWeeks', 'teamOrder', 'saveStyleDrive', 'saveStyleLocal', 'autoUpdate', 'autoSave', 'drivePinDays', 'sparksBooks', 'yearBook', 'placePoints', 'books', 'progress', 'awardLists', 'exclude', 'completion', 'endOfYear', 'store', 'teamPlan', 'teamsOk', 'todoIgnored', 'driveDirs', 'bundles', 'bookOrder', 'slideNames', 'medRead', 'medPrinted', 'clubTitle', 'driveKeepName', 'cubbiesDetail', 'tntBook', 'carriedThrough', 'bugButton', 'startTab', 'timeZone', 'pcOrganizationId', 'lessons', 'showHiddenNotes', 'breaks', 'easterFlag', 'clubTagline', 'lastYearCalendar'];
+  const CHECKED_CONFIG = ['uuidSecret', 'seasonEnd', 'coverageConfirmed', 'clubDay', 'blueJewelWeeks', 'teamOrder', 'saveStyleDrive', 'saveStyleLocal', 'autoUpdate', 'autoSave', 'drivePinDays', 'sparksBooks', 'yearBook', 'placePoints', 'books', 'progress', 'awardLists', 'exclude', 'completion', 'endOfYear', 'store', 'teamPlan', 'teamsOk', 'todoIgnored', 'driveDirs', 'bundles', 'bookOrder', 'slideNames', 'medRead', 'medPrinted', 'clubTitle', 'driveKeepName', 'cubbiesDetail', 'tntBook', 'carriedThrough', 'bugButton', 'startTab', 'timeZone', 'pcOrganizationId', 'lessons', 'showHiddenNotes', 'breaks', 'easterFlag', 'clubTagline', 'lastYearCalendar'];
 
   // ---------- the data file ----------
   function validateData(text, name, out, today) {
@@ -41,6 +41,11 @@
     if (o.format !== Season.FORMAT) return err('This is not an AWANA data file (its format is ' + (o.format === undefined ? 'missing' : '"' + o.format + '"') + ').');
     if (!(o.version <= Season.VERSION)) return err('This file is from a newer version of the app (version ' + o.version + ', this app reads up to ' + Season.VERSION + ').');
     if (o.version < Season.VERSION) info('This is an older format (version ' + o.version + '). Opening it upgrades it in memory; the next Download data file writes the current format.');
+    const secret = isObj(o.config) ? o.config.uuidSecret : undefined;
+    if (secret !== undefined && (typeof secret !== 'string' || !/^[0-9a-f]{64}$/i.test(secret))) {
+      cur = 'config';
+      return err('The uuidSecret setting must encode 32 bytes in hexadecimal.');
+    }
     let s; try { s = Season.fromJson(text); } catch (e) { return err('The app cannot open this file: ' + e.message); }
 
     if (name) {
