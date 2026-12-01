@@ -157,10 +157,10 @@ roster = {
   pcAsOf: "2026-10-28",                // date of the export these values come from (yyyymmdd in its file name)
   pcSource: "20261028 -- club.csv",    // the export's file name
   pcExport: { ... },                   // the kept export (below); version 6 on
-  people: { "<id>": { "uuid": "<random UUID>", "pc": <values>, "v": { <owned fields> } } }
+  people: { "<id>": { "uuid": "<UUID>", "pc": <values>, "v": { <owned fields> } } }
 }
 ```
-**`uuid` (N93):** each person has a random UUID (RFC 4122 text, 36 characters). It holds no name, registration number or contact detail, and is never derived from them. Opening a file adds one to any person who lacks it; a person who has one keeps it. Adding it is not a History change (it is written before the History snapshot). Location codes name a row by this UUID. A person added to the roster after the file was opened gets one on the next open.
+**`uuid` (N93):** opening a file assigns a missing UUID deterministically from the person's roster key (Registration ID and name key). The app hashes a fixed namespace and the UTF-8 key with SHA-1 and sets the UUID version 5 and variant bits. Copies with the same key generate the same UUID. The file stores it once as `person.uuid` and subsequent opens keep the stored value. Assignment happens before the History snapshot, so it creates no History entry. Location codes use this UUID to identify a row. A person added after opening gets one on the next open.
 **`pcExport`: everything the last export said (R17, version 6).** Every column and value of the export is kept: columns the app has never heard of, columns Planning Center adds later, blank and odd rows, rows nobody was added for. Keys (`Model.CAPTURE_KEYS`; the data-format test checks each is documented here):
 - `at`: when the export was imported (ISO UTC; its own date stays in `pcAsOf`, its name in `pcSource`).
 - `hash`: "the same export again": FNV-1a 32-bit hex of the text (byte order mark removed), a dash, and its length. The anonymizer empties it.

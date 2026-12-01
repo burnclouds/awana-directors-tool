@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-reports.js'] = '1.0.0';
+(this.AwanaVersions = this.AwanaVersions || {})['app-reports.js'] = '1.0.1';
 // Reports tab drawing, report options, and printing share state within this controller.
 (function () {
   const App = window.App, { esc } = App, { X } = Model;
@@ -435,6 +435,7 @@
     ['lessons', 'oShowLessons', 'oShowLessonsChk']
   ];
   App.locationViews.reports = {
+    ready: () => drawingBig ? new Promise(resolve => $('busy').addEventListener('close', resolve, { once: true })) : null,
     get() {
       if (bundleOf()) return { bundle: 'active' };
       const view = { report: sel.value };

@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-options.js'] = '1.23.3';
+(this.AwanaVersions = this.AwanaVersions || {})['app-options.js'] = '1.23.4';
 // Options tab: the list of books, the club settings in one place (including the team color order, this year's T&T book, game points, the store settings and the Drive folders), and the data checks. Changes to the books are held as a draft like the other record-editing tabs (Apply changes / Discard).
 // The club settings here are the same settings as on the Reports and Calendar tabs (this tab changes those controls), so nothing is stored twice.
 (function () {
@@ -140,24 +140,26 @@
   function checksHtml() {
     if (!App.master) return '<p class="status">Load a roster first.</p>';
     const found = Check.scan({ master: App.master, season: App.season, calendar: App.calendar }), errs = found.filter(f => f.level === 'error'), warns = found.filter(f => f.level === 'warn');
-    if (!found.length) return '<p class="ok">No problems found: every book is recognized and every value that is typed in looks valid.</p><p><button type="button" id="optRecheck">Check again</button></p>';
+    const recheck = '<p><button type="button" id="optRecheck">Check again</button></p>';
+    if (!found.length) return '<p class="ok">No problems found: every book is recognized and every value that is typed in looks valid.</p>' + recheck;
     const link = f => f.id ? '<a href="#" data-opt-person="' + esc(f.id) + '">Open</a>' : f.area === 'Calendar' ? '<a href="#" data-opt-tab="calendar">Calendar</a>' : f.area === 'Books' ? '<a href="#optBooksTop" data-opt-books="1">Books</a>' : '';
     return '<p><b>' + errs.length + ' error' + (errs.length === 1 ? '' : 's') + ', ' + warns.length + ' warning' + (warns.length === 1 ? '' : 's') + '.</b> Errors are values that cannot be right; warnings are for you to judge. The same book and value problems are on the To do tab.</p>' +
       '<div class="scroll"><table class="roster"><thead><tr><th></th><th>Area</th><th>Problem</th><th></th></tr></thead><tbody>' +
       errs.concat(warns).slice(0, 300).map(f => '<tr><td>' + (f.level === 'error' ? '<span class="bad" title="error">&#10006;</span>' : '<span title="warning">&#9888;</span>') + '</td><td>' + esc(f.area) + '</td><td class="wrap">' + esc(f.msg) + '</td><td>' + link(f) + '</td></tr>').join('') + '</tbody></table></div>' +
-      (found.length > 300 ? '<p class="status">The first 300 of ' + found.length + ' are shown.</p>' : '') + '<p><button type="button" id="optRecheck">Check again</button></p>';
+      (found.length > 300 ? '<p class="status">The first 300 of ' + found.length + ' are shown.</p>' : '') + recheck;
   }
   // Whole club: awards finished before this season's first club night (earlier years' Progress sheets). Two steps: count them, then confirm.
   const past = { n: null, kids: 0 };
   function pastHtml() {
     if (!App.season) return '';
     const cut = Season.seasonStart(App.season), shown = cut ? new Date(cut + 'T12:00').toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' }) : '';
+    const count = '<button type="button" id="optPastCount">' + (past.n == null ? 'Count earlier-year awards' : 'Count again') + '</button>';
     return '<section class="pcard" id="optPastYears"><h3>Earlier years</h3><p class="status">Progress sheets from earlier club years are entered with their real dates. An award finished before this season\'s first club night' + (shown ? ' (' + shown + ')' : '') + ' belongs to an earlier year. ' +
       'This marks all of those <b>given, with no date</b> (the child has them; the day is not shown or printed anywhere), (so the Achievement Record shows them). Earlier-year awards are never offered to announce, marked or not. Awards already given, and this year\'s, are not touched. Undo takes it back.</p>' +
       (!cut ? '<p class="status">Add this year\'s club nights to the Calendar first: the first one is where this season starts.</p>' :
-        past.n == null ? '<p><button type="button" id="optPastCount">Count earlier-year awards</button></p>' :
-        past.n === 0 ? '<p class="ok">Nothing to mark: every earlier-year award is already given.</p><p><button type="button" id="optPastCount">Count again</button></p>' :
-        '<p><b>' + past.n + ' award' + (past.n === 1 ? '' : 's') + ' for ' + past.kids + ' child' + (past.kids === 1 ? '' : 'ren') + '</b> from earlier years ' + (past.n === 1 ? 'is' : 'are') + ' not marked given. <button type="button" id="optPastGo">Mark all ' + past.n + ' given, no date</button> <button type="button" id="optPastCount">Count again</button></p>') + '</section>';
+        past.n == null ? '<p>' + count + '</p>' :
+        past.n === 0 ? '<p class="ok">Nothing to mark: every earlier-year award is already given.</p><p>' + count + '</p>' :
+        '<p><b>' + past.n + ' award' + (past.n === 1 ? '' : 's') + ' for ' + past.kids + ' child' + (past.kids === 1 ? '' : 'ren') + '</b> from earlier years ' + (past.n === 1 ? 'is' : 'are') + ' not marked given. <button type="button" id="optPastGo">Mark all ' + past.n + ' given, no date</button> ' + count + '</p>') + '</section>';
   }
   // Report bundles: named lists of reports that print as one job (Reports tab, "Print several at once"). Until the club edits them, the standard Quarterly Printables bundle is used and nothing is stored.
   const repTitle = id => ((Reports.LIST.find(r => r.id === id) || {}).title) || id + ' (not found)';

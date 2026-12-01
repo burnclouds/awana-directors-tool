@@ -310,15 +310,69 @@
     Object.keys(people).forEach(id => { const v = isObj(people[id]) && people[id].v; if (isObj(v)) Object.keys(v).forEach(k => { if (/^team:(\d{4}-\d{2}:)?Q[1-4]$/.test(k)) v[k] = canon(v[k]); }); });
     if (isObj(s.teamMoves)) Object.keys(s.teamMoves).forEach(id => { if (Array.isArray(s.teamMoves[id])) s.teamMoves[id].forEach(m => { if (isObj(m)) m.team = canon(m.team); }); });
   }
-  // Every person in the roster gets a UUID (person.uuid): a random, opaque ID that holds no name, registration number or contact detail. Location codes use it to name a row (N93). A file that lacks one gets one on open; a person who already has one keeps it.
-  function newUuid() {
-    if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
-    const h = Array.from({ length: 16 }, () => Math.floor(Math.random() * 256).toString(16).padStart(2, '0')).join('');
-    return h.slice(0, 8) + '-' + h.slice(8, 12) + '-4' + h.slice(13, 16) + '-8' + h.slice(17, 20) + '-' + h.slice(20, 32);
+  // Fixed namespace for person UUIDs. Changing it would change the UUID for every unsaved key.
+  const PERSON_UUID_NAMESPACE = '8f85cdcc-03c8-422f-8476-51fe2e8b250e';
+
+  function newUuid(key) {
+    const name = new TextEncoder().encode(key);
+    const length = 16 + name.length;
+    const bytes = new Uint8Array(Math.ceil((length + 9) / 64) * 64);
+    const namespace = PERSON_UUID_NAMESPACE.replace(/-/g, '');
+    for (let i = 0; i < 16; i++) bytes[i] = parseInt(namespace.slice(i * 2, i * 2 + 2), 16);
+    bytes.set(name, 16);
+    bytes[length] = 0x80;
+
+    // SHA-1 pads the input with its original bit length as a big-endian 64-bit integer.
+    const view = new DataView(bytes.buffer);
+    view.setUint32(bytes.length - 8, Math.floor(length / 0x20000000));
+    view.setUint32(bytes.length - 4, length * 8);
+    let h0 = 0x67452301, h1 = 0xefcdab89, h2 = 0x98badcfe, h3 = 0x10325476, h4 = 0xc3d2e1f0;
+    const words = new Uint32Array(80);
+    const rotate = (word, bits) => (word << bits) | (word >>> (32 - bits));
+
+    for (let offset = 0; offset < bytes.length; offset += 64) {
+      for (let i = 0; i < 16; i++) words[i] = view.getUint32(offset + i * 4);
+      for (let i = 16; i < 80; i++) words[i] = rotate(words[i - 3] ^ words[i - 8] ^ words[i - 14] ^ words[i - 16], 1);
+      let a = h0, b = h1, c = h2, d = h3, e = h4;
+      for (let i = 0; i < 80; i++) {
+        let f, k;
+        if (i < 20) {
+          f = (b & c) | (~b & d);
+          k = 0x5a827999;
+        } else if (i < 40) {
+          f = b ^ c ^ d;
+          k = 0x6ed9eba1;
+        } else if (i < 60) {
+          f = (b & c) | (b & d) | (c & d);
+          k = 0x8f1bbcdc;
+        } else {
+          f = b ^ c ^ d;
+          k = 0xca62c1d6;
+        }
+        const next = (rotate(a, 5) + f + e + k + words[i]) | 0;
+        e = d;
+        d = c;
+        c = rotate(b, 30);
+        b = a;
+        a = next;
+      }
+      h0 = (h0 + a) | 0;
+      h1 = (h1 + b) | 0;
+      h2 = (h2 + c) | 0;
+      h3 = (h3 + d) | 0;
+      h4 = (h4 + e) | 0;
+    }
+
+    // UUID v5 uses the first 128 bits with the version and variant bits replaced.
+    h1 = (h1 & 0xffff0fff) | 0x00005000;
+    h2 = (h2 & 0x3fffffff) | 0x80000000;
+    const hex = [h0, h1, h2, h3].map(word => (word >>> 0).toString(16).padStart(8, '0')).join('');
+    return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
   }
+
   function upgradePersonUuids(s) {
     const people = s.roster && isObj(s.roster.people) ? s.roster.people : {};
-    Object.keys(people).forEach(id => { const p = people[id]; if (isObj(p) && (typeof p.uuid !== 'string' || !p.uuid)) p.uuid = newUuid(); });
+    Object.keys(people).forEach(id => { const p = people[id]; if (isObj(p) && (typeof p.uuid !== 'string' || !p.uuid)) p.uuid = newUuid(id); });
   }
   // Plan item 1: save and update settings live in the file. A file that lacks one takes the default; nothing is copied from a browser.
   function upgradeSettings(s) {

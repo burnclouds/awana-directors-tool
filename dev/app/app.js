@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app.js'] = '1.77.20';
+(this.AwanaVersions = this.AwanaVersions || {})['app.js'] = '1.77.21';
 (function () {
   // BEGIN PLAYTEST
   const playtest = window.Playtest;
@@ -813,7 +813,7 @@
     const wrap = $('rosterWrap');
     if (!master) { wrap.innerHTML = '<p style="padding:16px" class="status">Import your data file and this week\u2019s Planning Center export (Import\u2026) to begin.</p>'; $('count').textContent = ''; return; }
     const list = visiblePeople();
-    wrap.innerHTML = (App.planningCenterOn && App.pcRosterHtml ? App.pcRosterHtml() : '') + '<table class="roster">' + rosterHead() + rosterBody(list) + '</table>';
+    wrap.innerHTML = (App.planningCenterOn && App.pcRosterHtml ? App.pcRosterHtml() : '') + '<table class="roster" data-loc="roster.table">' + rosterHead() + rosterBody(list) + '</table>';
     rosterCount(list);
   }
   // Typing in a filter box or choosing a sort changes only the rows, so the box you are typing in is never replaced.

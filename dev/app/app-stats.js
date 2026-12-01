@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-stats.js'] = '1.10.0';
+(this.AwanaVersions = this.AwanaVersions || {})['app-stats.js'] = '1.10.2';
 // Statistics tab: draws what stats.js works out. Read-only; changes nothing.
 (function () {
   const App = window.App, esc = App.esc, $ = id => document.getElementById(id);
@@ -15,15 +15,15 @@
          ['Standard deviation (population, σ)', r1(x.popSd)], ['Standard deviation (sample, s)', x.sampleSd === null ? 'needs 2 nights' : r1(x.sampleSd)]];
     const c = col(f.children), a = f.adults.n ? col(f.adults) : null;
     const body = c.map((row, i) => '<tr><td>' + row[0] + '</td><td class="num">' + row[1] + '</td><td class="num">' + (a ? a[i][1] : (i === 0 ? 'No adults marked on these nights' : '—')) + '</td></tr>');
-    return '<h3>Night by night: children and adults, ' + esc(label) + '</h3>' +
+    return '<div data-loc="stats.nightFigures"><h3>Night by night: children and adults, ' + esc(label) + '</h3>' +
       (f.children.n ? table(['Figure', 'Children', 'Adults'], body).replace('<table class="roster">', '<table class="roster nightstats">') :'<p class="status">No club night has been held in ' + esc(label) + ' yet.</p>') +
-      '<p class="status noprint">Only nights with at least one child present are counted. Adult figures leave out nights where no adult was marked: that means adults were not counted, not that none came. Standard deviation is shown two ways: population (σ) treats these nights as the whole set; sample (s) treats them as a sample of a longer run, so it is a little larger.</p>';
+      '<p class="status noprint">Only nights with at least one child present are counted. Adult figures leave out nights where no adult was marked: that means adults were not counted, not that none came. Standard deviation is shown two ways: population (σ) treats these nights as the whole set; sample (s) treats them as a sample of a longer run, so it is a little larger.</p></div>';
   }
   const md = Model.md;      // shared (model.js): an empty date gives empty text instead of NaN
   const bar = (n, max) => '<span class="sbar" style="width:' + (max ? Math.round(n / max * 100) : 0) + 'px"></span>';
   const table = (head, rows) => '<div class="scroll" style="max-height:none"><table class="roster"><thead><tr>' + head.map((h, i) => '<th' + (i ? ' class="num"' : '') + '>' + h + '</th>').join('') + '</tr></thead><tbody>' + (Array.isArray(rows) ? rows.join('') : rows) + '</tbody></table></div>';      // rows may be a list or one string (CR-05: a list used to print commas between rows)
   const tile = (big, small) => '<div class="stat"><b>' + big + '</b><span>' + small + '</span></div>';
-  const person = (r, i) => '<tr><td class="num">' + (i + 1) + '</td><td><a href="#" data-person="' + esc(r.id) + '">' + esc(r.name) + '</a></td><td>' + esc(r.room) + '</td>';
+  const person = (r, i) => '<tr data-kid="' + esc(r.id) + '"><td class="num">' + (i + 1) + '</td><td><a href="#" data-person="' + esc(r.id) + '">' + esc(r.name) + '</a></td><td>' + esc(r.room) + '</td>';
 
   function ranked(title, rows, unit, extra, max) {
     if (!rows.length) return '';
@@ -88,30 +88,30 @@
       '<p class="status">Children marked present with the attendance mark. Nights: ' + s.nights.map(n => md(n.date) + ' ' + n.kids).join(' &middot; ') + (s.adultsTracked ? '' : '') + '</p>';
 
     att += nightBlock(s);
-    att += '<h3>Attendance by class</h3>' + table(['Class', 'Enrolled', 'Average', 'Share', 'Highest night', 'Lowest night', 'Last night', ''],
+    att += '<div data-loc="stats.classAttendance"><h3>Attendance by class</h3>' + table(['Class', 'Enrolled', 'Average', 'Share', 'Highest night', 'Lowest night', 'Last night', ''],
       s.classes.map(x => '<tr><td>' + esc(x.room) + '</td><td class="num">' + x.enrolled + '</td><td class="num">' + x.average + '</td><td class="num">' + (x.rate === null ? '' : x.rate + '%') + '</td>' +
         '<td class="num">' + x.high.count + ' <small>' + md(x.high.date) + '</small></td><td class="num">' + x.low.count + ' <small>' + md(x.low.date) + '</small></td><td class="num">' + (x.last ? x.last.count : '') + '</td><td>' + bar(x.average, maxAvg) + '</td></tr>').join('')) +
-      '<p class="status noprint">Share = average attendance as a percentage of the children enrolled in that class today.</p>';
+      '<p class="status noprint">Share = average attendance as a percentage of the children enrolled in that class today.</p></div>';
 
     const more = r => r.tied ? '<p class="status">and ' + r.tied + ' more tied with ' + r.top[r.top.length - 1].count + ' nights.</p>' : '';
-    att += '<h3>Most nights present</h3>' +
+    att += '<div data-loc="stats.mostNights"><h3>Most nights present</h3>' +
       '<p>' + (s.kids.perfect ? '<b>' + s.kids.perfect + '</b> child' + (s.kids.perfect === 1 ? ' has' : 'ren have') + ' been here every night (' + c.nights + ').' : 'Nobody has been here every night yet.') + '</p>' +
-      ranked('Children', s.kids.top, 'Nights', more(s.kids), c.nights) +
-      (s.adultsTracked ? '<p>' + (s.adults.perfect ? '<b>' + s.adults.perfect + '</b> adult' + (s.adults.perfect === 1 ? ' has' : 's have') + ' been here every night.' : '') + '</p>' + ranked('Adults', s.adults.top, 'Nights', more(s.adults), c.nights)
-        : '<h4>Adults</h4><p class="status">No adult has been marked present yet. Mark adults on the Attendance tab (room <i>Volunteers</i>) and they will be totalled here.</p>');
+      '<div data-loc="stats.childAttendance">' + ranked('Children', s.kids.top, 'Nights', more(s.kids), c.nights) + '</div>' +
+      '<div data-loc="stats.adultAttendance">' + (s.adultsTracked ? '<p>' + (s.adults.perfect ? '<b>' + s.adults.perfect + '</b> adult' + (s.adults.perfect === 1 ? ' has' : 's have') + ' been here every night.' : '') + '</p>' + ranked('Adults', s.adults.top, 'Nights', more(s.adults), c.nights)
+        : '<h4>Adults</h4><p class="status">No adult has been marked present yet. Mark adults on the Attendance tab (room <i>Volunteers</i>) and they will be totalled here.</p>') + '</div></div>';
 
-    att += '<h3>Participation and Extra: how each class hands them out</h3>' + markUseHtml(s.markUse, null) + '<p class="status">The Awana store tab shows the same table next to the weights.</p>';
+    att += '<div data-loc="stats.participation"><h3>Participation and Extra: how each class hands them out</h3>' + markUseHtml(s.markUse, null) + '<p class="status">The Awana store tab shows the same table next to the weights.</p></div>';
 
-    let ach = '<h3>Achievement</h3><p class="status">Awards are counted by the date earned, in the time frame above. An award recorded by hand has no date, so it counts only in All time to date. Points and color teams are not framed: they show each quarter and the year.</p>';
+    let ach = '<div data-loc="stats.achievement"><h3>Achievement</h3><p class="status">Awards are counted by the date earned, in the time frame above. An award recorded by hand has no date, so it counts only in All time to date. Points and color teams are not framed: they show each quarter and the year.</p>';
     const lead = Object.keys(s.leaders).filter(g => s.leaders[g]).map(g => tile(esc(s.leaders[g].name), 'most awards earned in ' + g + ' (' + s.leaders[g].count + ')')).join('');
-    ach += (lead ? '<div class="stgrid">' + lead + '</div>' : '') + ranked('Most awards earned', s.achievers.slice(0, 10), 'Awards', '', null) + '<h4>Points leaders, by quarter</h4>' + table(['#', 'Name', 'Class', 'Q1', 'Q2', 'Q3', 'Q4', 'Year to date'], s.points.slice(0, 10).map((r, i) => person(r, i) + ['Q1', 'Q2', 'Q3', 'Q4', 'count'].map(k => '<td class="num">' + (r[k] || 0) + '</td>').join('') + '</tr>').join('')) +
-      '<p class="status">Points = attendance + handbook + participation + extra + game points, as in the Attendance Summary report. Shown for each quarter and the year to date, whatever the time frame above.</p>';
+    ach += (lead ? '<div class="stgrid">' + lead + '</div>' : '') + ranked('Most awards earned', s.achievers.slice(0, 10), 'Awards', '', null) + '<div data-loc="stats.points"><h4>Points leaders, by quarter</h4>' + table(['#', 'Name', 'Class', 'Q1', 'Q2', 'Q3', 'Q4', 'Year to date'], s.points.slice(0, 10).map((r, i) => person(r, i) + ['Q1', 'Q2', 'Q3', 'Q4', 'count'].map(k => '<td class="num">' + (r[k] || 0) + '</td>').join('') + '</tr>').join('')) +
+      '<p class="status">Points = attendance + handbook + participation + extra + game points, as in the Attendance Summary report. Shown for each quarter and the year to date, whatever the time frame above.</p></div></div>';
 
     let pace = paceRoomsHtml();
 
-    pace += '<h3>Sparks pace</h3>' + (s.pace.length ? '<p class="status">Awards earned per night attended, for Sparks with at least ' + s.minNights + ' nights. The Sparks average is <b>' + s.paceAvg + '</b>.</p>' +
+    pace += '<div data-loc="stats.sparksPace"><h3>Sparks pace</h3>' + (s.pace.length ? '<p class="status">Awards earned per night attended, for Sparks with at least ' + s.minNights + ' nights. The Sparks average is <b>' + s.paceAvg + '</b>.</p>' +
       table(['#', 'Name', 'Class', 'Awards per night', 'Awards', 'Nights', 'Sections entered'], s.pace.slice(0, 10).map((r, i) => person(r, i) + '<td class="num">' + r.pace + '</td><td class="num">' + r.awards + '</td><td class="num">' + r.nights + '</td><td class="num">' + (r.sections || '') + '</td></tr>').join(''))
-      : '<p class="status">No Sparks has been here ' + s.minNights + ' nights yet.</p>');
+      : '<p class="status">No Sparks has been here ' + s.minNights + ' nights yet.</p>') + '</div>';
 
     let tm = ''; if (s.teams.length) tm += '<h3>Color team points, year so far</h3><div class="stgrid">' + s.teams.map(t => '<div class="stat"><b>' + esc(t.group) + '</b>' + t.rows.map(r => '<span style="display:block">' + esc(r.team) + ': <b style="display:inline;font-size:14px">' + r.points + '</b></span>').join('') + '</div>').join('') + '</div>';
     // Three groups, one at a time. Progress, awards and pace are one group on purpose: finished sections lead to awards, and both are counted per night attended.
@@ -121,14 +121,14 @@
   // N94: the time-frame control, above every Statistics group (also when a frame has no nights yet).
   function frameControl() {
     const FRAMES = [['quarter', 'This quarter'], ['year', 'Club year to date'], ['all', 'All time to date']];
-    return '<div class="statspan noprint" role="group" aria-label="Time frame"><span class="status">Time frame:</span> ' + FRAMES.map(([k, t]) => '<button type="button" data-frame="' + k + '" aria-pressed="' + (k === frameKey ? 'true' : 'false') + '"' + (k === frameKey ? ' class="on"' : '') + '>' + t + '</button>').join('') + '</div>';
+    return '<div class="statspan noprint" data-loc="stats.frame" role="group" aria-label="Time frame"><span class="status">Time frame:</span> ' + FRAMES.map(([k, t]) => '<button type="button" data-frame="' + k + '" aria-pressed="' + (k === frameKey ? 'true' : 'false') + '"' + (k === frameKey ? ' class="on"' : '') + '>' + t + '</button>').join('') + '</div>';
   }
   function render() {
     const el = $('statsWrap'), b = build();
     if (b.msg) { el.innerHTML = frameControl() + '<p class="status">' + b.msg + '</p>'; return; }      // N94: the frame control stays up, so a frame with no nights can be left
     const SUBS = b.SUBS;
     if (!SUBS.some(x => x[0] === sub)) sub = 'attendance';
-    el.innerHTML = frameControl() + '<div class="statsubs" role="group" aria-label="Statistics sections">' + SUBS.map(x => '<button type="button" data-sub="' + x[0] + '" aria-pressed="' + (x[0] === sub ? 'true' : 'false') + '"' + (x[0] === sub ? ' class="on"' : '') + '>' + x[1] + '</button>').join('') + '</div>' + SUBS.find(x => x[0] === sub)[2];
+    el.innerHTML = frameControl() + '<div class="statsubs" data-loc="stats.sections" role="group" aria-label="Statistics sections">' + SUBS.map(x => '<button type="button" data-sub="' + x[0] + '" aria-pressed="' + (x[0] === sub ? 'true' : 'false') + '"' + (x[0] === sub ? ' class="on"' : '') + '>' + x[1] + '</button>').join('') + '</div>' + SUBS.find(x => x[0] === sub)[2];
   }
   $('statsWrap').addEventListener('click', e => {
     const fr = e.target.closest('button[data-frame]');
@@ -139,6 +139,15 @@
   });
   $('btnStatsPrint').addEventListener('click', () => App.showReport('statistics'));
   App.tabs.stats = render;
+  App.locationViews.stats = {
+    get: () => ({ sub, frame: frameKey }),
+    open(view) {
+      if (view.sub) sub = view.sub;
+      if (view.frame) frameKey = view.frame;
+      render();
+      return view.sub && (view.sub !== sub || !$('statsWrap').querySelector('.statsubs')) ? ['section'] : [];
+    }
+  };
   // Printable: every group one after the other, names as plain text (a link means nothing on paper).
   if (window.Reports && Reports.LIST) Reports.LIST.push({ id: 'statistics', title: 'Statistics (all sections)', opts: [], render: ctx => {
     const b = build(); if (b.msg) return '<p class="status">' + b.msg + '</p>';
