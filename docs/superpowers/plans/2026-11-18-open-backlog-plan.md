@@ -289,7 +289,7 @@ Items 2, 3 and 11 are N6, N2 and N3. The other twelve, as proposed backlog items
 | N9.9 Drive recovery and conflicts | 9 | **Wait:** merge3, the revision check and the in-place tests exist; act on a real failure report. | -- |
 | N9.10 Test maintainability | 10 | **Do as you go:** every browser test copies the same server and file-open boilerplate. Write `test/lib/app-page.js` (serve, open TEST file, print-to-PDF with the emulateMedia reset) with the first new test in this plan and use it in the new tests only. No migration of old tests. | S |
 | N9.6 Architecture drift | 6 | **Wait:** the section lists are already tied by tests (`season-sections`, `validate`, `anon-pc`); splitting `app-season.js` was decided against (R14 part B). | -- |
-| N9.12 Projector views | 12 | **Wait, ask Mike:** a new feature; the slide PNGs cover awards today. | L |
+| N9.12 Projector views | 12 | **Declined by Mike (2026-12-02): no projector feature.** Was:  a new feature; the slide PNGs cover awards today. | L |
 | N9.13 Clearer print bundles | 13 | **Fold N14 in** (the confusing "Your binders" entry); the rest waits. | -- |
 | N9.14 Test section on Debug | 14 | **Drop or wait:** the deployed app cannot run the suites; a few on-demand checks already exist (Validate, Check files). | -- |
 | N9.15 Test feedback in the data file | 15 | **Drop:** bug reports (N17/N18) already hold feedback in the file, with privacy handled. | -- |

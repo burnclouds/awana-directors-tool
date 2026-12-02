@@ -3,6 +3,7 @@
 // Usage: NODE_PATH=<dir with playwright> node test/update-autosave-browser.test.js
 const assert = require('assert'), fs = require('fs'), http = require('http'), path = require('path');
 const { chromium } = require('playwright');
+require('./lib/pw-dialog-compat');
 const app = path.join(__dirname, '..'), td = path.join(app, '..', 'test-data');
 const DATA = path.join(td, fs.readdirSync(td).find(f => /TEST.*\.json$/.test(f)));
 let passed = 0, failed = 0;
