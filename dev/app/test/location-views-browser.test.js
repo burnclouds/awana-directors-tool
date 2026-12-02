@@ -8,7 +8,8 @@ const { open } = require('./lib/app-page');
 
   // Start bug mode from the script (the button is not drawn at every width), click the control, read the code, close.
   const capture = async locator => {
-    await page.evaluate(() => document.getElementById('btnBugMode').click());
+    // Bug mode toggles, so it is switched on only when it is off (aria-pressed says which).
+    await page.evaluate(() => { const b = document.getElementById('btnBugMode'); if (b.getAttribute('aria-pressed') !== 'true') b.click(); });
     await locator.click();
     const code = await page.inputValue('#shareLocationCode');
     await page.evaluate(() => document.getElementById('shareLocationClose').click());
@@ -71,6 +72,31 @@ const { open } = require('./lib/app-page');
     const messages = await openFrom(code, 'todo');
     assert.deepStrictEqual(messages, [], 'it opens: ' + messages.join(' | '));
     assert.strictEqual(await page.inputValue('#uFilter'), 'order', 'the filter is back');
+  });
+
+  await t.test('a report with one child selected: the code names that child by UUID and opens it back in the picker', async () => {
+    // Awards earned (one page per child) offers the child picker, so this case uses it directly. The picker is drawn at desktop width.
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const found = await page.evaluate(() => {
+      App.showTab('reports');
+      const sel = document.getElementById('rSel');
+      sel.value = 'awardsByChild'; sel.dispatchEvent(new Event('change', { bubbles: true }));
+      const kids = [...document.getElementById('oKidSel').options].filter(x => x.value);
+      return !document.getElementById('oKid').hidden && kids.length ? { child: kids[0].value } : null;
+    });
+    assert(found, 'the TEST data has a child to pick on Awards earned');
+    await page.evaluate(child => { const s = document.getElementById('oKidSel'); s.value = child; s.dispatchEvent(new Event('change', { bubbles: true })); }, found.child);
+    await page.waitForTimeout(300);
+    // The picker is set in the page (its dialog is not opened: a click inside a dialog is not a spot), and a cell of the report preview is the spot.
+    const code = await capture(page.locator('#report tbody td:not(:empty)').first());
+    const value = await page.evaluate(code => LocationCode.decode(code), code);
+    const uuid = await page.evaluate(child => App.season.roster.people[child].uuid, found.child);
+    assert.strictEqual(value.subject, uuid, 'the code names the chosen child by UUID: ' + JSON.stringify(value));
+    assert.ok(!('child' in (value.view || {})), 'the child is not a view value');
+    await page.evaluate(() => { const s = document.getElementById('oKidSel'); s.value = ''; s.dispatchEvent(new Event('change', { bubbles: true })); });
+    const messages = (await openFrom(code, 'todo')).filter(m => !/^Opened the screen\.$/.test(m));
+    assert.deepStrictEqual(messages, [], 'it opens: ' + messages.join(' | '));
+    assert.strictEqual(await page.inputValue('#oKidSel'), found.child, 'the child picker is set to that child again');
   });
 
   await t.done();

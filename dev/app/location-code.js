@@ -101,8 +101,8 @@
     const rowShape = r => { const ks = Object.keys(r); return (ks.length === 1 && (ks[0] === 'id' || ks[0] === 'n')) || (ks.length === 2 && ks.includes('id') && ks.includes('i')); };
     if (row && (!keyed || !record(x.row, (key, value) => key === 'id' ? isUuid(value) : (key === 'n' || key === 'i') && index(value)) ||
         !rowShape(x.row))) return false;
-    // The Person tab's subject: the UUID of the person the spot is on (N97). Only the Person tab has one.
-    if (has(x, 'subject') && (x.tab !== 'person' || !isUuid(x.subject))) return false;
+    // The subject: the UUID of the person the spot is on (N97). The Person tab's person, or the child picked in a report.
+    if (has(x, 'subject') && (!['person', 'reports'].includes(x.tab) || !isUuid(x.subject))) return false;
     if (has(x, 'col') && (!row || !index(x.col))) return false;
     if (has(x, 'path') && (!keyed || !(validPath(x.path) || (row && x.path?.length === 2 && list(x.path, 2, validPath))))) return false;
     return !has(x, 'view') || record(x.view, (key, value) => validView(views[x.tab] || {}, key, value));

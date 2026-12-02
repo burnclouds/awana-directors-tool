@@ -116,7 +116,11 @@
     return spot;
   }
   // N97: on the Person tab, the code names the person it is on, so it cannot open the same spot on whoever is selected.
-  const subjectOf = tab => { const id = tab === 'person' ? App.places?.person?.get?.()?.state?.id : null; return id && people()[id]?.uuid || undefined; };
+  // The subject is the Person tab's person, or the child picked in a report (N97). Stored as a UUID, never as the roster key.
+  const subjectOf = tab => {
+    const id = tab === 'person' ? App.places?.person?.get?.()?.state?.id : tab === 'reports' && $('oKid') && !$('oKid').hidden ? $('oKidSel').value : null;
+    return id && people()[id]?.uuid || undefined;
+  };
   function shareDialog(el) {
     const tab = App.tab, dlg = $('dlg'), adapter = App.locationViews?.[tab];
     const view = LC.translateView(adapter?.get() || {}, true);
@@ -125,7 +129,7 @@
     const row = tr?.matches('[data-id],[data-kid]') ? tr : null;
     const id = row && rowPerson(row), uuid = id && people()[id].uuid;
     // A custom report or a selected child cannot be reproduced in another file.
-    const spot = view.bundle || view.child || (row && !LC.isUuid(uuid)) ? null : coordinates(tab, el, uuid);
+    const spot = view.bundle || (row && !LC.isUuid(uuid)) ? null : coordinates(tab, el, uuid);
     const subject = subjectOf(tab);
     let share = LC.capture({ tab, ...spot, view, subject });
     if (spot && share.omitted.some(name => ['report', 'room', 'group'].includes(name))) {
@@ -207,8 +211,8 @@
     App.showTab(value.tab, value.tab === 'games' ? view.sub || 'games' : undefined);
     if (App.tab !== value.tab) return;
     // The subject's record opens on the code's part of it (sub); that key is applied here, not by an adapter.
-    if (subjectId) App.showPerson(subjectId, { sub: view.sub });
-    const skipped = adapter ? adapter.open(view) : Object.keys(view).filter(k => !(k === 'sub' && subjectId));
+    if (subjectId && value.tab === 'person') App.showPerson(subjectId, { sub: view.sub });
+    const skipped = adapter ? adapter.open(view, subjectId) : Object.keys(view).filter(k => !(k === 'sub' && subjectId));
     const request = ++locationRequest;
     clearTimeout(locationTimer);
     locationHit?.classList.remove('flashflag');

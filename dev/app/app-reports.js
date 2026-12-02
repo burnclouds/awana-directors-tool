@@ -445,10 +445,10 @@
         const input = $(id);
         view[key] = input.type === 'checkbox' ? (input.checked ? 'yes' : 'no') : input.value || 'all';
       });
-      if (!$('oKid').hidden && $('oKidSel').value) view.child = 'selected';
+      // A selected child is not a view value: it is the code's subject (N97), read in app-flagmode.js.
       return view;
     },
-    open(view) {
+    open(view, subjectId) {
       const def = Reports.LIST.find(r => r.id === view.report && !r.hidden);
       if (!def || ![...sel.options].some(o => o.value === def.id)) return Object.keys(view);
       closeClassPrint(false);
@@ -469,6 +469,11 @@
         if (input.type === 'checkbox') input.checked = val === 'yes'; else input.value = val;
         if (key === 'books' || key === 'group') configureReportControls(def);
       });
+      // N97: the code's subject is the child in the picker (roster key found from the UUID in app-flagmode.js).
+      if (subjectId) {
+        if (!$('oKid').hidden && [...$('oKidSel').options].some(o => o.value === subjectId)) $('oKidSel').value = subjectId;
+        else skipped.push('child');
+      }
       renderReport();
       return skipped;
     }
