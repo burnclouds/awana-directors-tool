@@ -298,7 +298,10 @@
 
   // ---------- volunteers ----------
   function volunteers(ctx) {
-    // Volunteers are the people whose Planning Center Selection is a volunteer. N91: one phone each, for leaders to reach each other: a phone entered by hand (x_VolPhone, always primary), else Mobile, else Home. Work, other and email are never shown.
+    // Volunteers are the people whose Planning Center Selection is a volunteer, active or not (owner, 2026-12-02). N91: one phone each, for leaders to reach each other: a phone entered by hand (x_VolPhone, always primary), else Mobile, else Home. Work and other numbers are never shown.
+    // Email is optional on the print (opts.email, off by default): the first one filled in, Home, then Work, then Other.
+    const withEmail = !!(ctx.opts && ctx.opts.email);
+    const oneEmail = p => ['Home Email Address', 'Work Email Address', 'Other Email Address'].map(c => String(M.eff(p, c) || '').split(';').map(x => x.trim()).find(Boolean) || '').find(Boolean) || '';
     const onePhone = p => {
       const manual = String(M.eff(p, 'x_VolPhone') || '').trim();
       if (M.hasPhoneDigits(manual)) return manual;
@@ -309,9 +312,12 @@
       return '';
     };
     const volRank = p => M.room(p) === 'Volunteers' ? 1000 : M.roomRank(M.room(p));      // N13: class order (Puggles, Cubbies, Sparks, T&T...), then name; volunteers with no class last
-    const rows = ctx.master.people.filter(p => M.isActive(p) && /volunteer/i.test(M.eff(p, C.SELECTION) || '')).sort((a, b) => volRank(a) - volRank(b) || M.room(a).localeCompare(M.room(b)) || byLast(a, b)).map(p =>['<span class="nw">' + esc(last(p) + ', ' + first(p)) + '</span>', esc(M.room(p)),
-      '<span class="nw">' + esc(onePhone(p)) + '</span>']);
-    return sheet('Volunteer Contact List', table(['Name', 'Assignment (class)', 'Phone'], rows, '', [30, 30, 24]) +
+    const rows = ctx.master.people.filter(p => /volunteer/i.test(M.eff(p, C.SELECTION) || '')).sort((a, b) => volRank(a) - volRank(b) || M.room(a).localeCompare(M.room(b)) || byLast(a, b)).map(p => {
+      const cells = ['<span class="nw">' + esc(last(p) + ', ' + first(p)) + '</span>', esc(M.room(p)), '<span class="nw">' + esc(onePhone(p)) + '</span>'];
+      if (withEmail) cells.push(esc(oneEmail(p)));
+      return cells;
+    });
+    return sheet('Volunteer Contact List', table(withEmail ? ['Name', 'Assignment (class)', 'Phone', 'Email'] : ['Name', 'Assignment (class)', 'Phone'], rows, '', withEmail ? [24, 24, 18, 34] : [30, 30, 24]) +
       '<p class="status">For club leaders only. Do not post or hand out.</p>', 'portrait');      // N37 F4: the class column is wide enough for "T&T Girls (Group A)" on one line
   }
 
@@ -417,7 +423,7 @@
     { id: 'photos', title: 'No photos', render: photos },
     { id: 'uniforms', title: 'Uniform tracking', render: uniforms },
     { id: 'lessons', title: 'Lessons by week', render: lessons },
-    { id: 'volunteers', title: 'Volunteer contact list', render: volunteers },
+    { id: 'volunteers', title: 'Volunteer contact list', render: volunteers, opts: ['email'] },
     { id: 'pcChanges', title: 'Changes needed in Planning Center', render: pcChanges },
     { id: 'incidentReport', title: 'Blank incident report', render: incidentReport, requiresRoster: false },
   ];

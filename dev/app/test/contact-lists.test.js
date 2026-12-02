@@ -22,6 +22,17 @@ test('the list has one phone per volunteer, and no email, work or other number a
   assert.ok(!/Email|Work|Other/.test(html.replace(/<[^>]+>/g, ' ')), 'no column for them');
   assert.strictEqual(phoneOf({ 'Mobile Phone Number': '555-0100', 'Home Phone Number': '555-0102' }), '555-0100', 'mobile before home');
 });
+test('email is off on the print by default, and the option adds one email column (first filled in: home, work, other)', () => {
+  const m = master({ 'Home Email Address': '', 'Work Email Address': 'w@x.test', 'Other Email Address': 'o@x.test' });
+  assert.ok(!/@/.test(render(m)), 'off by default');
+  const on = Reports.LIST.find(r => r.id === 'volunteers').render({ master: m, settings: { quarter: 'Q1', club: 'x' }, calendar: [], opts: { email: true } });
+  assert.ok(/Email/.test(text(on)), 'column heading');
+  assert.ok(/w@x\.test/.test(on) && !/o@x\.test/.test(on), 'work used when home is empty; other not shown');
+});
+test('inactive volunteers are listed too', () => {
+  const m = master({ 'Mobile Phone Number': '555-0100', 'x_Active': '0' });
+  assert.strictEqual(cells(render(m)).length, 1, 'the inactive volunteer is on the list');
+});
 test('a phone entered by hand is used and is always primary, even when Mobile is on file', () => {
   assert.strictEqual(phoneOf({ 'Mobile Phone Number': '555-0100', 'x_VolPhone': '(937) 555-0150' }), '(937) 555-0150');
 });

@@ -138,7 +138,7 @@
     $('coverPicker').hidden = false;
   }
   const bundleContext = (packNight = '') => ({ master: App.master, settings: App.settings, calendar: App.calendar, rotation: App.rotation, season: App.season, today: App.today(),
-    progressSheet: (p, bk) => App.sheets.html(p, bk), opts: { order: $('oOrderSel').value, group: $('oGroupSel').value, packNight } });
+    progressSheet: (p, bk) => App.sheets.html(p, bk), opts: { order: $('oOrderSel').value, group: $('oGroupSel').value, packNight, email: !$('oEmail').hidden && $('oEmailChk').checked } });      // email: only when the box is showing (a bundle with the volunteer list)
   function renderCover(b) {
     drawCoverPicker();
     $('dateBar').hidden = $('qWrap').hidden = true;
@@ -148,7 +148,7 @@
       pages: printableSheets().map(sheet => [sheet.dataset.binderReport, sheet.dataset.blankForm, sheet.querySelector('h2')?.textContent]) };
   }
   function renderBundle(b) {
-    ['oRoom', 'oGroup', 'oKid', 'calNote', 'oNoBook', 'oShowLessons', 'oBooks', 'oBlanks'].forEach(id => { $(id).hidden = true; });
+    ['oRoom', 'oGroup', 'oKid', 'calNote', 'oNoBook', 'oShowLessons', 'oBooks', 'oBlanks', 'oEmail'].forEach(id => { $(id).hidden = true; });
     if (isCover()) return renderCover(b);
     // Bundle options come from the reports in it. Its quarter is independent of the app-wide quarter.
     const bundleOptions = new Set(b.items.flatMap(item => Reports.LIST.find(r => r.id === item.report)?.opts || []));
@@ -159,7 +159,7 @@
       $('btnPackSlides').disabled = !App.season || !packNight;
       renderPackColoringSheets(packNight);
     }
-    $('dateBar').hidden = !(order || title || bundleOptions.has('quarter')); $('oOrder').hidden = !order; $('tWrap').hidden = !title;
+    $('dateBar').hidden = !(order || title || bundleOptions.has('quarter') || bundleOptions.has('email')); $('oOrder').hidden = !order; $('tWrap').hidden = !title; $('oEmail').hidden = !bundleOptions.has('email');
     if (isClassPrint()) {
       if (!classPrint.quarter) classPrint.quarter = Reports.nextQuarter(App.calendar, App.today(), App.settings.quarter, App.season);
     } else if (!bundleQ) bundleQ = Reports.nextQuarter(App.calendar, reportToday(), App.settings.quarter, App.season);
@@ -395,7 +395,7 @@
     if (o.includes('groupAll') && !allOpt) gsel0.insertBefore(new Option('All groups', ''), gsel0.firstChild); else if (!o.includes('groupAll') && allOpt) { const was = gsel0.value === ''; allOpt.remove(); if (was) gsel0.value = 'Sparks'; }
     const blank = o.includes('books') && $('oBooksSel').value === 'blank';
     $('oGroup').hidden = !(o.includes('group') || o.includes('groupAll')); $('oKid').hidden = !o.includes('kid') || blank; $('oBooks').hidden = !o.includes('books'); $('oBlanks').hidden = !blank;
-    $('dateBar').hidden = !(o.includes('order') || o.includes('title') || o.includes('noBook') || o.includes('lessons')); $('oNoBook').hidden = !o.includes('noBook'); $('oShowLessons').hidden = !o.includes('lessons');
+    $('dateBar').hidden = !(o.includes('order') || o.includes('title') || o.includes('noBook') || o.includes('lessons') || o.includes('email')); $('oNoBook').hidden = !o.includes('noBook'); $('oShowLessons').hidden = !o.includes('lessons'); $('oEmail').hidden = !o.includes('email');
     $('qWrap').hidden = $('calNote').hidden = !o.includes('quarter'); $('oOrder').hidden = !o.includes('order'); $('tWrap').hidden = !o.includes('title');
     const nights = Calendar.nights(App.calendar, reportQuarter()).length;
     $('calNote').textContent = App.calendar.length ? nights + ' club nights in ' + reportQuarter() + ' from the calendar' : '';
@@ -422,7 +422,7 @@
     $('bNote').textContent = reportOptionSummary();
     if (!App.master && def.requiresRoster !== false) { $('report').innerHTML = '<p class="status">Load a roster first.</p>'; return; }
     const rs = $('oRoomSel'), ks = $('oKidSel');
-    const html = def.render({ master: App.master, settings: Object.assign({}, App.settings, { quarter: reportQuarter() }), calendar: App.calendar, rotation: App.rotation, season: App.season, today: App.today(), progressSheet: (p, book) => App.sheets.html(p, book), opts: { room: rs.value, order: $('oOrderSel').value, group: $('oGroupSel').value, kid: ks.value, books: o.includes('books') ? $('oBooksSel').value : '', blanks: o.includes('books') && $('oBooksSel').value === 'blank' ? Math.max(1, Math.min(20, parseInt($('oBlanksNum').value, 10) || 3)) : 0, noBook: o.includes('noBook') && $('oNoBookChk').checked, lessons: o.includes('lessons') && $('oShowLessonsChk').checked } });      // the night only counts for reports that show the Night box
+    const html = def.render({ master: App.master, settings: Object.assign({}, App.settings, { quarter: reportQuarter() }), calendar: App.calendar, rotation: App.rotation, season: App.season, today: App.today(), progressSheet: (p, book) => App.sheets.html(p, book), opts: { room: rs.value, order: $('oOrderSel').value, group: $('oGroupSel').value, kid: ks.value, books: o.includes('books') ? $('oBooksSel').value : '', blanks: o.includes('books') && $('oBooksSel').value === 'blank' ? Math.max(1, Math.min(20, parseInt($('oBlanksNum').value, 10) || 3)) : 0, noBook: o.includes('noBook') && $('oNoBookChk').checked, lessons: o.includes('lessons') && $('oShowLessonsChk').checked, email: o.includes('email') && $('oEmailChk').checked } });      // the night only counts for reports that show the Night box
     // Contact and medical details come from the last Planning Center export; say how old it is.
     $('report').innerHTML = ['binderClass', 'binderAll', 'volunteers', 'photos'].includes(def.id) && App.master && App.master.pcAsOf ?
       html.replace(/<\/h2>/g, '</h2><p class="sub asof">Planning Center data as of ' + esc(App.master.pcAsOf) + '</p>') : html;
@@ -432,7 +432,7 @@
   const locationReportFilters = [
     ['group', 'oGroup', 'oGroupSel'], ['room', 'oRoom', 'oRoomSel'], ['order', 'oOrder', 'oOrderSel'],
     ['books', 'oBooks', 'oBooksSel'], ['blanks', 'oBlanks', 'oBlanksNum'], ['noBook', 'oNoBook', 'oNoBookChk'],
-    ['lessons', 'oShowLessons', 'oShowLessonsChk']
+    ['lessons', 'oShowLessons', 'oShowLessonsChk'], ['email', 'oEmail', 'oEmailChk']
   ];
   App.locationViews.reports = {
     ready: () => drawingBig ? new Promise(resolve => $('busy').addEventListener('close', resolve, { once: true })) : null,
@@ -593,7 +593,7 @@
   });
   $('oGroupSel').addEventListener('change', () => { $('oKidSel').value = ''; $('oRoomSel').value = ''; });
   sel.addEventListener('change', renderReport);
-  ['oNoBookChk', 'oRoomSel', 'oOrderSel', 'oGroupSel', 'oKidSel', 'oBooksSel', 'oBlanksNum'].forEach(id => $(id).addEventListener('change', reportOptionChanged));
+  ['oNoBookChk', 'oEmailChk', 'oRoomSel', 'oOrderSel', 'oGroupSel', 'oKidSel', 'oBooksSel', 'oBlanksNum'].forEach(id => $(id).addEventListener('change', reportOptionChanged));
   // A group button shows that group's reports: the one used last in it, or its first.
   $('rSubs').addEventListener('click', e => {
     const b = e.target.closest('button[data-rsub]'); if (!b) return;
