@@ -74,6 +74,47 @@ const { open } = require('./lib/app-page');
     assert.strictEqual(await page.inputValue('#uFilter'), 'order', 'the filter is back');
   });
 
+  await t.test('a Roster column filter (No photos, Yes or No) is shared and restored at desktop width', async () => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.evaluate(() => App.showTab('roster')); await page.waitForTimeout(300);
+    const sel = page.locator('#rosterWrap thead select[data-cf="nophotos"]');
+    assert(await sel.count(), 'the TEST roster shows the No photos column filter');
+    await sel.selectOption('Yes'); await page.waitForTimeout(200);
+    const code = await capture(sel);
+    const value = await page.evaluate(c => LocationCode.decode(c), code);
+    assert.strictEqual(value.view.nophotos, 'Yes', 'the code names the filter: ' + JSON.stringify(value));
+    await page.locator('#rosterWrap thead select[data-cf="nophotos"]').selectOption('');
+    const messages = (await openFrom(code, 'todo')).filter(m => !/^Opened the screen\.$/.test(m));
+    assert.deepStrictEqual(messages, [], 'it opens: ' + messages.join(' | '));
+    assert.strictEqual(await page.inputValue('#rosterWrap thead select[data-cf="nophotos"]'), 'Yes', 'the column filter is back');
+  });
+
+  await t.test('To do shows tasks instead of people, and that view is shared and restored', async () => {
+    await page.evaluate(() => { App.showTab('todo'); document.querySelector('input[name="tdView"][value="task"]').click(); });
+    await page.waitForTimeout(300);
+    const code = await capture(page.locator('#tab-todo input[name="tdView"][value="task"]').locator('xpath=..'));
+    const value = await page.evaluate(c => LocationCode.decode(c), code);
+    assert.strictEqual(value.view.view, 'task', 'the code names the task view: ' + JSON.stringify(value));
+    await page.evaluate(() => document.querySelector('input[name="tdView"][value="person"]').click());
+    const messages = (await openFrom(code, 'roster')).filter(m => !/^Opened the screen\.$/.test(m));
+    assert.deepStrictEqual(messages, [], 'it opens: ' + messages.join(' | '));
+    assert.strictEqual(await page.evaluate(() => document.querySelector('input[name="tdView"]:checked').value), 'task', 'the task view is back');
+  });
+
+  await t.test('Store sort is shared and restored', async () => {
+    await page.evaluate(() => App.showTab('store'));
+    await page.waitForTimeout(300);
+    await page.evaluate(() => { const s = document.getElementById('stSort'); s.value = 'name'; s.dispatchEvent(new Event('change', { bubbles: true })); });
+    await page.waitForTimeout(200);
+    const code = await capture(page.locator('#stSort'));
+    const value = await page.evaluate(c => LocationCode.decode(c), code);
+    assert.strictEqual(value.view.sort, 'name', 'the code names the sort');
+    await page.evaluate(() => { const s = document.getElementById('stSort'); s.value = 'points'; s.dispatchEvent(new Event('change', { bubbles: true })); });
+    const messages = (await openFrom(code, 'roster')).filter(m => !/^Opened the screen\.$/.test(m));
+    assert.deepStrictEqual(messages, [], 'it opens: ' + messages.join(' | '));
+    assert.strictEqual(await page.inputValue('#stSort'), 'name', 'the sort is back');
+  });
+
   await t.test('a report with one child selected: the code names that child by UUID and opens it back in the picker', async () => {
     // Awards earned (one page per child) offers the child picker, so this case uses it directly. The picker is drawn at desktop width.
     await page.setViewportSize({ width: 1280, height: 900 });

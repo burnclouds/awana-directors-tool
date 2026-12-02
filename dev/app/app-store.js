@@ -25,6 +25,18 @@
       '<p><b>Weights</b>' + Info.html('store.weights') + ' <span class="status">(points per earning; 0 leaves it out)</span></p><div class="pgrid">' + Store.CATS.map(([k, label]) => '<label class="pf">' + esc(label) + '<input type="text" inputmode="decimal" data-w="' + k + '" value="' + c.weights[k] + '"></label>').join('') + '</div>';
   }
 
+  // N97: Store's view (projected or points now) and sort. The Program filter is not shared: its values are names the club types.
+  App.locationViews.store = {
+    get: () => ({ view: ui.view === 'projected' ? '' : ui.view, sort: ui.sort === 'points' ? '' : ui.sort }),
+    open(view) {
+      const skipped = [];
+      if (view.view !== undefined) { if (['projected', 'now'].includes(view.view)) ui.view = view.view; else skipped.push('view'); }
+      if (view.sort !== undefined) { if (['points', 'name'].includes(view.sort)) ui.sort = view.sort; else skipped.push('sort'); }
+      render();
+      if (view.view === 'now' && ui.view !== 'now') skipped.push('view');      // the view radio shows only under the direct method
+      return skipped;
+    }
+  };
   function render() {
     const el = $('storeWrap');
     if (!App.master || !App.season) { el.innerHTML = '<p class="status">Import a data file first (Import&hellip;).</p>'; return; }

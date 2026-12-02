@@ -139,6 +139,20 @@
       esc(lab) + '"><b>' + esc(lab) + ':</b>' + summary + controls +
       (closed ? '' : ' <span class="status">(not counted in the To do number)</span>') + '</section>';
   }
+  // N97: To do's view choices that are not saved in the file (the Show-hidden box is saved, so it is not shared).
+  // Defaults (only the new people, ignored hidden, person view) are left out of the code.
+  App.locationViews.todo = {
+    get: () => ({ onlyNew: ui.onlyNew ? '' : 'no', ignored: ui.showIgnored ? 'yes' : '', view: ui.view === 'person' ? '' : ui.view }),
+    open(view) {
+      const skipped = [];
+      if (view.onlyNew !== undefined) ui.onlyNew = view.onlyNew !== 'no';
+      if (view.ignored !== undefined) ui.showIgnored = view.ignored === 'yes';
+      if (view.view !== undefined) { if (['person', 'task'].includes(view.view)) ui.view = view.view; else skipped.push('view'); }
+      render();
+      if (view.ignored === 'yes' && !ui.showIgnored) skipped.push('ignored');      // nothing is ignored in this file, so the box is gone
+      return skipped;
+    }
+  };
   function render() {
     const el = $('todoWrap');
     if (!App.master) { el.innerHTML = '<p class="status">Load a roster first (Import&hellip;).</p>'; $('todoBadge').textContent = ''; return; }

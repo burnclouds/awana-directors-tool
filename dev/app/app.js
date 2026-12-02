@@ -813,12 +813,13 @@
   const rosterRoomOf = value => value === 'all' ? '' : value;
   App.locationViews.roster = {
     // Defaults (all classes, both roles, active) are left out, so a plain spot's code stays minimal.
-    get: () => ({ room: $('fRoom').value, role: $('fRole').value, inactive: $('fInactive').value === 'active' ? '' : $('fInactive').value }),
+    get: () => ({ room: $('fRoom').value, role: $('fRole').value, inactive: $('fInactive').value === 'active' ? '' : $('fInactive').value, nophotos: rs.f.nophotos || '' }),
     open(view) {
       const skipped = [];
       if (view.room !== undefined) { const v = rosterRoomOf(view.room); if ([...$('fRoom').options].some(o => o.value === v)) $('fRoom').value = v; else skipped.push(view.room + ' class'); }
       if (view.role !== undefined) { if (['', 'kid', 'vol'].includes(view.role)) $('fRole').value = view.role; else skipped.push('role'); }
       if (view.inactive !== undefined) { if (['active', 'inactive', 'all'].includes(view.inactive)) $('fInactive').value = view.inactive; else skipped.push('active'); }
+      if (view.nophotos !== undefined) { if (['', 'Yes', 'No'].includes(view.nophotos)) { if (view.nophotos) rs.f.nophotos = view.nophotos; else delete rs.f.nophotos; } else skipped.push('no photos'); }      // the column filter, Yes or No
       renderRoster();
       return skipped;
     }

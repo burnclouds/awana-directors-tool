@@ -27,7 +27,9 @@ const { open } = require('./lib/app-page');
       const id = await page.evaluate(() => Object.keys(App.season.roster.people).find(k => App.season.roster.people[k].uuid));
       await page.evaluate(id => App.showPerson(id, { sub: 'registration' }), id); await page.waitForTimeout(400);
     }
-    const cell = tab === 'person' ? page.locator('#personWrap') : page.locator('#tab-' + tab + ' table tbody td:not(:empty)').first();
+    // Screens with no table cell (Help, Validate) are captured on their first visible heading or button.
+    let cell = tab === 'person' ? page.locator('#personWrap') : page.locator('#tab-' + tab + ' table tbody td:not(:empty)').first();
+    if (tab !== 'person' && !(await cell.count())) cell = page.locator('#tab-' + tab + ' h2:visible, #tab-' + tab + ' button:visible').first();
     if (!(await cell.count())) return null;
     await page.evaluate(() => { const b = document.getElementById('btnBugMode'); if (b.getAttribute('aria-pressed') !== 'true') b.click(); });
     await cell.click({ timeout: 5000 }).catch(() => null);
