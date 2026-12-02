@@ -658,6 +658,18 @@
   };
   App.places.attend = { get: () => ui.attDate && ui.attRoom ? { key: ui.attDate + '|' + ui.attRoom, label: 'Attendance \u00b7 ' + MD(ui.attDate) + ' \u00b7 ' + ui.attRoom, state: { date: ui.attDate, room: ui.attRoom } } : null,
     set: s => { ui.attDate = s.date; ui.attRoom = s.room; } };
+  // N97: the Awards tab's group, class and sort. Labels here; location-code translates them to wire IDs.
+  App.locationViews.awards = {
+    get: () => ({ group: ui.awGroup === 'All' ? '' : ui.awGroup, room: ui.awRoom, sort: ui.awSort === 'class' ? '' : ui.awSort }),      // defaults are left out of the code
+    open(view) {
+      const skipped = [];
+      if (view.group !== undefined) { if (view.group === 'all') ui.awGroup = 'All'; else if (['Puggles', 'Cubbies', 'Sparks', 'T&T'].includes(view.group)) ui.awGroup = view.group; else skipped.push('group'); }
+      if (view.room !== undefined) { if (view.room === 'all') ui.awRoom = ''; else if (Model.ROOM_ORDER.includes(view.room)) ui.awRoom = view.room; else skipped.push(view.room + ' class'); }
+      if (view.sort !== undefined) { if (['class', 'award', 'earned'].includes(view.sort)) ui.awSort = view.sort; else skipped.push('sort'); }
+      renderAwards();
+      return skipped;
+    }
+  };
   App.locationViews.games = {
     get: () => ({ sub: App.sub === 'teams' ? 'teams' : 'games' }),
     open: () => [] // App.showTab selects this subview before it draws.

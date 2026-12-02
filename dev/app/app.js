@@ -809,6 +809,20 @@
     const sh = $('rosterShowing'); if (sh) { sh.hidden = !bits.length; sh.textContent = bits.length ? 'Showing: ' + bits.join(' \u00b7 ') + ' \u2014 ' + list.length + ' of ' + (master ? master.people.length : 0) + ' people' : ''; }
     const fs = $('rosterFilterSum'); if (fs) { const t = 'Filter: ' + (bits.filter(x => !/^matching|column filter/.test(x)).join(', ') || 'everyone active'); if (fs.textContent !== t) fs.textContent = t; }
   }
+  // N97: the Roster's shareable filters (class, clubbers or volunteers, active or inactive). The search box is never shared.
+  const rosterRoomOf = value => value === 'all' ? '' : value;
+  App.locationViews.roster = {
+    // Defaults (all classes, both roles, active) are left out, so a plain spot's code stays minimal.
+    get: () => ({ room: $('fRoom').value, role: $('fRole').value, inactive: $('fInactive').value === 'active' ? '' : $('fInactive').value }),
+    open(view) {
+      const skipped = [];
+      if (view.room !== undefined) { const v = rosterRoomOf(view.room); if ([...$('fRoom').options].some(o => o.value === v)) $('fRoom').value = v; else skipped.push(view.room + ' class'); }
+      if (view.role !== undefined) { if (['', 'kid', 'vol'].includes(view.role)) $('fRole').value = view.role; else skipped.push('role'); }
+      if (view.inactive !== undefined) { if (['active', 'inactive', 'all'].includes(view.inactive)) $('fInactive').value = view.inactive; else skipped.push('active'); }
+      renderRoster();
+      return skipped;
+    }
+  };
   function renderRoster() {
     const wrap = $('rosterWrap');
     if (!master) { wrap.innerHTML = '<p style="padding:16px" class="status">Import your data file and this week\u2019s Planning Center export (Import\u2026) to begin.</p>'; $('count').textContent = ''; return; }
@@ -1209,6 +1223,16 @@
   };
   // The sizes first, then the dates, then Notes: what you see, the Tab order and a screen reader's order are the same on a computer and in the phone cards.
   const UNI_FIELDS = [['SIZE_VERIFIED', 'Size', 1], ['SIZE_ORDERED', 'Size ordered', 1, 1], ['SIZE_GIVEN', 'Size given', 1, 1], ['ORDERED', 'Ordered', 0], ['RECEIVED', 'Received', 0], ['GIVEN', 'Given out', 0], ['NOTES', 'Notes', 0]];
+  // N97: the Uniforms filter (not yet ordered, ordered but not received, received but not given out).
+  App.locationViews.uniforms = {
+    get: () => ({ filter: $('uFilter').value }),
+    open(view) {
+      if (view.filter === undefined) return [];
+      if (!['', 'order', 'receive', 'give'].includes(view.filter)) return ['filter'];
+      $('uFilter').value = view.filter; renderUniforms();
+      return [];
+    }
+  };
   function renderUniforms() {
     const wrap = $('uniWrap');
     if (!master) { wrap.innerHTML = '<p style="padding:16px" class="status">Load a roster first.</p>'; return; }

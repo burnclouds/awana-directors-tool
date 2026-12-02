@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['location-code.js'] = '1.3.0';
+(this.AwanaVersions = this.AwanaVersions || {})['location-code.js'] = '1.4.0';
 // Portable view state. Share only source-enumerated values and validated coordinates.
 (function (root) {
   const Model = root.Model || require('./model.js');
@@ -66,7 +66,11 @@
       email: oneOf('yes', 'no') },      // N91: the Volunteers list's optional email column
     stats: { sub: oneOf('attendance', 'progress', 'teams'), frame: oneOf('quarter', 'year', 'all') },
     games: { sub: oneOf('games', 'teams') },
-    person: { sub: oneOf('progress', 'attendance', 'awards', 'registration') }      // N97: which part of the subject's record
+    person: { sub: oneOf('progress', 'attendance', 'awards', 'registration') },      // N97: which part of the subject's record
+    // N97 adapters. The roster's search text is never captured (it is typed private text); only these enum filters are.
+    roster: { room: oneOf(...Object.keys(filterIds.room)), role: oneOf('kid', 'vol'), inactive: oneOf('active', 'inactive', 'all') },
+    awards: { group: oneOf(...Object.keys(filterIds.group)), room: oneOf(...Object.keys(filterIds.room)), sort: oneOf('class', 'award', 'earned') },
+    uniforms: { filter: oneOf('order', 'receive', 'give') }
   };
   const index = n => Number.isInteger(n) && n >= 0 && n <= MAX_INDEX;
   const isUuid = value => typeof value === 'string' && UUID.test(value);
