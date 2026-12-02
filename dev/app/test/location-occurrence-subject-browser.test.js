@@ -75,5 +75,33 @@ const { open } = require('./lib/app-page');
     assert(messages.some(m => /unavailable/.test(m)) && messages.length > 0, 'a clear message: ' + messages.join(' | '));
   });
 
+  await t.test('a spot inside the collapsed Person Filter opens the Filter and highlights the label', async () => {
+    await page.evaluate(id => { App.showTab('person'); App.showPerson(id, { sub: 'registration' }); }, await page.evaluate(() => Object.keys(App.season.roster.people)[0])); await page.waitForTimeout(400);
+    await page.evaluate(() => { document.getElementById('peFilter').open = true; }); await page.waitForTimeout(200);
+    const code = await capture(page.locator('#peFilter .pefilterbody label').first());
+    await page.evaluate(() => { document.getElementById('peFilter').open = false; });
+    const messages = (await openFrom(code, 'roster')).filter(m => !/^Opened the screen\.$/.test(m));
+    assert.deepStrictEqual(messages, [], 'it opens without an unavailable message: ' + messages.join(' | '));
+    const lit = await page.evaluate(() => { const el = document.querySelector('.flashflag'); return el ? 'label in filter=' + !!el.closest('#peFilter') + ' filterOpen=' + document.getElementById('peFilter').open : 'none'; });
+    assert.strictEqual(lit, 'label in filter=true filterOpen=true', 'the label is highlighted and its Filter is open: ' + lit);
+  });
+
+  await t.test('on a narrow screen the Filter is a real disclosure: a spot in it opens the Filter', async () => {
+    await page.setViewportSize({ width: 420, height: 900 });
+    await page.evaluate(() => { App.showTab('person'); }); await page.waitForTimeout(300);
+    await page.evaluate(() => { document.getElementById('peFilter').open = true; }); await page.waitForTimeout(200);
+    // The bug button is not drawn at this width, so bug mode starts from the script; the label itself is clicked.
+    await page.evaluate(() => document.getElementById('btnBugMode').click());
+    await page.locator('#peFilter .pefilterbody label').first().click();
+    const code = await page.inputValue('#shareLocationCode');
+    await page.evaluate(() => document.getElementById('shareLocationClose').click());
+    await page.evaluate(() => { document.getElementById('peFilter').open = false; });
+    const messages = (await openFrom(code, 'roster')).filter(m => !/^Opened the screen\.$/.test(m));
+    assert.deepStrictEqual(messages, [], 'it opens without an unavailable message: ' + messages.join(' | '));
+    const lit = await page.evaluate(() => { const el = document.querySelector('.flashflag'); return el ? 'label in filter=' + !!el.closest('#peFilter') + ' filterOpen=' + document.getElementById('peFilter').open : 'none'; });
+    assert.strictEqual(lit, 'label in filter=true filterOpen=true', 'the label is highlighted and the Filter is open: ' + lit);
+    await page.setViewportSize({ width: 1280, height: 900 });
+  });
+
   await t.done();
 })().catch(e => { console.error('FAIL ' + e.message); process.exit(1); });

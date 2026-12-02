@@ -160,11 +160,20 @@
     return hits.length === 1 ? hits[0] : null;
   }
   const walk = (el, path) => path.reduce((node, index) => node?.children[index], el);
+  // N97: a spot inside a collapsed disclosure (for example the Person tab's Filter) is opened, so it can be seen and highlighted.
   function resolveSpot(value) {
+    const hit = resolveAt(value);
+    for (let n = hit?.parentElement; n && n !== root(); n = n.parentElement) if (n.tagName === 'DETAILS') n.open = true;
+    return hit;
+  }
+  function resolveAt(value) {
     const { tab, key, row, col, path = [] } = value;
     const attr = LC.lookup(tab, key);
     const screen = root();
-    const anchor = unique([screen, ...screen.querySelectorAll('[' + attr + ']')], el => el.getAttribute(attr) === key);
+    // A display:contents anchor (the Person Filter on wide screens) has no box of its own, and an anchor inside a closed disclosure is not drawn yet; both are opened or checked below.
+    const anchorable = el => visible(el) || getComputedStyle(el).display === 'contents' || !!el.closest('details');
+    const found = [screen, ...screen.querySelectorAll('[' + attr + ']')].filter(el => el.getAttribute(attr) === key && anchorable(el));
+    const anchor = found.length === 1 ? found[0] : null;
     if (!anchor) return null;
     if (!row) return walk(anchor, path);
     const [toTable, toTarget] = Array.isArray(path[0]) ? path : [path, []];
