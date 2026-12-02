@@ -80,6 +80,8 @@ See the [unified implementation and test plan](docs/superpowers/plans/2026-11-23
   - Flag a dated sign-off on a date that was not a club night or on a club night when the child was not marked present. Start with the local calendar and attendance so this check can work before Check-Ins is connected. Skip sign-offs marked as having no known date.
   - Show the child, date and section so a leader can verify the student and date. Both cases can be legitimate. Warnings are for review and never block, move or change a sign-off or attendance mark.
   - See the [N72 implementation and test plan](docs/superpowers/plans/2026-11-23-check-ins-attendance-signoffs-plan.md).
+- [ ] **N99. Save any print option to Google Drive.** Mike (2026-12-02). Every print or print-preview option in the app (reports, bundles, binders, sign-off sheets, calendars and the other printable pages) gets a Save to Google Drive button beside Print. The saved file is a PDF of the same pages the print would make, in a folder the club chooses, and the app shows the file name and where it went. Print stays as it is. Needs the existing Drive connection and the same sign-in and failure messages as the other Drive saves (N9.9).
+  <!-- publish: private -->
 
 - [x] **N74. Require an explicit deployment channel.** Done: the builder and its callers require the channel; in 1.51.22.
   <!-- publish: private -->
