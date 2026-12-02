@@ -87,12 +87,18 @@ function isDirectory(dir) {
   return fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory();
 }
 
+// D5b: the live tree must never carry the playtest-only scripts, at any depth.
+function playtestFiles(app) {
+  return walk(app).map(f => path.basename(f)).filter(n => n === 'playtest.js' || n === 'build-channel.js').map(n => 'playtest file in the live tree: ' + n);
+}
+
 function checkDeploy(root) {
   const liveApp = path.join(root, 'app');
   const playtest = path.join(root, 'playtest');
   const playtestApp = path.join(playtest, 'app');
   return {
-    live: isDirectory(liveApp) ? [...problems(liveApp), ...missing(liveApp)] : ['no deploy/app folder'],
+    // The guard applies to the live tree only. A playtest candidate (DEPLOY_CONTENTS_CHANNEL=playtest) has its own app/ folder, which is supposed to hold playtest.js.
+    live: isDirectory(liveApp) ? [...problems(liveApp), ...missing(liveApp), ...(channel === 'playtest' ? [] : playtestFiles(liveApp))] : ['no deploy/app folder'],
     playtest: !fs.existsSync(playtest) ? 'absent' :
       isDirectory(playtestApp) ? [...problems(playtestApp), ...missing(playtestApp)] : ['deploy/playtest has no app folder'],
   };
@@ -190,6 +196,25 @@ if (override === undefined && channel === undefined) {
   planted('access token value', d => fs.appendFileSync(path.join(d, 'app-pc-connect.js'), "\nconst x = { access_token: '" + 'TESTONLY' + 'TOKENVALUE0000000001' + "' };\n"), 'Planning Center credential');
   planted('the secret from the credentials file', d => fs.appendFileSync(path.join(d, 'app-pc-connect.js'), '\n// TESTONLY-literal-secret-42\n'), 'Planning Center credential');
   planted('unstamped service worker',d => fs.writeFileSync(path.join(d, 'sw.js'), "const RELEASE = '__RELEASE__';\n"), 'unstamped placeholder');
+
+  for (const name of ['playtest.js', 'build-channel.js']) {
+    test('live: a planted ' + name + ' gives the playtest-file diagnostic', () => withTempDeploy(tmp => {
+      fs.writeFileSync(path.join(tmp, 'app', name), '// x\n');
+      const result = checkDeploy(tmp);
+      assert(result.live.includes('playtest file in the live tree: ' + name), 'got ' + JSON.stringify(result.live));
+    }, true));
+  }
+  test('live: a nested playtest.js fails', () => withTempDeploy(tmp => {
+    fs.mkdirSync(path.join(tmp, 'app', 'sub'));
+    fs.writeFileSync(path.join(tmp, 'app', 'sub', 'playtest.js'), '// x\n');
+    assert(checkDeploy(tmp).live.includes('playtest file in the live tree: playtest.js'));
+  }, true));
+  test('playtest: both files in the playtest tree pass with no live diagnostic', () => withTempDeploy(tmp => {
+    for (const name of ['playtest.js', 'build-channel.js']) fs.writeFileSync(path.join(tmp, 'playtest', 'app', name), '// x\n');
+    const result = checkDeploy(tmp);
+    assert.deepStrictEqual(result.playtest, [], JSON.stringify(result.playtest));
+    assert.deepStrictEqual(result.live, [], JSON.stringify(result.live));
+  }, true));
 
   test('a missing live app fails the live check', () => withTempDeploy(tmp => {
     const output = validate(tmp, 1);

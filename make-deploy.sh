@@ -668,7 +668,7 @@ validator=dev/app/test/deploy-contents.test.js
 [ -f "$validator" ] || refuse "missing content validator for $channel"
 if ! (
   unset DEPLOY_CONTENTS_CHANNEL
-  if [ "$mode" != scratch ] && [ "$channel" = playtest ]; then
+  if [ "$channel" = playtest ]; then
     export DEPLOY_CONTENTS_CHANNEL=playtest
   fi
   export DEPLOY_CONTENTS_ROOT="$cand"
