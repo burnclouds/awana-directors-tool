@@ -239,8 +239,8 @@ table.slide td { font-size:20px; padding:8px 10px; }
 .arev { display:inline-flex; align-items:center; gap:4px; margin-left:8px; padding-left:8px; border-left:1px dashed var(--line); } .arevl { font-size:10px; color:var(--mute); margin-right:2px; }
 @media print { .arow { padding:2px 0; gap:2px 5px; } .alabel { width:96px; font-size:12px; } .abox { min-width:46px; padding:0 3px; } .abox b { min-height:12px; } #report .sheet h2 { margin:0 0 2px; font-size:16px; } #report .sheet p.sub { margin:0 0 4px; } }
 table.roster.nightstats { table-layout:fixed; width:100%; }      /* N92: the Night by night table keeps the same column widths for Whole season, Q1 and Q2 (a fixed layout, so a "9/9" note or a long "No adults" line cannot resize the columns) */
-table.roster.nightstats th:nth-child(1), table.roster.nightstats td:nth-child(1) { width:44%; }
-table.roster.nightstats th:nth-child(2), table.roster.nightstats td:nth-child(2) { width:24%; }
+table.roster.nightstats th:nth-child(1), table.roster.nightstats td:nth-child(1) { width:44%; white-space:normal; overflow-wrap:anywhere; }      /* N92: long labels such as "Standard deviation (population, σ)" wrap on screen instead of overflowing the fixed column */
+table.roster.nightstats th:nth-child(2), table.roster.nightstats td:nth-child(2) { width:24%; white-space:normal; overflow-wrap:anywhere; }
 table.roster.nightstats th:nth-child(3), table.roster.nightstats td:nth-child(3) { width:32%; white-space:normal; overflow-wrap:anywhere; }
 table.roster.att { width:auto; min-width:520px; } table.roster.att td:nth-child(2), table.roster.att th:nth-child(2) { text-align:left; padding-right:24px; }      /* the on-screen night tables only (N8: unscoped, this also hit the printed attendance sheet: second heading left-aligned, narrow tables) */
 table.awards select[data-pick], table.games select { max-width:210px; }

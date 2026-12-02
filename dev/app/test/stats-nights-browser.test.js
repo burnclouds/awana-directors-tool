@@ -77,6 +77,55 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ok   
     await clickFrame('Club year to date');
     await page.evaluate(() => document.querySelector('#statsWrap .statsubs button[data-sub="attendance"]').click()); await page.waitForTimeout(200);
   });
+  await test('Night by night columns stay fixed across frames and every cell fits at 1280 and 390 px (N92)', async () => {
+    const originalViewport = page.viewportSize();
+    const [originalFrame] = await pressed();
+    const frames = await frameButtons();
+    try {
+      for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+        await page.setViewportSize(viewport);
+        const populated = [];
+        for (const frame of frames) {
+          await clickFrame(frame);
+          const context = viewport.width + ' px, ' + frame;
+          assert.deepStrictEqual(await pressed(), [frame], context);
+          const layout = await page.$eval('#statsWrap', root => {
+            const table = root.querySelector('table.nightstats');
+            if (!table) {
+              const message = root.querySelector('[data-loc="stats.nightFigures"] > p.status, :scope > p.status');
+              return { empty: message && message.textContent.trim().toLowerCase() };
+            }
+            return {
+              widths: [...table.querySelectorAll('th')].map(cell => cell.getBoundingClientRect().width),
+              overflow: [...table.querySelectorAll('th, td')]
+                .filter(cell => cell.scrollWidth > cell.clientWidth)
+                .map(cell => cell.textContent.trim() + ' (' + cell.scrollWidth + ' > ' + cell.clientWidth + ')')
+            };
+          });
+          if (!layout.widths) {
+            const label = frame.toLowerCase();
+            assert([
+              'no club night has been held in ' + label + ' yet.',
+              'no attendance has been marked on a club night in ' + label + ' yet, so there is nothing to total.'
+            ].includes(layout.empty), context + ': unexpected empty state: ' + layout.empty);
+            continue;
+          }
+          assert.strictEqual(layout.widths.length, 3, context + ': header count');
+          assert.deepStrictEqual(layout.overflow, [], context + ': overflowing cells: ' + layout.overflow.join(', '));
+          populated.push(layout.widths);
+        }
+        assert(populated.length >= 2, viewport.width + ' px: expected at least two populated frames');
+        for (let column = 0; column < 3; column++) {
+          const widths = populated.map(row => row[column]);
+          assert(Math.max(...widths) - Math.min(...widths) <= 1,
+            viewport.width + ' px, column ' + (column + 1) + ' widths: ' + widths.join(', '));
+        }
+      }
+    } finally {
+      await page.setViewportSize(originalViewport);
+      await clickFrame(originalFrame);
+    }
+  });
   await test('a phone (375 wide): frame buttons are at least 44px tall, and no sideways page scroll', async () => {
     await page.setViewportSize({ width: 375, height: 667 }); await page.waitForTimeout(250);
     const h = await page.$$eval('#statsWrap .statspan button', b => b.map(x => x.getBoundingClientRect().height));
