@@ -1649,6 +1649,8 @@
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   function diffInto(a, b, p, out) {
     if (p.length === 2 && p[0] === 'config' && p[1] === 'uuidSecret') return; // file identity stays out of History and merges
+    // A person's UUID is derived from the roster key and the file secret, so it is identity, not history: undo and redo bring the same UUID back on open.
+    if (p.length === 4 && p[0] === 'roster' && p[1] === 'people' && p[3] === 'uuid') return;
     if (isObj(a) && isObj(b)) { [...new Set(Object.keys(a).concat(Object.keys(b)))].sort().forEach(k => diffInto(a[k], b[k], p.concat(k), out)); return; }
     if (same(a, b) || p[p.length - 1] === 'x_LastSeen') return;      // x_LastSeen is a stamp every export refresh rewrites, not an edit
     const c = { p }; if (a !== undefined) c.o = clone(a); if (b !== undefined) c.n = clone(b);
