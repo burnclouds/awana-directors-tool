@@ -1197,10 +1197,10 @@
   // Earned this season (from Progress or attendance) or recorded by hand, or earned in an earlier year and announced; and not Given (a date or the "no date" tick both count as given); not on the group's ignored list (config.exclude);
   // and not an end-of-year award (those wait for the ceremony list). Holds and announcing do not matter.
   // One rule for the Awards tab's To hand out list, its badge and the Awards to hand out strips, so they always agree.
-  // N28: a Sparks Blue Jewel is not handed out until the child has the book's Pilot Wing (earned, announced or given), even though attendance earns the jewel first.
+  // N28: a Sparks Blue Jewel is not handed out until the child has the book's Pilot Wing (earned, announced or given), even though attendance earns the jewel first. Green and Red jewels wait for the same wing.
   // The same rule for the Awards badge (toGive in app-season.js), so the number and the list agree.
   function jewelWaitsForWing(s, id, group, calRows, award) {
-    const m = /^([A-Z0-9]+) Blue Jewel \d+$/.exec(award || ''); if (!m) return false;
+    const m = /^([A-Z0-9]+) (?:Blue|Green|Red) Jewel \d+$/.exec(award || ''); if (!m) return false;      // Blue, Green and Red jewels all wait for their book's Pilot Wing
     return !awardLedger(s, id, group, calRows).some(x => x.award === m[1] + ' Pilot Wing' && (x.earned || x.announced || x.given));
   }
   function toHandOut(s, id, group, calRows) {
