@@ -89,6 +89,21 @@ const { open } = require('./lib/app-page');
     assert.strictEqual(await page.inputValue('#rosterWrap thead select[data-cf="nophotos"]'), 'Yes', 'the column filter is back');
   });
 
+  await t.test('a Roster team filter (one of the four colors, or no team) is shared and restored', async () => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.evaluate(() => App.showTab('roster')); await page.waitForTimeout(300);
+    const sel = page.locator('#rosterWrap thead select[data-cf="team"]');
+    assert(await sel.count(), 'the roster shows the team column filter');
+    await sel.selectOption('none'); await page.waitForTimeout(200);
+    const code = await capture(sel);
+    const value = await page.evaluate(c => LocationCode.decode(c), code);
+    assert.strictEqual(value.view.team, 'none', 'the code names no team: ' + JSON.stringify(value));
+    await page.locator('#rosterWrap thead select[data-cf="team"]').selectOption('');
+    const messages = (await openFrom(code, 'todo')).filter(m => !/^Opened the screen\.$/.test(m));
+    assert.deepStrictEqual(messages, [], 'it opens: ' + messages.join(' | '));
+    assert.strictEqual(await page.inputValue('#rosterWrap thead select[data-cf="team"]'), 'none', 'the team filter is back');
+  });
+
   await t.test('To do shows tasks instead of people, and that view is shared and restored', async () => {
     await page.evaluate(() => { App.showTab('todo'); document.querySelector('input[name="tdView"][value="task"]').click(); });
     await page.waitForTimeout(300);

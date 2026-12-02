@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['location-code.js'] = '1.5.1';
+(this.AwanaVersions = this.AwanaVersions || {})['location-code.js'] = '1.5.2';
 // Portable view state. Share only source-enumerated values and validated coordinates.
 (function (root) {
   const Model = root.Model || require('./model.js');
@@ -68,7 +68,7 @@
     games: { sub: oneOf('games', 'teams') },
     person: { sub: oneOf('progress', 'attendance', 'awards', 'registration') },      // N97: which part of the subject's record
     // N97 adapters. The roster's search text is never captured (it is typed private text); only these enum filters are.
-    roster: { room: oneOf(...Object.keys(filterIds.room)), role: oneOf('kid', 'vol'), inactive: oneOf('active', 'inactive', 'all'), nophotos: oneOf('Yes', 'No') },
+    roster: { room: oneOf(...Object.keys(filterIds.room)), role: oneOf('kid', 'vol'), inactive: oneOf('active', 'inactive', 'all'), nophotos: oneOf('Yes', 'No'), team: oneOf('Red', 'Blue', 'Green', 'Yellow', 'none') },
     awards: { group: oneOf(...Object.keys(filterIds.group)), room: oneOf(...Object.keys(filterIds.room)), sort: oneOf('class', 'award', 'earned') },
     uniforms: { filter: oneOf('order', 'receive', 'give') },
     todo: { onlyNew: oneOf('no'), ignored: oneOf('yes'), view: oneOf('task') },

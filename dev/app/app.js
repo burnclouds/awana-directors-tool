@@ -813,12 +813,13 @@
   const rosterRoomOf = value => value === 'all' ? '' : value;
   App.locationViews.roster = {
     // Defaults (all classes, both roles, active) are left out, so a plain spot's code stays minimal.
-    get: () => ({ room: $('fRoom').value, role: $('fRole').value, inactive: $('fInactive').value === 'active' ? '' : $('fInactive').value, nophotos: rs.f.nophotos || '' }),
+    get: () => ({ room: $('fRoom').value, role: $('fRole').value, inactive: $('fInactive').value === 'active' ? '' : $('fInactive').value, nophotos: rs.f.nophotos || '', team: rs.f.team || '' }),
     open(view) {
       const skipped = [];
       if (view.room !== undefined) { const v = rosterRoomOf(view.room); if ([...$('fRoom').options].some(o => o.value === v)) $('fRoom').value = v; else skipped.push(view.room + ' class'); }
       if (view.role !== undefined) { if (['', 'kid', 'vol'].includes(view.role)) $('fRole').value = view.role; else skipped.push('role'); }
       if (view.inactive !== undefined) { if (['active', 'inactive', 'all'].includes(view.inactive)) $('fInactive').value = view.inactive; else skipped.push('active'); }
+      if (view.team !== undefined) { if (['', 'Red', 'Blue', 'Green', 'Yellow', 'none'].includes(view.team)) { if (view.team) rs.f.team = view.team; else delete rs.f.team; } else skipped.push('team'); }      // the team color for the quarter showing, or no team
       if (view.nophotos !== undefined) { if (['', 'Yes', 'No'].includes(view.nophotos)) { if (view.nophotos) rs.f.nophotos = view.nophotos; else delete rs.f.nophotos; } else skipped.push('no photos'); }      // the column filter, Yes or No
       renderRoster();
       return skipped;
