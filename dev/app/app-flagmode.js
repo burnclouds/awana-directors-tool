@@ -106,23 +106,30 @@
     if (!toTable || !toTarget || col > LC.MAX_INDEX) return null;
     const n = Array.prototype.indexOf.call(table.rows, row);
     if (!uuid && (n < 0 || n > LC.MAX_INDEX)) return null;
-    const spot = { key, row: uuid ? { id: uuid } : { n } };
+    // N97: a person who appears in more than one row of this table is told apart by occurrence (i), in table order.
+    const sameRows = uuid ? Array.prototype.filter.call(table.rows, r => people()[rowPerson(r)]?.uuid === uuid) : [];
+    const occurrence = sameRows.length > 1 ? sameRows.indexOf(row) : -1;
+    const spot = { key, row: uuid ? (occurrence >= 0 ? { id: uuid, i: occurrence } : { id: uuid }) : { n } };
     if (col !== undefined) spot.col = col;
     if (toTarget.length) spot.path = [toTable, toTarget];
     else if (toTable.length) spot.path = toTable;
     return spot;
   }
+  // N97: on the Person tab, the code names the person it is on, so it cannot open the same spot on whoever is selected.
+  const subjectOf = tab => { const id = tab === 'person' ? App.places?.person?.get?.()?.state?.id : null; return id && people()[id]?.uuid || undefined; };
   function shareDialog(el) {
     const tab = App.tab, dlg = $('dlg'), adapter = App.locationViews?.[tab];
     const view = LC.translateView(adapter?.get() || {}, true);
+    if (tab === 'person' && App.places?.person?.get?.()?.state?.sub) view.sub = App.places.person.get().state.sub;      // N97: which part of the person's record
     const tr = el.closest('tr');
     const row = tr?.matches('[data-id],[data-kid]') ? tr : null;
     const id = row && rowPerson(row), uuid = id && people()[id].uuid;
     // A custom report or a selected child cannot be reproduced in another file.
     const spot = view.bundle || view.child || (row && !LC.isUuid(uuid)) ? null : coordinates(tab, el, uuid);
-    let share = LC.capture({ tab, ...spot, view });
+    const subject = subjectOf(tab);
+    let share = LC.capture({ tab, ...spot, view, subject });
     if (spot && share.omitted.some(name => ['report', 'room', 'group'].includes(name))) {
-      share = LC.capture({ tab, view });
+      share = LC.capture({ tab, view, subject });
       share.omitted.push('spot');
     }
     setMode(false);
@@ -163,7 +170,8 @@
     const [toTable, toTarget] = Array.isArray(path[0]) ? path : [path, []];
     const table = walk(anchor, toTable);
     if (table?.tagName !== 'TABLE' || !visible(table)) return null;
-    const tr = row.id ? unique(table.rows, item => people()[rowPerson(item)]?.uuid === row.id) : table.rows[row.n];
+    const sameRow = item => people()[rowPerson(item)]?.uuid === row.id;
+    const tr = row.id ? (row.i !== undefined ? [...table.rows].filter(sameRow)[row.i] : unique(table.rows, sameRow)) : table.rows[row.n];
     if (!tr) return null;
     return walk(col === undefined ? tr : tr.cells[col], toTarget);
   }
@@ -183,10 +191,15 @@
     if (!$('tab-' + value.tab)) throw new Error('This screen is unavailable in this version.');
     const adapter = App.locationViews?.[value.tab];
     const view = legacy ? value.view || {} : LC.translateView(value.view || {}, false);
+    // N97: a Person-tab code names its person by UUID. Unknown in this file: unavailable, not a guess.
+    const subjectId = value.subject ? Object.keys(people()).find(id => people()[id].uuid === value.subject) : null;
+    if (value.subject && !subjectId) throw new Error('This spot is unavailable in this view.');
     // Set only allowlisted view state. The location code supplies no selector.
     App.showTab(value.tab, value.tab === 'games' ? view.sub || 'games' : undefined);
     if (App.tab !== value.tab) return;
-    const skipped = adapter ? adapter.open(view) : Object.keys(view);
+    // The subject's record opens on the code's part of it (sub); that key is applied here, not by an adapter.
+    if (subjectId) App.showPerson(subjectId, { sub: view.sub });
+    const skipped = adapter ? adapter.open(view) : Object.keys(view).filter(k => !(k === 'sub' && subjectId));
     const request = ++locationRequest;
     clearTimeout(locationTimer);
     locationHit?.classList.remove('flashflag');

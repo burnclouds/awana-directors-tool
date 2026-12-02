@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['location-code.js'] = '1.2.1';
+(this.AwanaVersions = this.AwanaVersions || {})['location-code.js'] = '1.3.0';
 // Portable view state. Share only source-enumerated values and validated coordinates.
 (function (root) {
   const Model = root.Model || require('./model.js');
@@ -60,11 +60,13 @@
     return translated;
   }
   const views = {
-    attend: { room: oneOf(...Object.keys(roomIds)), absences: fields.attend.absences },
+    attend: { room: oneOf(...Object.keys(roomIds)), absences: fields.attend.absences, date: fields.attend.date },      // N97 D2: the night is a calendar date, not personal data
     reports: { ...fields.reports, report: oneOf(...reports, 'statistics'),
-      room: oneOf(...Object.keys(filterIds.room)), group: oneOf(...Object.keys(filterIds.group)) },
+      room: oneOf(...Object.keys(filterIds.room)), group: oneOf(...Object.keys(filterIds.group)),
+      email: oneOf('yes', 'no') },      // N91: the Volunteers list's optional email column
     stats: { sub: oneOf('attendance', 'progress', 'teams'), frame: oneOf('quarter', 'year', 'all') },
-    games: { sub: oneOf('games', 'teams') }
+    games: { sub: oneOf('games', 'teams') },
+    person: { sub: oneOf('progress', 'attendance', 'awards', 'registration') }      // N97: which part of the subject's record
   };
   const index = n => Number.isInteger(n) && n >= 0 && n <= MAX_INDEX;
   const isUuid = value => typeof value === 'string' && UUID.test(value);
@@ -87,12 +89,16 @@
   const validView = (allowed, key, value) => has(allowed, key) && typeof value === 'string' && allowed[key](value);
   const lookup = (tab, key) => has(registry, tab) && has(registry[tab], key) ? registry[tab][key] : undefined;
   function validate(x) {
-    if (!record(x, key => ['tab', 'key', 'row', 'col', 'view', 'path'].includes(key)) ||
+    if (!record(x, key => ['tab', 'key', 'row', 'col', 'view', 'path', 'subject'].includes(key)) ||
         !has(x, 'tab') || typeof x.tab !== 'string' || !has(registry, x.tab)) return false;
     const keyed = has(x, 'key'), row = has(x, 'row');
     if (keyed && (typeof x.key !== 'string' || !lookup(x.tab, x.key))) return false;
-    if (row && (!keyed || !record(x.row, (key, value) => key === 'id' ? isUuid(value) : key === 'n' && index(value)) ||
-        Object.keys(x.row).length !== 1)) return false;
+    // A row is {n}, {id}, or {id, i}: i is the occurrence of a person who appears in more than one row of the table (N97).
+    const rowShape = r => { const ks = Object.keys(r); return (ks.length === 1 && (ks[0] === 'id' || ks[0] === 'n')) || (ks.length === 2 && ks.includes('id') && ks.includes('i')); };
+    if (row && (!keyed || !record(x.row, (key, value) => key === 'id' ? isUuid(value) : (key === 'n' || key === 'i') && index(value)) ||
+        !rowShape(x.row))) return false;
+    // The Person tab's subject: the UUID of the person the spot is on (N97). Only the Person tab has one.
+    if (has(x, 'subject') && (x.tab !== 'person' || !isUuid(x.subject))) return false;
     if (has(x, 'col') && (!row || !index(x.col))) return false;
     if (has(x, 'path') && (!keyed || !(validPath(x.path) || (row && x.path?.length === 2 && list(x.path, 2, validPath))))) return false;
     return !has(x, 'view') || record(x.view, (key, value) => validView(views[x.tab] || {}, key, value));
@@ -107,10 +113,11 @@
     return code;
   }
   // Capture projects source state through the same view allowlist used on decode.
-  function capture({ tab, key, row, col, path, view }) {
+  function capture({ tab, key, row, col, path, view, subject }) {
     const value = { tab }, omitted = [], allowed = views[tab] || {};
     if (key) value.key = key;
     if (row) value.row = row;
+    if (subject) value.subject = subject;
     if (col !== undefined) value.col = col;
     if (path) value.path = path;
     if (view) {

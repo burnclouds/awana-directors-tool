@@ -46,7 +46,7 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ok   
     assert.strictEqual(decoded.tab, 'attend');
     assert.strictEqual(decoded.key, 'attend.room');
     assert.match(decoded.view.room, /^r\d{2}$/);
-    assert.deepStrictEqual(Object.keys(decoded.view), ['room']);
+    assert.ok(Object.keys(decoded.view).every(k => ['room', 'date', 'absences'].includes(k)), 'only the portable attendance view: ' + Object.keys(decoded.view));      // N97 D2: the night's date may be shared
     await page.click('#shareLocationClose');
     assert.strictEqual(await page.getAttribute('#btnBugMode', 'aria-pressed'), 'false');
     await page.evaluate(() => App.places.attend.set({ date: '', room: '' }));

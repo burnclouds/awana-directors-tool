@@ -13,14 +13,29 @@ test('captures only portable view values', () => {
   const view = translateView({ room: 'Volunteers', date: '2026-11-18', person: 'TEST Child' }, true);
   const result = capture({ tab: 'attend', key: 'attend.room', view });
   assert.match(result.code, /^AW2\./);
-  assert.deepEqual(decode(result.code), { tab: 'attend', key: 'attend.room', view: { room: 'r11' } });
-  assert.deepEqual(result.omitted, ['date', 'person']);
+  assert.deepEqual(decode(result.code), { tab: 'attend', key: 'attend.room', view: { room: 'r11', date: '2026-11-18' } });      // N97 D2: the night's date is allowed
+  assert.deepEqual(result.omitted, ['person']);
 });
 
 test('round trips the registered table, row, column and split path', () => {
   const value = { tab: 'roster', key: 'roster.table', row: { id: uuid }, col: 2, path: [[], [0]], view: {} };
   assert.deepEqual(decode(encode(value)), value);
   assert.deepEqual(decode(encode({ ...value, key: 'rosterWrap', row: { n: 0 } })).row, { n: 0 });
+});
+
+test('N97: a repeated person is told apart by occurrence (row i), and only with an id', () => {
+  const value = { tab: 'todo', key: 'todo.list', row: { id: uuid, i: 1 } };
+  assert.deepEqual(decode(encode(value)).row, { id: uuid, i: 1 });
+  assert.throws(() => encode({ tab: 'todo', key: 'todo.list', row: { i: 1 } }), /Unsupported/, 'occurrence alone is not a row');
+  assert.throws(() => encode({ tab: 'todo', key: 'todo.list', row: { n: 0, i: 1 } }), /Unsupported/, 'occurrence with a position is not a row');
+});
+
+test('N97: a Person-tab code names its person by UUID and its sub-tab by enum; nothing else on other tabs', () => {
+  const value = { tab: 'person', key: 'person.record', subject: uuid, path: [0, 2], view: { sub: 'registration' } };
+  assert.deepEqual(decode(encode(value)), value);
+  assert.throws(() => encode({ tab: 'roster', subject: uuid }), /Unsupported/, 'a subject only belongs to the Person tab');
+  assert.throws(() => encode({ tab: 'person', subject: 'Joyce Katelyn' }), /Unsupported/, 'a name is not a subject');
+  assert.throws(() => encode({ tab: 'person', subject: uuid, view: { sub: 'Katelyn' } }), /Unsupported/, 'a free-text sub is refused');
 });
 
 test('rejects unsupported values on both encode and decode', () => {
@@ -34,7 +49,7 @@ test('rejects unsupported values on both encode and decode', () => {
     { ...base, path: [0.5] }, { ...base, path: ['0'] }, { ...base, path: [[], [0]] },
     { ...base, row: { n: 0 }, path: [[0], { n: 1 }] }, { ...base, path: Array(17).fill(0) },
     { ...base, path: '0,1' },
-    { tab: 'attend', view: { date: '2026-11-18' } }, { tab: 'attend', view: { room: '555-0100' } },
+    { tab: 'attend', view: { date: '2026-02-30' } }, { tab: 'attend', view: { date: 'Katelyn Joyce' } }, { tab: 'attend', view: { room: '555-0100' } },
     { tab: 'attend', view: { room: 'Volunteers' } }, { tab: 'reports', view: { group: 'Cubbies' } },
     { tab: 'reports', view: { room: 'T&T Boys (Group A)' } },
     { tab: 'reports', view: { report: 'test@example.invalid' } }, { tab: 'reports', view: { quarter: { value: 'Q1' } } }
