@@ -13,9 +13,9 @@ Use one handoff file in `handoff/` per task. Name it `<ID>-<YYYY-MM-DD>.md` usin
 | [N71 Planning Center roster updates](handoff/N71-2026-11-28.md) | `playtest` / `n-backlog-integration` | Planned | active |
 | [N72 Planning Center Check-Ins and sign-offs](handoff/N72-2026-11-28.md) | `playtest` / `n-backlog-integration` | Planned | active |
 | [N74 Explicit deployment channel](handoff/N74-2026-11-28.md) | `playtest` / `n-backlog-integration` | Builder and callers implemented 2026-11-25 | active |
-| [N84 Report controller extraction](handoff/N84-2026-11-28.md) | `playtest` / `n-backlog-integration` | Stage 4 browser verification blocked by sandbox startup errors | active |
-| [N91 Volunteer list by assignment or group](handoff/N91-2026-11-28.md) | `playtest` / `n-backlog-integration` | Closed 2026-12-01; 2026-12-02 options built (email column, inactive included); commit pending | closed |
-| [N92 Statistics column widths](handoff/N92-2026-12-01.md) | `playtest` / `n-backlog-integration` | Browser case added; verification blocked by browser startup | active |
+| [N84 Report controller extraction](handoff/N84-2026-11-28.md) | `playtest` / `n-backlog-integration` | Closed 2026-12-02: acceptance re-run passed (15 tests) | closed |
+| [N91 Volunteer list by assignment or group](handoff/N91-2026-11-28.md) | `playtest` / `n-backlog-integration` | Closed 2026-12-01; 2026-12-02 options committed (c9e9ef0) | closed |
+| [N92 Statistics column widths](handoff/N92-2026-12-01.md) | `playtest` / `n-backlog-integration` | Closed 2026-12-02: browser verification passed (16 tests) | closed |
 
 ## Closed
 
