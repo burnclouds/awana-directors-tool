@@ -54,20 +54,6 @@ See the [unified implementation and test plan](docs/superpowers/plans/2026-11-23
   - Flag a dated sign-off on a date that was not a club night or on a club night when the child was not marked present. Start with the local calendar and attendance so this check can work before Check-Ins is connected. Skip sign-offs marked as having no known date.
   - Show the child, date and section so a leader can verify the student and date. Both cases can be legitimate. Warnings are for review and never block, move or change a sign-off or attendance mark.
   - See the [N72 implementation and test plan](docs/superpowers/plans/2026-11-23-check-ins-attendance-signoffs-plan.md).
-- [x] **N99. Save any print option to Google Drive.** Declined by Mike (2026-12-02): no PDF capture or external PDF library; the idea is dropped. Every print or print-preview option in the app (reports, bundles, binders, sign-off sheets, calendars and the other printable pages) gets a Save to Google Drive button beside Print. The saved file is a PDF of the same pages the print would make, in a folder the club chooses, and the app shows the file name and where it went. Print stays as it is. Needs the existing Drive connection and the same sign-in and failure messages as the other Drive saves (N9.9).
-  <!-- publish: private -->
-- [x] **N100. Clear a date field with Delete or Backspace.** Done 2026-12-02 on playtest (`f54254b`). Mike (2026-12-02). In any date box (for example Given, Announced and the Blue Jewel dates), pressing Delete or Backspace clears the whole date, not one character. Empty stays empty, and the change is saved like any other edit.
-  <!-- publish: private -->
-- [x] **N101. Person tab: show earned and completed Blue Jewels differently.** Done 2026-12-02 on playtest (commit on playtest, see its CHANGELOG line). Mike (2026-12-02). A Blue Jewel that is earned but not yet completed (not announced and not given) shows as a green box. A completed one (earned, announced and given) keeps the existing box. The difference is visible on the Person tab's Blue Jewel boxes, with the wording and key kept for screen readers.
-  <!-- publish: private -->
-- [x] **N102. Person tab: a large name box that stays on screen while the progress sheet is scrolled.** Mike (2026-12-02). A larger name box floats above the progress sheets on the Person tab, so the child's name stays visible while entering progress further down. Done 2026-12-02 on playtest: the name is a sticky heading at the top of the progress sheet.
-  <!-- publish: private -->
-- [x] **N103. Person tab opens on Clubbers only.** Mike (2026-12-02). The Person tab's default filter is clubbers only, not everyone. Done 2026-12-02 on playtest (CHANGELOG line).
-  <!-- publish: private -->
-- [x] **N104. Progress tab: Blue Jewels at the top of the Sparks sign-offs.** Mike (2026-12-02). On the Progress sheet (not the printables), the Blue Jewels block moves to just under the Wings sign-off, above the other sign-offs, for Sparks. Done 2026-12-02 on playtest (CHANGELOG line).
-  <!-- publish: private -->
-- [x] **N105. T&T Silver and Gold: both sets of sections are needed.** Mike (2026-12-02, screenshot `dev/screenshots/Silver-Gold in two parts.png`). The Silver 2 award appears as two blocks (sections 2.1 to 2.4 and 2.5 to 2.7), each with its own Given box and check mark. Either part currently marks Silver as earned; both should be needed. Findings so far: the catalog defines each Silver and Gold unit as one block of 5 or 7 sections (`catalog.js`, `tntTemplate`), and progress keys are per block (`season.js` setProgress, app-season.js key = block + '.' + item). The split into two parts is not explained yet; it is the next thing to find. Done 2026-12-02 on playtest: the check mark needs every section of the unit; each part keeps its Given box (N59).
-  <!-- publish: private -->
 
 
 
