@@ -18,7 +18,9 @@ async function test(name, fn) {
   catch (err) { failed++; console.log('  FAIL ' + name + '\n       ' + String(err.message).split('\n')[0]); }
 }
 
-const receipt = page => page.locator('#saveReceiptText').textContent();
+// The receipt is hidden by default: its text is read from the panel, which opens from the check-mark icon beside Save (N-receipt).
+const openReceipt = async page => { if (await page.locator('#saveReceipt').isHidden()) await page.click('#saveReceiptBtn'); };
+const receipt = async page => { await openReceipt(page); return page.locator('#saveReceiptText').textContent(); };
 const pending = page => page.evaluate(() => [App.dirty(), App.unsavedCount()]);
 const edit = (page, label) => page.evaluate(value => {
   App.showTab('todo');
@@ -36,6 +38,7 @@ const download = async (page, click = () => uiSave(page)) => {
   return Buffer.concat(chunks).toString('utf8');
 };
 const pick = async (page, contents) => {
+  await openReceipt(page);
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('#checkSavedCopy')]);
   await chooser.setFiles({ name: pickName, mimeType: 'application/json', buffer: Buffer.from(contents) });
   await page.locator('#checkSavedCopy').waitFor({ state: 'hidden' });
@@ -205,12 +208,14 @@ async function main() {
       assert(!(await page.locator('#saveReceipt').isVisible()));
       assert((await page.evaluate(() => App.liveTip.fileInfo())).includes(before));
       await download(page);
+      await openReceipt(page);
       await page.click('#closeSaveReceipt');
       assert(!(await page.locator('#saveReceipt').isVisible()));
     }));
 
     await test('phone receipt has at most two rows and 44 px buttons', () => withPage(async page => {
       await download(page);
+      await openReceipt(page);
       const size = await page.locator('#saveReceipt').evaluate(strip => {
         const message = strip.querySelector('[role="status"]');
         const style = getComputedStyle(strip);
@@ -222,11 +227,16 @@ async function main() {
         return {
           width: document.documentElement.scrollWidth, textHeight: message.getBoundingClientRect().height,
           lineHeight, rowsHeight: strip.getBoundingClientRect().height,
+          headerControls: [...document.querySelectorAll('.actions button')]
+            .filter(button => button.getClientRects().length)
+            .map(button => ({ id: button.id, right: button.getBoundingClientRect().right })),
           oldLimit: lineHeight + 54, twoRowLimit: lineHeight + actionMinHeight + verticalSpace,
           buttons: actions.map(button => button.getBoundingClientRect().toJSON())
         };
       });
-      assert(size.width <= 390);
+      const rightmost = size.headerControls.reduce((a, b) => a.right >= b.right ? a : b);
+      assert(size.width <= 390 && rightmost.right <= 390,
+        `390px viewport: document is ${size.width}px wide and #${rightmost.id} ends at x=${rightmost.right}`);
       assert(size.textHeight <= size.lineHeight + 1);
       assert(size.rowsHeight <= size.twoRowLimit,
         `390px viewport: receipt is ${size.rowsHeight}px tall (computed limit ${size.twoRowLimit}px, old limit ${size.oldLimit}px)`);
@@ -242,6 +252,7 @@ async function main() {
         window.showSaveFilePicker = async () => { throw new DOMException('', 'AbortError'); };
       });
       await uiSave(page);
+      await openReceipt(page);
       await page.waitForFunction(() => /Save as was cancelled/.test(document.getElementById('saveReceiptText').textContent));
       assert.deepEqual(await pending(page), [true, 1]);
       assert(!(await page.locator('#checkSavedCopy').isVisible()));
@@ -278,6 +289,7 @@ async function main() {
       await page.evaluate(() => {
         File.prototype.text = () => new Promise(resolve => { window.__finishRead = resolve; });
       });
+      await openReceipt(page);
       const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('#checkSavedCopy')]);
       await chooser.setFiles({ name: pickName, mimeType: 'application/json', buffer: Buffer.from(saved) });
       await page.waitForFunction(() => App.saveReceipt._held());

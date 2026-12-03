@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app.js'] = '1.77.21';
+(this.AwanaVersions = this.AwanaVersions || {})['app.js'] = '1.77.22';
 (function () {
   // BEGIN PLAYTEST
   const playtest = window.Playtest;
@@ -566,7 +566,6 @@
       return text + (expected.ok ? ' · ' + expected.year : '') + ' · ' + receipt.unsaved + ' unsaved';
     };
     const render = () => {
-      if (strip.hidden) return;
       const line = receipt.result ? receipt.result.text + ' · ' + receipt.unsaved + ' unsaved' : firstLine();
       if (message.textContent !== line) message.textContent = line;
       const isDownload = receipt.note.dest === 'download';
@@ -574,21 +573,29 @@
       check.hidden = !isDownload || !!receipt.result;
       again.hidden = !receipt.result?.failed;
     };
+    // N-receipt: the receipt is a panel opened from the check-mark icon beside Save. The icon stays until the next save or clear; closing only hides the panel.
+    const icon = $('saveReceiptBtn');
+    const setOpen = open => { strip.hidden = !open; icon.setAttribute('aria-expanded', open ? 'true' : 'false'); };
     const hide = () => {
       clearTimeout(timer);
       picking = null;
       input.value = '';
-      strip.hidden = true;
+      setOpen(false);
       check.disabled = false;
     };
     const dismiss = () => {
       const restoreFocus = strip.contains(document.activeElement);
       hide();
-      if (restoreFocus) $('btnSeasonSave').focus();
+      if (restoreFocus) icon.focus();
     };
+    icon.addEventListener('click', () => {
+      if (!strip.hidden) { dismiss(); return; }
+      setOpen(true); render();
+    });
     App.saveReceipt = {
       clear() {
         hide();
+        icon.hidden = true;
         receipt = null;
         message.textContent = message.title = '';
       },
@@ -596,7 +603,7 @@
         hide();
         const confirmed = !note.cancelled && ['handle', 'drive', 'playtest-local', 'playtest-drive'].includes(note.dest);
         receipt = { note, expected, at, unsaved, driveCopy, confirmed };
-        strip.hidden = false;
+        icon.hidden = false;
         render();
         if (confirmed) timer = setTimeout(dismiss, 60000);
       },

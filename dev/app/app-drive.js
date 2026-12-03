@@ -296,14 +296,19 @@
     let said = 'Saved. Someone else had saved this file since you opened it, so their changes were merged with yours.';
     if (merged.counts) said += ' Added ' + merged.counts.Added + ', changed ' + merged.counts.Changed + ', ' + merged.counts.Review + ' to review' + (merged.decided ? ', ' + merged.decided + ' decided by you' : '') + '.';
     if (merged.conflicts.length) said += '\n\n' + merged.conflicts.length + ' of your changes clashed with theirs and were NOT kept (what was already saved stayed):\n' + dropped(merged.conflicts);
+    let reported = false;
     if (!editedSince()) {       // show everything the file now holds, and start from it: otherwise the next save would build on a copy that lacks the others' changes
-      App.openSeason(body, { refresh: true });
+      App.openSeason(body, { refresh: true, onHistoryShortened(message) {
+        if (reported) App.flash(message, 'warn'); // An older file may wait for date repairs before opening.
+        else said += '\n\n' + message;
+      } });
       if (App.seasonSource && App.seasonSource.text === body) { c.season = App.season; c.year = App.season.year; c.base = Season.snapshot(Season.fromJson(body)); c.remerge = false; }
     } else {
       // This screen still lacks what was merged in. What was sent becomes the base, so the next save brings the others' changes in first and replays only the edits made since (R7).
       c.base = Season.snapshot(Season.fromJson(text)); c.remerge = true;
       said += '\n\nYou changed something while it was saving, so this screen was not refreshed. Your changes are safe; the next save brings in the others\' changes first.';
     }
+    reported = true;
     if (merged.conflicts.length) App.ask.alert(said, { title: 'Google Drive' }); else App.flash(said, 'info');      // an automatic save never blocks a phone with an alert unless something of yours was dropped
     return up;
   }

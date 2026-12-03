@@ -127,7 +127,7 @@ const kids = p => p.evaluate(() => Object.keys(App.season.roster.people).slice(0
     theirs.attendance = theirs.attendance || {}; theirs.attendance['2026-10-28'] = theirs.attendance['2026-10-28'] || {}; theirs.attendance['2026-10-28'][k[2]] = { a: 1, x: 1 }; d.rev('F1', JSON.stringify(theirs));
     await mark(p, '2026-10-28', k[0], 'h'); await save(p); await p.waitForSelector('#mergeDlg[open]'); assert.strictEqual(JSON.parse(d.text('F1')).attendance['2026-10-28'][k[0]], undefined, 'nothing is written to Drive before the screen is accepted');
     const shown = await p.$eval('#mergeDlg', e => e.textContent); assert(/Someone else saved this file on Google Drive/.test(shown) && /Save to Drive/.test(shown) && /Added \d+/.test(shown), shown.slice(0, 200));
-    await applyMerge(p); await p.waitForSelector('#saveReceipt');
+    await applyMerge(p); await p.waitForSelector('#saveReceiptBtn:not([hidden])');
     const file = JSON.parse(d.text('F1')); assert.strictEqual(file.attendance['2026-10-28'][k[0]].h, 1, 'ours'); assert.deepStrictEqual(file.attendance['2026-10-28'][k[2]], { a: 1, x: 1 }, 'theirs');
     assert(/^Merged/.test(file.history.at(-1).label), file.history.at(-1).label);
     assert.match(await p.textContent('#saveReceiptText'), /Saved to Google Drive.*one file updated.*others’ changes merged.*0 unsaved/);
@@ -153,9 +153,11 @@ const kids = p => p.evaluate(() => Object.keys(App.season.roster.people).slice(0
       assert.strictEqual(await p.evaluate(() => window.__dlgOpenAtPick.length), picksBefore + 1);
       assert(!(await p.isVisible('#saveReceipt')));
       await p.click('#ask [data-ask="close"]');
+      if (await p.isHidden('#saveReceipt')) await p.click('#saveReceiptBtn');
       await p.waitForSelector('#checkSavedCopy');
       assert.match(await p.textContent('#saveReceiptText'), /Not saved to Google Drive.*Drive refused the folder/);
       assert.strictEqual(JSON.parse(bytes).attendance['2026-10-28'][id].h, 1);
+      if (await p.isHidden('#saveReceipt')) await p.click('#saveReceiptBtn');
       const [chooser] = await Promise.all([p.waitForEvent('filechooser'), p.click('#checkSavedCopy')]);
       await chooser.setFiles({ name: 'TEST-copy.json', mimeType: 'application/json', buffer: bytes });
       await p.waitForFunction(() => /Same count as the save/.test(document.getElementById('saveReceiptText').textContent));

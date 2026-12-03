@@ -36,8 +36,10 @@ Follow the existing vanilla JavaScript style: two-space indentation, semicolons,
 
 ## Model Selection
 
-- **Codex, implementation:** GPT Sol at Low effort writes all code, including complex code. Use it for routine edits, test fixes, and mechanical changes alike.
-- **Codex, support:** GPT Astra at Medium effort does not write feature code. Use it for two things only: planning a change before Sol starts (a short plan with line ranges and test cases), and diagnosing and fixing regressions that Sol's changes cause.
+These are the exact `codex exec -m` values; `gpt-6-astra` and `gpt-6.1-astra` are not available on the ChatGPT account.
+
+- **Codex, implementation:** gpt-6.2-sol (GPT Sol) at Medium effort writes all code, including complex code. Use it for routine edits, test fixes, and mechanical changes alike.
+- **Codex, support:** gpt-6.2-astra (GPT Astra) at High effort does not write feature code. Use it for two things only: planning a change before Sol starts (a short plan with line ranges and test cases), and diagnosing and fixing regressions that Sol's changes cause.
 - **Claude Sonnet:** most management tasks, including planning coordination, handoff updates, and task specs.
 - **Claude Haiku:** documentation tasks.
 - **Claude Opus:** large-scale review (cross-branch, data safety, security, and release review) and UX/UI recommendations.

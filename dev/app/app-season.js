@@ -28,10 +28,22 @@
   // Take the current state as the starting point without logging it or marking anything unsaved (opening a file, refreshing from the export).
   function rebase() { syncData(); snap = season ? Season.snapshot(season) : null; }
   function clearReceipt() { fileGeneration++; App.closeCoverPacket?.('file'); App.saveReceipt.clear(); }
-  function setSeason(s, opts) { if (!opts?.refresh) { clearReceipt(); clearMyClass('file'); } seq++; season = s; App.season = s; draftTab = ''; draftStarted = null; pendingEdits = []; dirty = false; edits = 0; unsavedSince = null; savedAt = null; undo.length = redo.length = 0; App.loadData(s, opts); rebase();
+  function setSeason(s, opts) {
+    const beforeRefresh = opts?.refresh ? snap : null;
+    if (!opts?.refresh) { clearReceipt(); clearMyClass('file'); undo.length = redo.length = 0; }
+    closeUndoList();
+    seq++; season = s; App.season = s; draftTab = ''; draftStarted = null; pendingEdits = []; dirty = false; edits = 0; unsavedSince = null; savedAt = null;
+    App.loadData(s, opts); rebase();
+    const shortened = beforeRefresh && Season.trimHistory(beforeRefresh, snap, undo, redo);
     // An export opened earlier this session is applied AFTER the opened file is the starting point, so the import is its own History entry against that file (R17), never absorbed or logged against the previous file.
     if (App.pendingReapply) { const re = App.pendingReapply; App.pendingReapply = null; App.reapplyExport(re.text, re.name); }
-    status(); App.refresh(); }
+    status(); updateUndo(); App.refresh();
+    if (shortened) {
+      const message = 'Undo and Redo history was shortened because Google Drive changed data covered by some steps.';
+      if (opts.onHistoryShortened) opts.onHistoryShortened(message);
+      else App.flash(message, 'warn');
+    }
+  }
   // The merge screen (app-merge.js): the open file brought up to date with what is on screen, and the merged file put in its place as an unsaved change (the roster is reloaded from it, no Planning Center review).
   App.mergeIn = { current: () => { syncData(); return season; }, apply: s => { setSeason(s, { noImport: true }); markEdit('Merged data files'); status(); App.updateStatus(); App.refresh(); } };
   // BEGIN PLAYTEST
@@ -151,6 +163,7 @@
     const wait = 'Apply or discard the changes on this tab first';
     b.title = draftTab ? wait : undo.length ? 'Undo: ' + say(undo[undo.length - 1]) : 'Nothing to undo' + (season ? '' : ' (undo starts once there is a data file)');
     r.title = draftTab ? wait : redo.length ? 'Redo: ' + say(redo[redo.length - 1]) : 'Nothing to redo';
+    $('btnUndoList').disabled = !undo.length || !!draftTab;      // N107: the list beside Undo follows the stack
   }
   // Undo or redo one edit: the opposite changes are applied to the data, the roster and calendar are rebuilt from it, and the step is logged in History like any edit.
   function undoStep(from, to, reverse) {
@@ -165,6 +178,28 @@
   }
   $('btnUndo').addEventListener('click', () => undoStep(undo, redo, true));
   $('btnRedo').addEventListener('click', () => undoStep(redo, undo, false));
+  // N107: the list beside Undo shows the last 10 steps, newest first; picking step k undoes k steps (one History entry each, as Undo does).
+  const undoBtn = $('btnUndoList'), undoMenu = $('undoMenu');
+  const closeUndoList = () => { undoMenu.hidden = true; undoBtn.setAttribute('aria-expanded', 'false'); };
+  undoBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    if (!undoMenu.hidden) return closeUndoList();
+    if (!undo.length || draftTab) return;
+    undoMenu.innerHTML = undo.slice(-10).reverse().map((c, i) => '<button type="button" role="menuitem" data-undo-steps="' + (i + 1) + '">' + (i + 1) + '. ' + esc(say(c)) + '</button>').join('');
+    const r = undoBtn.getBoundingClientRect();
+    undoMenu.hidden = false;
+    undoMenu.style.left = Math.max(8, Math.min(innerWidth - undoMenu.offsetWidth - 8, r.left)) + 'px';
+    undoMenu.style.top = (r.bottom + 4) + 'px';
+    undoBtn.setAttribute('aria-expanded', 'true');
+  });
+  undoMenu.addEventListener('click', e => {
+    const b = e.target.closest('[data-undo-steps]'); if (!b) return;
+    closeUndoList();
+    const n = Number(b.dataset.undoSteps);
+    for (let i = 0; i < n && undo.length; i++) undoStep(undo, redo, true);
+  });
+  document.addEventListener('click', e => { if (!undoMenu.hidden && !e.target.closest('#undoMenu, #btnUndoList')) closeUndoList(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !undoMenu.hidden) closeUndoList(); });
   document.addEventListener('keydown', e => {
     if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
     const t = document.activeElement, typing = t && ((t.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|reset|file|date|color|range)$/.test(t.type)) || t.tagName === 'TEXTAREA' || t.isContentEditable);
@@ -199,7 +234,22 @@
     const list = [...shown];
     const held = draftTab ? draftChanges().length : 0;
     if (held) list.push({ label: DRAFT_TABS[draftTab] + ' · ' + held + (held === 1 ? ' change held' : ' changes held') + ' (apply or discard)', time: draftStarted });
-    return list.reverse();
+    // N108: say what changed (child or adult, date and mark, as History words it), in the order made.
+    return list.map(e => ({ ...e, detail: detailOf(e.changes, e.direction) }));
+  }
+  // N108: the changes in one entry in History words, most of them shown; a long batch says how many more.
+  function detailOf(changes, direction) {
+    if (!changes || !changes.length) return '';
+    const parts = changes.flatMap(change => {
+      const { p, o, n } = direction === -1 ? { p: change.p, o: change.n, n: change.o } : change;
+      // The first mark on a date is stored as a whole night. Describe each person's marks.
+      if (p[0] === 'attendance' && p.length === 2) {
+        return Object.keys(n || o).map(id => Season.describe({ p: p.concat(id), o: o?.[id], n: n?.[id] }, nameOf));
+      }
+      return Season.describe({ p, o, n }, nameOf);
+    });
+    const shown = parts.slice(0, 3);
+    return shown.join('; ') + (parts.length > 3 ? '; and ' + (parts.length - 3) + ' more' : '');
   }
   function renderUnsavedSummary(summary) {
     const el = $('unsavedDetails');
@@ -208,10 +258,12 @@
       summary.map(e => {
         const changes = e.changes || [];
         const handbooks = changes.length && changes.every(c => c.p[0] === 'handbooks') ? new Set(changes.map(c => c.p[1])).size : 0;
-        return '<li>' + esc(e.label) + (handbooks > 1 ? ', ' + handbooks + ' children' : '') + '</li>';
+        return '<li>' + esc(e.label) + (handbooks > 1 ? ', ' + handbooks + ' children' : '') + (e.detail ? '<br><small>' + esc(e.detail) + '</small>' : '') + '</li>';
       }).join('') + '</ol>' : '<p>No pending data edits to list. Save to keep the updated History.</p>';
   }
-  $('btnUnsavedEdits').addEventListener('click', () => {
+  // N109: the one unsaved indicator is the orange pill (#seasonStatus); it is a button only while there are unsaved edits.
+  $('seasonStatus').addEventListener('click', () => {
+    if (!dirty) return;
     renderUnsavedSummary(unsavedSummary());
     $('unsavedDialog').showModal();
     status();
@@ -225,13 +277,10 @@
     const n = unsavedCount = summary.length;
     App.saveReceipt.update(n);
     const words = n ? n + ' unsaved edit' + (n === 1 ? '' : 's') : 'unsaved changes';
-    const indicator = $('btnUnsavedEdits');
-    indicator.hidden = !dirty;
-    indicator.setAttribute('aria-label', 'Show ' + words);
-    $('unsavedCount').textContent = n || '';
     if ($('unsavedDialog').open) renderUnsavedSummary(summary);
     const tail = dirty ? ' · ' + words + (savedAt ? ', download started ' + hhmm(savedAt) : ', not downloaded yet') : (savedAt ? ' · download started ' + hhmm(savedAt) : '');
     // Short in the bar ("18 unsaved edits"); the whole line, with the file and the last download, is the tooltip. A clean file just says "saved".
+    el.disabled = !dirty; el.setAttribute('aria-label', dirty ? 'Show ' + words : '');
     el.textContent = !season ? base + (dirty ? ' \u00b7 not saved' : '') : dirty ? words : (savedAt ? 'saved ' + hhmm(savedAt) : base);      // with no data file the bar says so (and that what was loaded is not saved), not "1 unsaved edit"
     el.className = 'status' + (dirty ? ' dirty' : '') + (overdue() ? ' nudge' : ''); el.title = base + tail + (overdue() ? ' (press Download data file)' : '');
     const dl = $('btnSeasonSave'); if (dl) { dl.classList.toggle('unsaved', !!dirty); dl.title = dirty ? 'Unsaved changes: press to save' : ''; if (dirty) dl.setAttribute('aria-label', dl.textContent.trim() + ', ' + words); else dl.removeAttribute('aria-label'); }
@@ -337,7 +386,7 @@
     });
   };
   function openParsed(s, fixed, opts) {
-    setSeason(s, opts?.refresh ? { refresh: true } : undefined); App.seasonSource = { season: s, text: openingText }; if (App.applyStartTab && !(opts?.refresh && App.isCoverPacketOpen?.())) App.applyStartTab();
+    setSeason(s, opts?.refresh ? opts : undefined); App.seasonSource = { season: s, text: openingText }; if (App.applyStartTab && !(opts?.refresh && App.isCoverPacketOpen?.())) App.applyStartTab();
     if (fixed) { markEdit('Corrected file dates'); status(); App.updateStatus(); }                // the repaired copy is not on disk yet
     // An older season-only file has no roster, colors or calendar of its own; say so instead of leaving empty tabs unexplained.
     if (!(opts?.refresh && App.hasCoverPacket?.()) && !Object.keys(season.roster.people).length && !(App.master && App.master.people.length)) App.ask.alert('This is an older season-only data file: it holds attendance, games and awards, but no roster, color teams, calendar or rotation.\n\nOpen your newest awana-…-yyyymmdd-hhmmss.json instead (it has everything), or add a Planning Center export now to supply the roster.');

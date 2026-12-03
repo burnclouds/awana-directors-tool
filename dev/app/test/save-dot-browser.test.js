@@ -41,9 +41,9 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ok   
   });
   await test('on a phone one edit says "1 unsaved edit" in readable words, inside the screen', async () => {
     const { p, ctx } = await openPhone(); await p.evaluate(() => { const id = Object.keys(App.season.roster.people)[0]; Season.setMark(App.season, '2026-10-28', id, 'h', 1); App.commitScope(() => App.changed()); }); await p.waitForTimeout(150);
-    const c = await p.evaluate(() => { const b = document.getElementById('btnUnsavedEdits'), r = b.getBoundingClientRect(); return { text: b.textContent, label: b.getAttribute('aria-label') || '', left: r.left, right: r.right, chip: getComputedStyle(document.getElementById('seasonStatus')).display }; });
-    assert(/●\s*1/.test(c.text), 'dot and number on the summary button: ' + c.text); assert(/1 unsaved edit/.test(c.label), 'the name says it in words: ' + c.label); assert.strictEqual(c.chip, 'none', 'no separate chip'); assert(c.left >= 0 && c.right <= 390, JSON.stringify(c));
-    await p.click('#btnUnsavedEdits');
+    const c = await p.evaluate(() => { const b = document.getElementById('seasonStatus'), r = b.getBoundingClientRect(); return { text: b.textContent, label: b.getAttribute('aria-label') || '', left: r.left, right: r.right, chip: getComputedStyle(document.getElementById('seasonStatus')).display }; });
+    assert(/^1 unsaved edit$/.test(c.text), 'the one pill says the count in words (N109, no dot): ' + c.text); assert(/1 unsaved edit/.test(c.label), 'the name says it in words: ' + c.label); assert.notStrictEqual(c.chip, 'none', 'the pill shows on a phone'); assert(c.left >= 0 && c.right <= 390, JSON.stringify(c));
+    await p.click('#seasonStatus');
     assert(await p.locator('#unsavedDialog').isVisible());
     await ctx.close();
   });
@@ -57,15 +57,20 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ok   
       return App.season.history.slice(-2).reverse().map(e => e.label);
     });
     const rows = () => p.locator('#unsavedDetails li').allTextContents();
-    const openSummary = () => p.click('#btnUnsavedEdits');
+    const openSummary = () => p.click('#seasonStatus');
     const closeSummary = () => p.locator('#unsavedDialog').getByRole('button', { name: 'Close' }).click();
     await openSummary();
-    assert.deepStrictEqual(await rows(), labels);
+    // N108: each row starts with its History label and says what changed; rows are in the order made (oldest first)
+    const got = await rows(), made = labels.slice().reverse();
+    assert.strictEqual(got.length, made.length, JSON.stringify(got));
+    made.forEach((l, i) => assert(got[i].startsWith(l), 'row ' + i + ': ' + got[i]));
     assert.match(await p.textContent('#unsavedDetails'), /First unsaved edit at \d\d:\d\d/);
     await closeSummary();
     await p.click('#btnUndo');
     await openSummary();
-    assert.deepStrictEqual(await rows(), [labels[1]]);
+    const after = await rows();
+    assert.strictEqual(after.length, 1, JSON.stringify(after));
+    assert(after[0].startsWith(labels[1]), after[0]);
     await closeSummary();
     await p.evaluate(() => {
       App.showTab('roster');
@@ -73,16 +78,17 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ok   
       App.touch();
     });
     await openSummary();
-    const held = await rows();
-    assert.match(held[0], /^Roster · \d+ change[s]? held \(apply or discard\)$/);
-    assert.strictEqual(held[1], labels[1]);
+    const held = await rows();      // N108: made edits first (order made), the held draft last
+    assert(held[0].startsWith(labels[1]), held[0]);
+    assert.match(held[1], /^Roster · \d+ change[s]? held \(apply or discard\)$/);
     await closeSummary();
     await p.click('#btnDraftApply');
     await openSummary();
-    assert.match((await rows())[0], /^Roster:/);
+    const applied = await rows();
+    assert(applied.some(r => /^Roster:/.test(r)), JSON.stringify(applied));
     await closeSummary();
     await p.evaluate(async () => { App.download = async () => true; await App.saveNow({ auto: true }); });
-    assert(!(await p.locator('#btnUnsavedEdits').isVisible()));
+    assert(!(await p.locator('#seasonStatus').isVisible()));
     await ctx.close();
   });
   await test('edits and Undo during a save remain in the summary after the save finishes', async () => {
@@ -100,9 +106,45 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ok   
       await save;
       return App.season.history.slice(-2).reverse().map(e => e.label);
     });
-    await p.click('#btnUnsavedEdits');
-    assert.deepStrictEqual(await p.locator('#unsavedDetails li').allTextContents(), labels);
+    await p.click('#seasonStatus');
+    const got2 = await p.locator('#unsavedDetails li').allTextContents(), made2 = labels.slice().reverse();
+    assert.strictEqual(got2.length, made2.length, JSON.stringify(got2));
+    made2.forEach((l, i) => assert(got2[i].startsWith(l), 'row ' + i + ': ' + got2[i]));
     assert.match(labels[1], /^Undo:/);
+    await ctx.close();
+  });
+  await test('attendance details show each TEST person, date, mark and direction in edit order', async () => {
+    const { p, ctx } = await open();
+    const [adult, child] = await p.evaluate(() => {
+      const date = '2026-10-27';
+      if (App.season.attendance[date]) throw new Error('TEST date must start empty');
+      const active = App.master.people.filter(Model.isActive);
+      const people = [active.find(Model.isVolunteer), active.find(Model.isClubber)];
+      App.showTab('todo');
+      people.forEach((person, i) => {
+        Season.setMark(App.season, date, person[Model.X.ID], i ? 'h' : 'a', 1);
+        App.touch();
+      });
+      return people.map(Model.fullName);
+    });
+    const summary = () => p.locator('#unsavedDetails li').evaluateAll(rows =>
+      rows.map(row => [row.firstChild.textContent, row.querySelector('small')?.textContent]));
+    const close = () => p.locator('#unsavedDialog').getByRole('button', { name: 'Close' }).click();
+    await p.click('#seasonStatus');
+    assert.deepStrictEqual(await summary(), [
+      ['Attendance 10/27', adult + ' · Present: marked'],
+      ['Attendance 10/27', child + ' · Handbook: marked']
+    ]);
+    await close();
+    await p.evaluate(async () => { App.download = async () => true; await App.saveNow({ auto: true }); });
+    await p.click('#btnUndo');
+    await p.click('#btnUndo');
+    await p.click('#seasonStatus');
+    assert.deepStrictEqual(await summary(), [
+      ['Undo: Attendance 10/27', child + ' · Handbook: cleared'],
+      ['Undo: Attendance 10/27', adult + ' · Present: cleared']
+    ]);
+    await close();
     await ctx.close();
   });
   await test('Download stays fully on screen with the words showing, and nothing scrolls sideways', async () => {

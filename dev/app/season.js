@@ -1647,16 +1647,37 @@
   // (a section the season does not hold yet, like the ones that are left out of the file while empty, snapshots as empty)
   const snapshot = s => { const o = {}; SECTIONS.forEach(k => { o[k] = clone(s[k] === undefined ? {} : s[k]); }); return o; };
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  function diffInto(a, b, p, out) {
-    if (p.length === 2 && p[0] === 'config' && p[1] === 'uuidSecret') return; // file identity stays out of History and merges
+  function diffInto(a, b, p, out, includeMetadata) {
+    if (!includeMetadata && p.length === 2 && p[0] === 'config' && p[1] === 'uuidSecret') return; // file identity stays out of History and merges
     // A person's UUID is derived from the roster key and the file secret, so it is identity, not history: undo and redo bring the same UUID back on open.
-    if (p.length === 4 && p[0] === 'roster' && p[1] === 'people' && p[3] === 'uuid') return;
-    if (isObj(a) && isObj(b)) { [...new Set(Object.keys(a).concat(Object.keys(b)))].sort().forEach(k => diffInto(a[k], b[k], p.concat(k), out)); return; }
-    if (same(a, b) || p[p.length - 1] === 'x_LastSeen') return;      // x_LastSeen is a stamp every export refresh rewrites, not an edit
+    if (!includeMetadata && p.length === 4 && p[0] === 'roster' && p[1] === 'people' && p[3] === 'uuid') return;
+    if (isObj(a) && isObj(b)) { [...new Set(Object.keys(a).concat(Object.keys(b)))].sort().forEach(k => diffInto(a[k], b[k], p.concat(k), out, includeMetadata)); return; }
+    if (same(a, b) || (!includeMetadata && p[p.length - 1] === 'x_LastSeen')) return;      // x_LastSeen is a stamp every export refresh rewrites, not an edit
+    if (includeMetadata && Array.isArray(a) && Array.isArray(b) && same(sortKeys(a), sortKeys(b))) return;
     const c = { p }; if (a !== undefined) c.o = clone(a); if (b !== undefined) c.n = clone(b);
     out.push(c);
   }
-  function diff(before, after) { const out = [], held = v => (v === undefined ? {} : v); SECTIONS.forEach(k => diffInto(held(before[k]), held(after[k]), [k], out)); return out; }      // a section the file leaves out while it is empty counts as empty, on either side
+  function diff(before, after, includeMetadata) { const out = [], held = v => (v === undefined ? {} : v); SECTIONS.forEach(k => diffInto(held(before[k]), held(after[k]), [k], out, includeMetadata)); return out; }      // a section the file leaves out while it is empty counts as empty, on either side
+  // History steps overwrite their paths. A change above or below one of those paths is unsafe to replay.
+  function trimHistory(before, after, ...stacks) {
+    const paths = diff(before, after, true).map(c => c.p);
+    if (!paths.length) return false;
+    const overlaps = (a, b) => {
+      const shorter = a.length <= b.length ? a : b, longer = shorter === a ? b : a;
+      return shorter.every((key, i) => key === longer[i]);
+    };
+    let shortened = false;
+    for (const stack of stacks) {
+      // Both stacks are read from the end. Replaying retained steps leaves the changed paths alone.
+      for (let i = stack.length - 1; i >= 0; i--) {
+        if (!stack[i].some(c => paths.some(p => overlaps(c.p, p)))) continue;
+        stack.splice(0, i + 1);
+        shortened = true;
+        break;
+      }
+    }
+    return shortened;
+  }
   function setPath(state, p, has, v) {
     if (p.includes('__proto__')) return;      // never write through the prototype
     let o = state;
@@ -1888,7 +1909,7 @@
   const api = { SECTIONS, KNOWN_TOP, nightStatus, volunteerNights, volunteerExpected, addAbsence, clearAbsenceNights, clearAbsence, absenceList, FLAG_LEVELS, FLAG_NO_KID, shiftDates, freshenFake, FORMAT, VERSION, fileName, MARKS, QUARTERS, TEAMS, blank, toJson, fromJson, isRealDate, badDates, guessDate, dateClashes, fixDates, newSeason, turnoutCounts, addPastYear, addEarlierYear, seasonStart, sectionsThisSeason, defaultYear, setMark, hasNight, heldNights, newest, totals, classificationRecords, recordedNightActivity, isQuarterNight, blueJewelRequirements, blueJewels,
     booksStarted, toHandOut, jewelWaitsForWing, addFlagReply, orphanHandbook, setHandbook, noDateBookKids, oddballs, fixOddball, readableCopy, setFlagReply, removeFlagReply, teamOrder, setTeamOrder, DEFAULT_TEAM_ORDER, YEAR_BOOK_GROUPS, SPARKS_BOOKS, usesYearBook, bookGroup, hasProgress, yearBook, setYearBook, setBookOrder, setSparksBooks, setCubbiesDetail, bookOrder, sheetsOf, progressTabBooks, movesOf, setTeamMove, removeTeamMove, setNightTeam, teamOn, quarterColor, teamResolver, setGame, teamPoints, kidGamePoints, colorHistory, teamStory, standings, addAward, removeAward, announce, setAnnounced, pendingAwards, slidePending, awardLedger, earnedAwards, isEndOfYear, assumedGiven, clearAssumedGiven, awardsOf, setGiven, waitingToGive, parseHandbook, bookCode, handbookParts, formatHandbook, setHandbook, bookKey, tidyHandbookCodes, handbookCounts,
     setProgress, addExtraSheet, blueWingPlan, sparkJewels, heldGems, grantBlue, dropBlue, isAnnNoDate, setAnnNoDate, noDateSigns, isSignNoDate, signShown, signsShown, unsignedIn, markSignsNoDate, baseAward, jewelName, awardLabel, childBook, sparksCurrent, receivedOf, receivedShown, isReceivedNoDate, setReceived, completedBlocks, finishedBooks, bookStatus, bookTabStatus, completionAwards, setBookDone, reviewsDoneBefore, setReviewsDone, suggestedAwards, firstNight, pastYearAwards, markPastYearsGiven, counted,
-    normDriveDirs, isGivenNoDate, givenShown, isHeld, setHold, addFlag, setFlagNote, clearFlag, setFlagHidden, isFlagHidden, todoNotes, notAnAward, NOT_AWARDS, upgradeNotAwards, setBugStatus, addBugReply, removeBugReply, bugThread, bugStatusOf, BUG_STATUS, BUG_BY, noteList, bugList, flagList, flagsOf, flagsAt, flagsAtPlace, renameAward, snapshot, diff, merge3, applyChanges, record, labelOf, at, replayDiff, reconcile, tag, restoreTo, compare, kindOf, describe, MERGE_MINUTES };
+    normDriveDirs, isGivenNoDate, givenShown, isHeld, setHold, addFlag, setFlagNote, clearFlag, setFlagHidden, isFlagHidden, todoNotes, notAnAward, NOT_AWARDS, upgradeNotAwards, setBugStatus, addBugReply, removeBugReply, bugThread, bugStatusOf, BUG_STATUS, BUG_BY, noteList, bugList, flagList, flagsOf, flagsAt, flagsAtPlace, renameAward, snapshot, diff, trimHistory, merge3, applyChanges, record, labelOf, at, replayDiff, reconcile, tag, restoreTo, compare, kindOf, describe, MERGE_MINUTES };
   api.graceDates = graceDates;
   if (typeof module !== 'undefined') module.exports = api; else root.Season = api;
 })(this);

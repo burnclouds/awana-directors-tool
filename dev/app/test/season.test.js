@@ -280,6 +280,51 @@ test('a new season keeps the config and the award lists but empties every record
 });
 
 // ---------- history: change log inside the season file, view any version, compare any two ----------
+test('Drive refresh drops a whole-night Undo that would erase a remote sibling mark', () => {
+  const ours = S.blank('2026-27'), date = '2026-09-09', base = S.snapshot(ours);
+  const theirs = S.fromJson(S.toJson(ours));
+  S.setMark(ours, date, 'TEST-local', 'a', 1);
+  const firstMark = S.diff(base, ours), beforeHandbook = S.snapshot(ours);
+  S.setMark(ours, date, 'TEST-local', 'h', 1);
+  const undo = [firstMark, S.diff(beforeHandbook, ours)];
+  S.setMark(theirs, date, 'TEST-remote', 'p', 1);
+  const merged = S.merge3(base, ours, theirs);
+  assert.deepStrictEqual(merged.conflicts, []);
+  assert(S.trimHistory(ours, merged.season, undo));
+  assert.equal(undo.length, 1);
+  S.applyChanges(merged.season, undo[0], true);
+  assert.deepStrictEqual(merged.season.attendance[date], { 'TEST-local': { a: 1 }, 'TEST-remote': { p: 1 } });
+  S.applyChanges(merged.season, undo[0], false);
+  assert.deepStrictEqual(merged.season.attendance[date], { 'TEST-local': { a: 1, h: 1 }, 'TEST-remote': { p: 1 } });
+});
+
+test('a same-field Drive conflict cuts each stack at the first overlapping step', () => {
+  const ours = S.blank('2026-27');
+  ours.config.clubTitle = 'TEST base';
+  const base = S.snapshot(ours), theirs = S.fromJson(S.toJson(ours));
+  theirs.config.clubTitle = 'TEST Drive';
+  const edit = (key, value) => {
+    const before = S.snapshot(ours);
+    ours.config[key] = value;
+    return S.diff(before, ours);
+  };
+  const older = edit('TEST older', true), local = edit('clubTitle', 'TEST local'), safeUndo = edit('TEST keep Undo', true);
+  const safeRedo = edit('TEST keep Redo', true), future = edit('clubTitle', 'TEST future'), later = edit('TEST later', true);
+  const undo = [older, local, safeUndo], redo = [later, future, safeRedo];
+  redo.forEach(step => S.applyChanges(ours, step, true));
+  assert(!S.trimHistory(ours, S.fromJson(S.toJson(ours)), undo, redo), 'identical data keeps both stacks');
+  assert.equal(undo.length, 3);
+  assert.equal(redo.length, 3);
+  const merged = S.merge3(base, ours, theirs);
+  assert.equal(merged.conflicts.length, 1);
+  assert(S.trimHistory(ours, merged.season, undo, redo));
+  assert.deepStrictEqual(undo, [safeUndo]);
+  assert.deepStrictEqual(redo, [safeRedo]);
+  S.applyChanges(merged.season, redo[0], false);
+  S.applyChanges(merged.season, undo[0], true);
+  assert.equal(merged.season.config.clubTitle, 'TEST Drive');
+});
+
 const clone = o => JSON.parse(JSON.stringify(o));
 const T0 = Date.parse('2026-10-28T19:00:00Z'), min = n => new Date(T0 + n * 60000).toISOString();
 // edit(s, fn, minutesLater) runs fn on the season and records it the way the app does

@@ -10,6 +10,7 @@ Use one handoff file in `handoff/` per task. Name it `<ID>-<YYYY-MM-DD>.md` usin
 | [N68 Pace thresholds](handoff/N68-2026-11-28.md) | `playtest` / `n-backlog-integration` | First review 2026-11-30: keep thresholds; owner decision pending; review again mid-year | active |
 | [T4 PLAYTEST-block classification](handoff/T4-2026-11-30.md) | `playtest` / `n-backlog-integration` | Approved 2026-11-30: all blocks are channel safety; restore block rewritten and tested; not committed | active |
 | [N70 Shareable bug location code](handoff/N70-2026-11-28.md) | `playtest` / `n-backlog-integration` | Deferred for planning | paused |
+| [N106-N109 Attendance volunteers, undo list, unsaved pill](handoff/N106-N109-2026-12-03.md) | `playtest` / `n-backlog-integration` | Corrections 1–5 implemented in working tree; browser verification pending | active |
 | [N71 Planning Center roster updates](handoff/N71-2026-11-28.md) | `playtest` / `n-backlog-integration` | Planned | active |
 | [N72 Planning Center Check-Ins and sign-offs](handoff/N72-2026-11-28.md) | `playtest` / `n-backlog-integration` | Planned | active |
 | [N74 Explicit deployment channel](handoff/N74-2026-11-28.md) | `playtest` / `n-backlog-integration` | Builder and callers implemented 2026-11-25 | active |

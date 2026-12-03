@@ -100,12 +100,13 @@ const kids = p => p.evaluate(() => Object.keys(App.season.roster.people).slice(0
     return Buffer.concat(chunks);
   };
   const checkCopy = async (p, buffer) => {
+    if (await p.isHidden('#saveReceipt')) await p.click('#saveReceiptBtn');
     const [chooser] = await Promise.all([p.waitForEvent('filechooser'), p.click('#checkSavedCopy')]);
     await chooser.setFiles({ name: 'TEST-copy.json', mimeType: 'application/json', buffer });
     await p.waitForFunction(() => /Same count as the save/.test(document.getElementById('saveReceiptText').textContent));
   };
   const pendingEdits = async p => {
-    await p.click('#btnUnsavedEdits');
+    await p.click('#seasonStatus');
     const labels = await p.locator('#unsavedDetails li').allTextContents();
     await p.locator('#unsavedDialog').getByRole('button', { name: 'Close' }).click();
     return labels;
@@ -160,6 +161,7 @@ const kids = p => p.evaluate(() => Object.keys(App.season.roster.people).slice(0
           assert.equal(d.text('N1'), bytes.toString());
         } else {
           await p.click('#ask [data-ask="close"]');
+          if (await p.isHidden('#saveReceipt')) await p.click('#saveReceiptBtn');
           await p.waitForSelector('#checkSavedCopy');
           assert.match(await p.textContent('#saveReceiptText'), /Drive refused the folder/);
           await checkCopy(p, bytes);
@@ -179,6 +181,7 @@ const kids = p => p.evaluate(() => Object.keys(App.season.roster.people).slice(0
   await test('3.1 an automatic save with a good sign-in saves to Drive and marks the file saved', async () => {
     const d = fresh(), { p, seen, ctx } = await prep(d); await inplace(p); const k = await kids(p);
     await press(p); await settle(p);      // a pressed save gives a sign-in
+    if (await p.isHidden('#saveReceipt')) await p.click('#saveReceiptBtn');
     await p.click('#closeSaveReceipt');
     await p.evaluate(() => { window.__strictPopup = true; });
     const n0 = patches(d); await mark(p, '2026-10-28', k[0], 'h'); await auto(p); await p.waitForFunction(() => /Auto-saved \d\d:\d\d/.test(document.getElementById('autoStatus').textContent), null, { timeout: 8000 });

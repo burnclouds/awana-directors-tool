@@ -68,8 +68,11 @@
         (Cal.isNight(row) || Cal.stateOf(row) === 'cancelled'));
       const g = M.groupOf(r), marks = MARKS[g] || [], dates = nightDates(ctx), withTeam = M.hasColorTeams(g);
       const people = list.filter(p => M.room(p) === r).sort(byFirst);
+      // N106: the volunteers assigned to this room (the same room field the children use) follow the children. Only the Attendance box is used for them; the other columns are greyed.
+      const grownUps = adults(master).filter(p => M.room(p) === r).sort(byFirst);
+      const rowsOnSheet = people.concat(grownUps);
       const span = Math.max(1, marks.length), oneMark = marks.length === 1;      // N8: one box a night (Puggles): the date alone heads the column, no rotated word
-      const pages = attendancePages(people.length);      // N11: 20 rows a page (room for the punch holes); a bigger class goes on to a second page
+      const pages = attendancePages(rowsOnSheet.length);      // N11: 20 rows a page (room for the punch holes); a bigger class goes on to a second page
       const isoNights = ctx.calendar && ctx.calendar.length ? Cal.nights(ctx.calendar, ctx.settings.quarter).map(x => x.Date) : [];
       dates.splice(0, dates.length, ...reportNights.map(row =>
         Cal.short(row.Date) + (Cal.stateOf(row) === 'cancelled' ? ' (Cancelled)' : '')));
@@ -83,13 +86,14 @@
       const bodyOf = pg => {
         let body = '';
         for (let i = 0; i < ROWS_PER_PAGE; i++) {
-          const p = people[pg * ROWS_PER_PAGE + i];
+          const p = rowsOnSheet[pg * ROWS_PER_PAGE + i], adult = !!p && M.isVolunteer(p);
           const nm = p ? M.fullName(p) : '';      // a long name gets a smaller font (style.css), never an ellipsis
           body += '<tr><td class="num">' + (pg * ROWS_PER_PAGE + i + 1) + '</td><td class="name' +      // N50: every row is numbered, the blank write-in rows too; a second page carries on (21 and up)
              (nm.length > 34 ? ' xlong' : nm.length > 24 ? ' long' : '') + '">' + esc(nm) + '</td>';
-          if (withTeam) { const t = p ? teamAsOf(ctx, p) : ''; body += '<td class="teamcol' + (t ? ' team-' + esc(t) : '') + '">' + esc(t) + (p && movesThisQuarter(ctx, p) ? '*' : '') + '</td>'; }
+          if (withTeam) { const t = p && !adult ? teamAsOf(ctx, p) : ''; body += '<td class="teamcol' + (t ? ' team-' + esc(t) : '') + (adult ? ' grey' : '') + '">' + esc(t) + (p && !adult && movesThisQuarter(ctx, p) ? '*' : '') + '</td>'; }
           // Each mark cell is filled from the record for that night (a tick when the mark is set); a night with no record stays blank.
-          body += dates.map((_, di) => marks.map(k => '<td>' + markTick(p, isoNights[di], MARK_KEY[k]) + '</td>').join('')).join('') + '</tr>';
+          // N106: a volunteer has the Attendance box only; every other column (and any blank write-in heading) is grey.
+          body += dates.map((_, di) => marks.map(k => adult && k !== 'Attendance' ? '<td class="grey"></td>' : '<td>' + markTick(p, isoNights[di], MARK_KEY[k]) + '</td>').join('')).join('') + '</tr>';
         }
         return body;
       };
