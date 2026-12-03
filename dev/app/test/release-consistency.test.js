@@ -28,7 +28,9 @@ test('when the top entry says it is built in deploy/, deploy/ is that version, w
   if (expectedPage) assert(expectedPage.test(pageVer), 'deploy/playtest page version is ' + pageVer + ', dev is ' + devVer);
   else assert.strictEqual(pageVer, devVer, 'deploy/ page version');
   const bad = [];
-  fs.readdirSync(dev).filter(f => /\.js$/.test(f) && f !== 'sw.js' && f !== 'drive-config.js').forEach(f => {
+  // Playtest-only scripts (N71): make-deploy.sh leaves them out of the live build on purpose, so a live check does not expect them in deploy/.
+  const LIVE_LEFT_OUT = channel === 'playtest' ? [] : ['app-pc-connect.js', 'app-pc-roster.js'];
+  fs.readdirSync(dev).filter(f => /\.js$/.test(f) && f !== 'sw.js' && f !== 'drive-config.js' && !LIVE_LEFT_OUT.includes(f)).forEach(f => {
     const v = s => (/\['[^']+'\] = '([^']+)'/.exec(s.split('\n', 1)[0]) || [])[1];
     if (!fs.existsSync(path.join(dep, f))) return bad.push(f + ' missing from deploy/');
     // The playtest build stamps each script with its suffix (x.y.z-playtest.N); the suffix is the only allowed difference.
