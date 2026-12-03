@@ -1026,7 +1026,10 @@
   document.addEventListener('keydown', e => {
     if (!isDateBox(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
     if (/^[0-9/]$/.test(e.key)) typed.set(e.target, (typed.get(e.target) || '') + e.key);
-    else if (e.key === 'Backspace' || e.key === 'Delete') typed.delete(e.target);
+    else if (e.key === 'Backspace' || e.key === 'Delete') {      // N100: clears the whole date, not one segment; saved the same way as any other change
+      e.preventDefault(); typed.delete(e.target);
+      if (e.target.value || e.target.validity?.badInput) { e.target.value = ''; e.target.dispatchEvent(new Event('input', { bubbles: true })); e.target.dispatchEvent(new Event('change', { bubbles: true })); }
+    }
     else if (e.key === 'Enter') finishDateBox(e.target);
     else if (e.key === 'Tab' && App.sheetTab && App.sheetTab(e.target, e.shiftKey ? -1 : 1)) e.preventDefault();      // progress sheet: date box to date box
     else if (e.key === 'Tab' && !e.shiftKey && !e.target.value && finishDateBox(e.target)) { e.preventDefault(); if (document.activeElement === e.target) focusAfter(e.target); }      // month and day typed, no year: this year is filled in, then on to the next box
