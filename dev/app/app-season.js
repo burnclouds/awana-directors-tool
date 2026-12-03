@@ -347,6 +347,8 @@
   App.saveNow = opts => new Promise(resolve => {
     const auto = !!(opts && opts.auto);
     if (!season) { if (auto) return resolve(false); askClubYear('Club year', 'Which club year is this data file for?', Season.defaultYear(App.today())).then(y => { if (!y) return resolve(false); adopt(Season.blank(y)); App.saveNow(opts).then(resolve); }); return; }
+    // A file with no club year yet: a saving by hand asks for it once, stores it, then saves. Auto-save never asks (it waits).
+    if (!season.year && !auto) { askClubYear('Club year', 'This data file has no club year yet. Which club year is it for?', Season.defaultYear(App.today())).then(y => { if (!y) return resolve(false); season.year = y; App.touch(); App.saveNow(opts).then(resolve); }); return; }
     if (auto && draftTab && draftChanges().length) return resolve(false);
     if (!resolveDraft(() => App.saveNow(opts))) return resolve(false);                          // the file must hold what the History says
     // Where it goes: Drive (its own naming, unchanged); otherwise this computer. Stage 2: a file opened from this computer is saved over under its own name (no timestamp, new files awana-<year>.json); config.saveStyleLocal 'dated' keeps a dated file each time.
