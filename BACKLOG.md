@@ -58,7 +58,7 @@ See the [unified implementation and test plan](docs/superpowers/plans/2026-11-23
   <!-- publish: private -->
 - [x] **N100. Clear a date field with Delete or Backspace.** Done 2026-12-02 on playtest (`f54254b`). Mike (2026-12-02). In any date box (for example Given, Announced and the Blue Jewel dates), pressing Delete or Backspace clears the whole date, not one character. Empty stays empty, and the change is saved like any other edit.
   <!-- publish: private -->
-- [ ] **N101. Person tab: show earned and completed Blue Jewels differently.** Mike (2026-12-02). A Blue Jewel that is earned but not yet completed (not announced and not given) shows as a green box. A completed one (earned, announced and given) keeps the existing box. The difference is visible on the Person tab's Blue Jewel boxes, with the wording and key kept for screen readers.
+- [x] **N101. Person tab: show earned and completed Blue Jewels differently.** Done 2026-12-02 on playtest (commit on playtest, see its CHANGELOG line). Mike (2026-12-02). A Blue Jewel that is earned but not yet completed (not announced and not given) shows as a green box. A completed one (earned, announced and given) keeps the existing box. The difference is visible on the Person tab's Blue Jewel boxes, with the wording and key kept for screen readers.
   <!-- publish: private -->
 
 
