@@ -501,7 +501,10 @@ if [ "$mode" = scratch ]; then
 fi
 mkdir -p "$build/app" "$build/source"
 # Strip playtest hooks before the live build so existing release files stay byte-for-byte the same.
-live_source() { sed -E '/^[[:space:]]*\/\/ BEGIN PLAYTEST$/,/^[[:space:]]*\/\/ END PLAYTEST$/d; s@ /\* PLAYTEST: ([^*]|\*[^/])* \*/@@g' "$1"; }
+# Lines marked <!-- PLAYTEST-ONLY --> (the Planning Center script tags in index.html) are removed from the live build too.
+live_source() { sed -E '/<!-- PLAYTEST-ONLY -->/d; /^[[:space:]]*\/\/ BEGIN PLAYTEST$/,/^[[:space:]]*\/\/ END PLAYTEST$/d; s@ /\* PLAYTEST: ([^*]|\*[^/])* \*/@@g' "$1"; }
+# Planning Center connection and roster screens: playtest only. They are not copied into the live build's source at all (N71 gate).
+live_only_skip() { case "$1" in dev/app/app-pc-connect.js|dev/app/app-pc-roster.js) return 0 ;; esac; return 1; }
 if [ "$channel" = live ]; then
   # Keep forbidden nested JS names visible to the live candidate check.
   rsync -a --exclude test/ --exclude playtest/ --include playtest.js --include build-channel.js --exclude '*.js' dev/app/ "$build/app/"
@@ -513,6 +516,7 @@ if [ "$mode" = scratch ]; then
   [ -z "$unsafe" ] || scratch_path_error
 fi
 for f in dev/app/*.js dev/app/*.html; do
+  if [ "$channel" = live ] && live_only_skip "$f"; then continue; fi
   src="$build/source/$(basename "$f")"
   if [ "$channel" = playtest ]; then
     sed -E 's@/\* PLAYTEST: (([^*]|\*[^/])*) \*/@\1@g' "$f" > "$src"

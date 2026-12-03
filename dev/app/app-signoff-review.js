@@ -197,7 +197,7 @@
     const picked = dialog.querySelector('input[name=checkTime]:checked');
     if (!checkIns || !picked) { dialog.querySelector('#checkInsResult').innerHTML = '<p>Choose a session first.</p>'; return; }
     // Identity links for Check-Ins are not stored yet (the person-level link waits for the parity check), so none are used here.
-    const season = App.season, links = [], org = App.pcOrg();
+    const season = App.season, links = [], org = App.pcOrg ? App.pcOrg() : null;      // App.pcOrg comes from app-pc-connect.js, which the live build does not include
     const time = checkIns.candidates.find(c => c.id === picked.value);
     checkInsCurrent.season = season;
     const read = await SignoffReview.readCheckIns({ client: App.checkInsClient, season, options, organizationId: org, eventId: checkIns.eventId,
