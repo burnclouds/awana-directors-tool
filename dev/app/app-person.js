@@ -4,7 +4,7 @@
 (function () {
   const { C, X } = Model;
   const App = window.App, esc = App.esc, $ = id => document.getElementById(id);
-  const ui = { role: 'all', group: 'All', cls: 'All', id: '', q: '', inactive: 'active', attn: '', sub: 'progress', sort: 'first' };      // sub = progress | attendance | registration; sort = first | last name      // attn = the person we arrived at from the To do tab, whose open items are highlighted
+  const ui = { role: 'kid', group: 'All', cls: 'All', id: '', q: '', inactive: 'active', attn: '', sub: 'progress', sort: 'first' };      // sub = progress | attendance | registration; sort = first | last name      // attn = the person we arrived at from the To do tab, whose open items are highlighted
   const idOf = p => p[X.ID];
   // N6: a person with no progress sheet (a volunteer, a Puggle) opens on Registration, not on an empty Progress page. ui.sub keeps the leader's own choice; this only picks what is shown. Clicking the Progress button for that person counts as a choice (ui.subPickedFor), so it still shows the "no progress sheet" message.
   const hasSheet = p => Model.isClubber(p) && ['Cubbies', 'Sparks', 'T&T'].includes(Model.groupOf(Model.room(p)));

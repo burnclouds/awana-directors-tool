@@ -1206,13 +1206,14 @@
         const emblemBlocks = t.perBook.filter(b => !/^(SV|GD)\d$/.test(b.key));
         h += emblemBlocks.map(b => tntSection(b, book)).join('');
       } else {
-        h += t.perBook.map(b => block(b, book)).join('');
+        // N104: Sparks Blue Jewels sit right under the Wings block (Red Jewel 1, which holds the Pilot Wing), not at the end.
+        h += t.perBook.map(b => block(b, book) + (bg === 'Sparks' && b.key === 'RJ1' ? blueJewelRow() : '')).join('');
       }
     }
     // The book-completion award (Alpha, 2nd Book, ...) gets the same Given / Announced boxes as a section award. It is offered only once the book is finished (all its sections dated, or ticked finished before).
     const bookAw = Season.completionAwards(season, id, bg).filter(x => x.book === book).map(x => x.award);
     if (bookAw.length) h += '<div class="pblock done bookaward"><span class="plabel">Book completed</span><span class="prow">' + givenBox(bookAw, true, { book, block: 'BOOKS', items: [] }) + '</span></div>';
-    if (bg === 'Sparks') h += (done ? '' : blueJewelRow()) + reviews(book) + bookReview(book);
+    if (bg === 'Sparks') h += reviews(book) + bookReview(book);
     return h;
   }
   // ---- Notes and flags: where a flag points, the note box, and jumping to a flagged place ----
