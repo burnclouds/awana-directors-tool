@@ -1179,8 +1179,9 @@
       const svBlock = t.perBook.find(x => x.key === 'SV' + u), gdBlock = t.perBook.find(x => x.key === 'GD' + u);
       const dates = prog[scope] || {};
       const renderRow = (blk, subItems, isExtraRow) => {
-        const rowDone = subItems.length && subItems.every(i => dates[blk.key + '.' + i]);
+        // N105: a Silver or Gold part is one of several parts of its unit: its check mark is the whole unit's (every section). Each part keeps its own Given box (N59).
         const fullDone = blk.items.every(i => dates[blk.key + '.' + i]);
+        const rowDone = isExtraRow ? fullDone : (subItems.length && subItems.every(i => dates[blk.key + '.' + i]));
         const names = blk.awards.map(a => fillName(a, scope)), er = earnedOf(blk.key, scope);
         const ghostCount = b.items.length - subItems.length;
         let cellsHtml = subItems.map(i => cell(blk, scope, i, dates, i, blk.label + ' ' + i)).join('');
