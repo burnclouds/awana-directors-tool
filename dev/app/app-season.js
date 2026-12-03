@@ -1304,7 +1304,8 @@
     const past = Season.pastYearAwards(season, id);
     if (past.length) h += '<p class="status pastyears"><b>' + past.length + ' award' + (past.length === 1 ? '' : 's') + ' from earlier years ' + (past.length === 1 ? 'is' : 'are') + ' not marked given:</b> ' + past.map(esc).join(', ') + '. <button type="button" id="btnPastGiven">Mark given, no date</button></p>';
     // The sheet is long on a phone, so Previous / Next are repeated at its foot (decision 2026-11-03: after the last sign-off you are already there).
-    el.innerHTML = h + '<div class="prfoot"><button type="button" data-prstep="-1">&larr; Previous child</button><button type="button" data-prstep="1">Next child &rarr;</button></div>';
+    // N102: the child's name stays at the top of the sheet while it scrolls (same size as the record heading).
+    el.innerHTML = '<h2 class="pstick">' + esc(Model.fullName(p)) + '</h2>' + h + '<div class="prfoot"><button type="button" data-prstep="-1">&larr; Previous child</button><button type="button" data-prstep="1">Next child &rarr;</button></div>';
   }
   App.sheets.renderProgress = renderProgress;
   $('progressWrap').addEventListener('change', e => {      // the + Add sheet menu beside the book tabs
