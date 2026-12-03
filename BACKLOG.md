@@ -60,6 +60,14 @@ See the [unified implementation and test plan](docs/superpowers/plans/2026-11-23
   <!-- publish: private -->
 - [x] **N101. Person tab: show earned and completed Blue Jewels differently.** Done 2026-12-02 on playtest (commit on playtest, see its CHANGELOG line). Mike (2026-12-02). A Blue Jewel that is earned but not yet completed (not announced and not given) shows as a green box. A completed one (earned, announced and given) keeps the existing box. The difference is visible on the Person tab's Blue Jewel boxes, with the wording and key kept for screen readers.
   <!-- publish: private -->
+- [ ] **N102. Person tab: a large name box that stays on screen while the progress sheet is scrolled.** Mike (2026-12-02). A larger name box floats above the progress sheets on the Person tab, so the child's name stays visible while entering progress further down.
+  <!-- publish: private -->
+- [ ] **N103. Person tab opens on Clubbers only.** Mike (2026-12-02). The Person tab's default filter is clubbers only, not everyone.
+  <!-- publish: private -->
+- [ ] **N104. Progress tab: Blue Jewels at the top of the Sparks sign-offs.** Mike (2026-12-02). On the Progress sheet (not the printables), the Blue Jewels block moves to just under the Wings sign-off, above the other sign-offs, for Sparks.
+  <!-- publish: private -->
+- [ ] **N105. T&T Silver and Gold: both sets of sections are needed.** Mike (2026-12-02, screenshot `dev/screenshots/Silver-Gold in two parts.png`). The Silver 2 award appears as two blocks (sections 2.1 to 2.4 and 2.5 to 2.7), each with its own Given box and check mark. Either part currently marks Silver as earned; both should be needed. Findings so far: the catalog defines each Silver and Gold unit as one block of 5 or 7 sections (`catalog.js`, `tntTemplate`), and progress keys are per block (`season.js` setProgress, app-season.js key = block + '.' + item). The split into two parts is not explained yet; it is the next thing to find.
+  <!-- publish: private -->
 
 
 
