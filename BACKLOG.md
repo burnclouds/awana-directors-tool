@@ -60,7 +60,7 @@ See the [unified implementation and test plan](docs/superpowers/plans/2026-11-23
   <!-- publish: private -->
 - [x] **N101. Person tab: show earned and completed Blue Jewels differently.** Done 2026-12-02 on playtest (commit on playtest, see its CHANGELOG line). Mike (2026-12-02). A Blue Jewel that is earned but not yet completed (not announced and not given) shows as a green box. A completed one (earned, announced and given) keeps the existing box. The difference is visible on the Person tab's Blue Jewel boxes, with the wording and key kept for screen readers.
   <!-- publish: private -->
-- [ ] **N102. Person tab: a large name box that stays on screen while the progress sheet is scrolled.** Mike (2026-12-02). A larger name box floats above the progress sheets on the Person tab, so the child's name stays visible while entering progress further down.
+- [x] **N102. Person tab: a large name box that stays on screen while the progress sheet is scrolled.** Mike (2026-12-02). A larger name box floats above the progress sheets on the Person tab, so the child's name stays visible while entering progress further down. Done 2026-12-02 on playtest: the name is a sticky heading at the top of the progress sheet.
   <!-- publish: private -->
 - [x] **N103. Person tab opens on Clubbers only.** Mike (2026-12-02). The Person tab's default filter is clubbers only, not everyone. Done 2026-12-02 on playtest (CHANGELOG line).
   <!-- publish: private -->
