@@ -8,17 +8,17 @@ Use one handoff file in `handoff/` per task. Name it `<ID>-<YYYY-MM-DD>.md` usin
 |---|---|---|---|
 | [N3 Club calendar](handoff/N3-2026-11-28.md) | `playtest` / `n-backlog-integration` | Paused since 2026-11-18 | paused |
 | [N68 Pace thresholds](handoff/N68-2026-11-28.md) | `playtest` / `n-backlog-integration` | First review 2026-11-30: keep thresholds; owner decision pending; review again mid-year | active |
-| [T4 PLAYTEST-block classification](handoff/T4-2026-11-30.md) | `playtest` / `n-backlog-integration` | Approved 2026-11-30: all blocks are channel safety; restore block rewritten and tested; not committed | active |
 | [N70 Shareable bug location code](handoff/N70-2026-11-28.md) | `playtest` / `n-backlog-integration` | Deferred for planning | paused |
-| [N106-N109 Attendance volunteers, undo list, unsaved pill](handoff/N106-N109-2026-12-03.md) | `playtest` / `n-backlog-integration` | Corrections 1–5 implemented in working tree; browser verification pending | active |
 | [N71 Planning Center roster updates](handoff/N71-2026-11-28.md) | `playtest` / `n-backlog-integration` | Planned | active |
 | [N72 Planning Center Check-Ins and sign-offs](handoff/N72-2026-11-28.md) | `playtest` / `n-backlog-integration` | Planned | active |
-| [N74 Explicit deployment channel](handoff/N74-2026-11-28.md) | `playtest` / `n-backlog-integration` | Builder and callers implemented 2026-11-25 | active |
-| [N84 Report controller extraction](handoff/N84-2026-11-28.md) | `playtest` / `n-backlog-integration` | Stage 3 implemented for 1.51.22 on 2026-11-28 | active |
-| [N91 Volunteer list by assignment or group](handoff/N91-2026-11-28.md) | `playtest` / `n-backlog-integration` | P3 proposed, before Stage 1 | waiting on owner scope decision |
 
 ## Closed
 
+- [N74 Explicit deployment channel](handoff/N74-2026-11-28.md) closed 2026-12-03 by the owner. Builder and callers implemented 2026-11-25.
+- [N84 Report controller extraction](handoff/N84-2026-11-28.md) closed 2026-12-03 by the owner. Stage 3 implemented for 1.51.22 on 2026-11-28.
+- [T4 PLAYTEST-block classification](handoff/T4-2026-11-30.md) closed 2026-12-03 by the owner. Classification approved 2026-11-30; code committed in `37c682f`, `dbcc76e` and `c1b04af`. The handoff's "not committed" note is out of date.
+- [N106–N109 Attendance volunteers, undo list, unsaved pill](handoff/N106-N109-2026-12-03.md) closed 2026-12-03. Built in 1.51.24, committed as `609df97` and archived in `retired/BACKLOG-done-2026-12-03.md`.
+- [N91 Volunteer list by assignment or group](retired/BACKLOG-done-2026-12-02.md) closed 2026-12-01 by the owner. Built on playtest: one phone per volunteer on the binder list, inactive volunteers and an optional email column.
 - [N92 Statistics column widths](handoff/N92-2026-12-01.md) closed 2026-12-01. Column widths stay the same across views.
 - [Deterministic person UUIDs](handoff/person-uuid-2026-12-01.md) (N93 prerequisite; supports N97 location codes). Built on playtest.
 - N88 Attendance follow-up. Implemented for 1.51.22 in the working tree at `889d31c`. The prior checkpoint recorded 8 attendance follow-up and 5 version checks passing. Browser verification and independent review were pending. [Earlier handoff](retired/handoff-full-2026-11-27.md)
