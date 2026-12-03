@@ -54,14 +54,6 @@ See the [unified implementation and test plan](docs/superpowers/plans/2026-11-23
   - Flag a dated sign-off on a date that was not a club night or on a club night when the child was not marked present. Start with the local calendar and attendance so this check can work before Check-Ins is connected. Skip sign-offs marked as having no known date.
   - Show the child, date and section so a leader can verify the student and date. Both cases can be legitimate. Warnings are for review and never block, move or change a sign-off or attendance mark.
   - See the [N72 implementation and test plan](docs/superpowers/plans/2026-11-23-check-ins-attendance-signoffs-plan.md).
-- [ ] **N106. Add adults to the Class room attendance sheets.** Mike (2026-12-03). The class room attendance sheets list children only; adult volunteers should appear too.
-  <!-- publish: private -->
-- [ ] **N107. Undo and Redo survive auto-save; a history list beside them.** Mike (2026-12-03). An auto-save during a run of 8 attendance changes changed the unsaved-edit count and reversed the Undo and Redo steps. Auto-save must not change the undo history. Add a dropdown (up to 10 steps) between Undo and Redo, like Microsoft Office, so the user can jump back to any of the last 10 steps.
-  <!-- publish: private -->
-- [ ] **N108. Unsaved edits list says what changed, and who for attendance.** Mike (2026-12-03). The list shows only 'Attendance 12/2' eight times. Each entry should say what changed (for attendance: the child or adult, the date and the mark), in the order made.
-  <!-- publish: private -->
-- [ ] **N109. One unsaved indicator, clickable.** Mike (2026-12-03). The 'unsaved edit' pill and the dot both show the same count and both open the list, so one is redundant. The pill is not clickable like the dot. Recommendation from Mike: keep one, make it clearly a button (preferred: the pill, clickable). Pick one before building.
-  <!-- publish: private -->
 
 
 

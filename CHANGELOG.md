@@ -4,6 +4,12 @@ What changed in each app version (the `app-version` in `dev/app/index.html`, sho
 
 **Published:** 1.51.12q (live on GitHub Pages, Nov 16). 1.51.13 (below, combining all work since 1.51.12q) is live on GitHub Pages as of Nov 16 (pushed Nov 17 UTC). The public repo was reset to ONE commit for it, because the 1.51.12q commit had real children's names and a phone number in BACKLOG.md; the old commit is no longer on any branch but GitHub still serves it by its hash until it is purged (ask GitHub Support). Earlier: 1.51.12b (Nov 15), 1.51.12 (Nov 14), 1.51.11 (Nov 14), 1.51.10 (Nov 14), 1.51.08 (Nov 13), 1.51.07 (Nov 13), 1.51.05 (Nov 12), 1.51.04 (Nov 12), 1.51.03c (Nov 12), 1.51.01 (Nov 12), 1.51.00 (Nov 12), 1.50.45d (Nov 10), 1.50.38 (Nov 10), 1.50.36 (Nov 6). The version number is set only when a release is deployed; work in between is identified by commit. A change to the data-file format always gets its own mention here and an upgrade path; older files always open.
 
+## 1.51.24 (built 2026-12-03, not yet released)
+- **Volunteers on class room attendance sheets (N106).** Volunteers assigned to the room are listed after the children. Each has the Attendance box; the other columns are grey, and the grey prints.
+- **Undo history survives a Drive refresh, with a list (N107).** A Drive refresh keeps the nearest safe Undo and Redo steps; the first overlapping step and older steps on that stack are dropped, and the app says so. The ▾ beside Undo lists the last 10 steps, newest first; picking one undoes back to it.
+- **Unsaved edits say what changed (N108).** Each entry in the unsaved list gives the change in History wording (person and mark for attendance), in the order made.
+- **One unsaved indicator (N109).** The orange pill is the one indicator and opens the list; the dot is removed. It also shows on phones.
+
 ## 1.51.23 (released 2026-12-02)
 - **Share a precise location (N97).** The Bug button can point to a table cell or the control you clicked. New codes use registered locations, numeric positions, person UUIDs, and preset filters. Search and Debug still open earlier codes.
 - **Location codes name the person (N97).** A code taken on the Person tab opens that person, even if someone else is selected, and the part of the record it was taken from. A person listed twice in To do opens the right row. Spots in the Person Filter open and highlight the filter.
