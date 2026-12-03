@@ -104,11 +104,13 @@ test('rollover evidence exposes the effect of dated carried sections without tun
   const pace = season => Pace.rows({ season, calendar: season.calendar, master: M.fromRoster(season.roster) }).find(row => row.id === id);
   const before = JSON.stringify(next), current = pace(next);
   assert.equal(Season.seasonStart(next), dates[0]);
-  assert.deepStrictEqual(current.per, [1, 1, 0, 0], 'the real earlier date lands in the first attended-night bucket');
+  // playtest4: a sign-off dated before this club year is earlier-year work: it is kept out of pace (not on night 1) and counted apart.
+  assert.deepStrictEqual(current.per, [0, 1, 0, 0], 'the earlier-year date does not land on the first attended night');
+  assert.equal(current.earlierCore, 1, 'the earlier-year section is counted apart');
   const comparison = JSON.parse(before);
   Season.setProgress(comparison, id, 'HG', 'R.1', '');
-  assert.deepStrictEqual(pace(comparison).per, [0, 1, 0, 0], 'a current-season-only comparison removes the carried date');
-  assert.equal(current.overall, 0.5);
+  assert.deepStrictEqual(pace(comparison).per, [0, 1, 0, 0], 'removing the earlier-year date leaves the same pace');
+  assert.equal(current.overall, 0.25);
   assert.equal(pace(comparison).overall, 0.25);
   assert.strictEqual(JSON.stringify(next), before);
 });

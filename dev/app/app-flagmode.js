@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-flagmode.js'] = '1.5.0';
+(this.AwanaVersions = this.AwanaVersions || {})['app-flagmode.js'] = '1.6.2';
 // Flag anything: the Flag button in the top bar turns on flag mode; click any part of any tab to leave a note about it. The note is saved in the data file and listed on To do, with Go.
 // The flag stores a trail of labels (flagtrail.js), not a screen position. Esc or the Flag button again leaves the mode.
 (function () {
@@ -11,7 +11,15 @@
   const ownText = n => { const c = n.cloneNode(true); c.querySelectorAll('select,textarea,input,option,script,style,.badge,i.info').forEach(x => x.remove()); return c.textContent; };
   const cellText = c => c ? ownText(c) : '';
   const colHeader = el => { const td = el.closest('td'), t = td && td.closest('table'); if (!t || !t.tHead || !t.tHead.rows.length) return ''; const h = t.tHead.rows[t.tHead.rows.length - 1].cells[td.cellIndex]; return h ? ownText(h) : ''; };
-  const pickTarget = el => { if (!el || el.nodeType !== 1) return null; if (el.closest('dialog,#splash,.modal-wrap,#btnFlagMode,#btnBugMode,#infoTip,#flagLayer,.flagpop,.trailbar,.tabs')) return null; const t = el.closest(PICK); return t && root().contains(t) ? t : (root().contains(el) ? el : null); };
+  const canPick = el => el?.nodeType === 1 && root().contains(el) &&
+    !el.closest('dialog,#splash,.modal-wrap,#btnFlagMode,#btnBugMode,#infoTip,#flagLayer,.flagpop,.trailbar,.tabs');
+  const pickTarget = el => {
+    if (!canPick(el)) return null;
+    const target = el.closest(PICK);
+    return target && root().contains(target) ? target : el;
+  };
+  const pickBugTarget = el => canPick(el) ? el : null;
+  const pick = el => kind === 'bug' ? pickBugTarget(el) : pickTarget(el);
   function labelOf(el) {
     const tag = el.tagName.toLowerCase();
     if (tag === 'input' || tag === 'select' || tag === 'textarea') {
@@ -53,21 +61,88 @@
     return { kid, scope, trail: FT.build({ tab: tabName(App.tab), heading: headingOf(el), row: rowKid ? '' : rowOf(el), label: labelOf(el) }), rowIndex, label: labelOf(el) };
   }
   // ---- flag mode ----
-  // Flag and location sharing use the same target picker.
   function setMode(v, k) {
     on = v; kind = on && k === 'bug' ? 'bug' : 'flag'; document.body.classList.toggle('flagmode', on);
     [['btnFlagMode', 'flag'], ['btnBugMode', 'bug']].forEach(([id, kd]) => { const b = $(id); if (!b) return; const lit = on && kind === kd; b.setAttribute('aria-pressed', lit ? 'true' : 'false'); b.classList.toggle('on', lit); });
     if (!on && hot) { hot.classList.remove('flagtarget'); hot = null; }
     if (on) App.flash(kind === 'bug' ? 'Click the part of the app you want to share. Esc or the Bug button leaves this mode.' : 'Flag mode: click anything to leave a note about it. Esc or the Flag button leaves flag mode.', 'info');
   }
+  function indices(ancestor, el) {
+    const path = [];
+    while (el !== ancestor) {
+      const parent = el.parentElement;
+      if (!parent || path.length === LC.MAX_DEPTH) return null;
+      const index = Array.prototype.indexOf.call(parent.children, el);
+      if (index < 0 || index > LC.MAX_INDEX) return null;
+      path.unshift(index);
+      el = parent;
+    }
+    return path;
+  }
+  const people = () => App.season?.roster?.people || {};
+  const rowPerson = row => {
+    const roster = people();
+    return [row.dataset.id, row.dataset.kid].find(id => id && Object.prototype.hasOwnProperty.call(roster, id));
+  };
+  function coordinates(tab, el, uuid) {
+    const table = el.closest('table');
+    const inTable = table && root().contains(table);
+    let anchor = inTable ? table : el;
+    let key;
+    for (; anchor && root().contains(anchor); anchor = anchor.parentElement) {
+      key = [anchor.getAttribute('data-loc'), anchor.id].find(name => name && LC.lookup(tab, name) &&
+        anchor.getAttribute(LC.lookup(tab, name)) === name);
+      if (key) break;
+    }
+    if (!key) return null;
+    const row = inTable && el.closest('tr');
+    if (!row || row.closest('table') !== table) {
+      const path = indices(anchor, el);
+      return path && (path.length ? { key, path } : { key });
+    }
+    const toTable = indices(anchor, table);
+    const cell = el.closest('td,th'), col = cell?.parentElement === row ? cell.cellIndex : undefined;
+    const toTarget = indices(col === undefined ? row : cell, el);
+    if (!toTable || !toTarget || col > LC.MAX_INDEX) return null;
+    const n = Array.prototype.indexOf.call(table.rows, row);
+    if (!uuid && (n < 0 || n > LC.MAX_INDEX)) return null;
+    // N97: a person who appears in more than one row of this table is told apart by occurrence (i), in table order.
+    const sameRows = uuid ? Array.prototype.filter.call(table.rows, r => people()[rowPerson(r)]?.uuid === uuid) : [];
+    const occurrence = sameRows.length > 1 ? sameRows.indexOf(row) : -1;
+    const spot = { key, row: uuid ? (occurrence >= 0 ? { id: uuid, i: occurrence } : { id: uuid }) : { n } };
+    if (col !== undefined) spot.col = col;
+    if (toTarget.length) spot.path = [toTable, toTarget];
+    else if (toTable.length) spot.path = toTable;
+    return spot;
+  }
+  // N97: on the Person tab, the code names the person it is on, so it cannot open the same spot on whoever is selected.
+  // The subject is the Person tab's person, or the child picked in a report (N97). Stored as a UUID, never as the roster key.
+  const subjectOf = tab => {
+    const id = tab === 'person' ? App.places?.person?.get?.()?.state?.id : tab === 'reports' && $('oKid') && !$('oKid').hidden ? $('oKidSel').value : null;
+    return id && people()[id]?.uuid || undefined;
+  };
   function shareDialog(el) {
-    const tab = App.tab, dlg = $('dlg');
-    const target = Object.entries(LC.targets[tab] || {}).find(([, selector]) => el.closest(selector))?.[0];
-    const adapter = App.locationViews && App.locationViews[tab];
-    const share = LC.capture(tab, target, adapter ? adapter.get() : {});
+    const tab = App.tab, dlg = $('dlg'), adapter = App.locationViews?.[tab];
+    const view = LC.translateView(adapter?.get() || {}, true);
+    if (tab === 'person' && App.places?.person?.get?.()?.state?.sub) view.sub = App.places.person.get().state.sub;      // N97: which part of the person's record
+    const tr = el.closest('tr');
+    const row = tr?.matches('[data-id],[data-kid]') ? tr : null;
+    const id = row && rowPerson(row), uuid = id && people()[id].uuid;
+    // A custom report or a selected child cannot be reproduced in another file.
+    const spot = view.bundle || (row && !LC.isUuid(uuid)) ? null : coordinates(tab, el, uuid);
+    const subject = subjectOf(tab);
+    let share = LC.capture({ tab, ...spot, view, subject });
+    if (spot && share.omitted.some(name => ['report', 'room', 'group'].includes(name))) {
+      share = LC.capture({ tab, view, subject });
+      share.omitted.push('spot');
+    }
     setMode(false);
+    if (row && (!spot?.row?.id || share.omitted.includes('spot'))) {
+      App.flash('This spot cannot be shared', 'warn');
+      return;
+    }
     dlg.innerHTML = '<h3 style="margin-top:0">Share a location</h3><p>Send this code with your description. The recipient can open it in Debug.</p>' +
-      (!target ? '<p class="status">This code opens the screen.</p>' : '') +
+      (!spot || share.omitted.includes('spot') ? '<p class="status">This code opens the screen.</p>' : '') +
       (share.omitted.length ? '<p class="status">This code leaves out ' + esc(share.omitted.join(', ')) + '.</p>' : '') +
       '<label>Location code <input id="shareLocationCode" type="text" readonly></label><p id="shareLocationStatus" role="status"></p>' +
       '<div class="dlgbtns"><button type="button" id="shareLocationClose">Close</button><button type="button" id="copyLocation" class="primary">Copy location code</button></div>';
@@ -82,24 +157,86 @@
     };
     dlg.showModal(); input.select();
   }
+  const visible = el => !!el && !!el.getClientRects().length && getComputedStyle(el).visibility === 'visible' &&
+    (!el.checkVisibility || el.checkVisibility({ contentVisibilityAuto: false, opacityProperty: true }));
+  function unique(items, matches) {
+    const hits = Array.from(items).filter(el => matches(el) && visible(el));
+    return hits.length === 1 ? hits[0] : null;
+  }
+  const walk = (el, path) => path.reduce((node, index) => node?.children[index], el);
+  // N97: a spot inside a collapsed disclosure (for example the Person tab's Filter) is opened, so it can be seen and highlighted.
+  function resolveSpot(value) {
+    const hit = resolveAt(value);
+    for (let n = hit?.parentElement; n && n !== root(); n = n.parentElement) if (n.tagName === 'DETAILS') n.open = true;
+    return hit;
+  }
+  function resolveAt(value) {
+    const { tab, key, row, col, path = [] } = value;
+    const attr = LC.lookup(tab, key);
+    const screen = root();
+    // A display:contents anchor (the Person Filter on wide screens) has no box of its own, and an anchor inside a closed disclosure is not drawn yet; both are opened or checked below.
+    const anchorable = el => visible(el) || getComputedStyle(el).display === 'contents' || !!el.closest('details');
+    const found = [screen, ...screen.querySelectorAll('[' + attr + ']')].filter(el => el.getAttribute(attr) === key && anchorable(el));
+    const anchor = found.length === 1 ? found[0] : null;
+    if (!anchor) return null;
+    if (!row) return walk(anchor, path);
+    const [toTable, toTarget] = Array.isArray(path[0]) ? path : [path, []];
+    const table = walk(anchor, toTable);
+    if (table?.tagName !== 'TABLE' || !visible(table)) return null;
+    const sameRow = item => people()[rowPerson(item)]?.uuid === row.id;
+    const tr = row.id ? (row.i !== undefined ? [...table.rows].filter(sameRow)[row.i] : unique(table.rows, sameRow)) : table.rows[row.n];
+    if (!tr) return null;
+    return walk(col === undefined ? tr : tr.cells[col], toTarget);
+  }
+  function resolveLegacy(value) {
+    const selector = value.target && LC.targets[value.tab][value.target];
+    const anchor = selector && root().querySelector(selector);
+    if (!value.row) return visible(anchor) ? anchor : null;
+    const scope = visible(anchor) ? anchor : root();
+    return value.row.id ?
+      [...scope.querySelectorAll('tr[data-id]')].find(row => people()[row.dataset.id]?.uuid === value.row.id) :
+      scope.querySelectorAll('tbody > tr')[value.row.n];
+  }
+  let locationHit, locationTimer, locationRequest = 0;
   App.openLocation = code => {
-    const value = LC.decode(code);
+    const value = LC.decode(code), legacy = code.trim().startsWith('AW1.');
     if (App.draftPending && App.draftPending()) throw new Error('Apply or discard your pending changes before opening a location.');
     if (!$('tab-' + value.tab)) throw new Error('This screen is unavailable in this version.');
-    const adapter = App.locationViews && App.locationViews[value.tab];
-    // These adapters set only view state. The supplied code is never a selector or a change event.
-    App.showTab(value.tab, value.tab === 'games' ? 'games' : undefined);
+    const adapter = App.locationViews?.[value.tab];
+    const view = legacy ? value.view || {} : LC.translateView(value.view || {}, false);
+    // N97: a Person-tab code names its person by UUID. Unknown in this file: unavailable, not a guess.
+    const subjectId = value.subject ? Object.keys(people()).find(id => people()[id].uuid === value.subject) : null;
+    if (value.subject && !subjectId) throw new Error('This spot is unavailable in this view.');
+    // Set only allowlisted view state. The location code supplies no selector.
+    App.showTab(value.tab, value.tab === 'games' ? view.sub || 'games' : undefined);
     if (App.tab !== value.tab) return;
-    const skipped = adapter ? adapter.open(value.view || {}) : Object.keys(value.view || {});
-    const selector = value.target && LC.targets[value.tab][value.target], hit = selector && root().querySelector(selector);
-    const visible = hit && hit.getClientRects().length;
-    if (visible) {
-      hit.scrollIntoView({ block: 'center' });
-      hit.classList.add('flashflag');
-      setTimeout(() => hit.classList.remove('flashflag'), 2500);
-    } else App.pageScroll.to(0);
-    if (value.target && !visible) skipped.push('highlighted area');
-    App.flash(skipped.length ? 'Opened ' + tabName(value.tab) + '. Unavailable here: ' + skipped.join(', ') + '.' : 'Opened ' + tabName(value.tab) + '.', skipped.length ? 'warn' : 'info');
+    // The subject's record opens on the code's part of it (sub); that key is applied here, not by an adapter.
+    if (subjectId && value.tab === 'person') App.showPerson(subjectId, { sub: view.sub });
+    const skipped = adapter ? adapter.open(view, subjectId) : Object.keys(view).filter(k => !(k === 'sub' && subjectId));
+    const request = ++locationRequest;
+    clearTimeout(locationTimer);
+    locationHit?.classList.remove('flashflag');
+    locationHit = null;
+    const finish = () => {
+      if (request !== locationRequest || App.tab !== value.tab) return;
+      const hasSpot = value.key || value.target || value.row;
+      const hit = hasSpot && (legacy || !skipped.length) && (legacy ? resolveLegacy(value) : resolveSpot(value));
+      const found = visible(hit);
+      if (found) {
+        locationHit = hit;
+        hit.scrollIntoView({ block: 'center' });
+        hit.classList.add('flashflag');
+        locationTimer = setTimeout(() => {
+          hit.classList.remove('flashflag');
+          locationHit = null;
+        }, 2500);
+      } else App.pageScroll.to(0);
+      const unavailable = skipped.length || (hasSpot && !found);
+      App.flash(unavailable ? 'Opened the screen. This spot is unavailable in this view.' : 'Opened the screen.', unavailable ? 'warn' : 'info');
+    };
+    const ready = adapter?.ready?.();
+    if (ready) ready.then(finish);
+    else finish();
   };
   function flagDialog(el) {
     const season = App.season, info = infoOf(el), dlg = $('dlg');
@@ -124,9 +261,9 @@
     if (e.target.closest('#btnFlagMode,#btnBugMode,dialog,#splash,.modal-wrap,#flagLayer,.flagpop')) return;      // a yellow flag and its popup work as they do outside flag mode
     e.preventDefault(); e.stopPropagation();
     if (!App.season) { App.flash('Open a data file first: the flag is kept in it.', 'warn'); setMode(false); return; }
-    const el = pickTarget(e.target); if (el) (kind === 'bug' ? shareDialog : flagDialog)(el);
+    const el = pick(e.target); if (el) (kind === 'bug' ? shareDialog : flagDialog)(el);
   }, true);
-  document.addEventListener('mouseover', e => { if (!on) return; const el = pickTarget(e.target); if (el === hot) return; if (hot) hot.classList.remove('flagtarget'); hot = el; if (el) el.classList.add('flagtarget'); });
+  document.addEventListener('mouseover', e => { if (!on) return; const el = pick(e.target); if (el === hot) return; if (hot) hot.classList.remove('flagtarget'); hot = el; if (el) el.classList.add('flagtarget'); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && on && !document.querySelector('dialog[open]')) { e.preventDefault(); setMode(false); } });
   // Each button turns its own mode on; pressing the other one switches; pressing the same one again leaves the mode.
   $('btnFlagMode').addEventListener('click', () => { if (!on && !App.season) { App.flash('Open a data file first: the flag is kept in it.', 'warn'); return; } setMode(!(on && kind === 'flag'), 'flag'); });

@@ -244,6 +244,7 @@ cfgBad('a team plan color code that is not four of R B G Y -', (c, o, k) => { c.
 cfgBad('a team plan lock on a quarter that does not exist', c => { c.teamPlan.locked = { Q9: '2026-10-01' }; }, /team plan/);
 cfgBad('a team plan for someone not on the roster', c => { c.teamPlan.proj[GHOST] = 'RB--'; }, /team plan/, 'warn');
 cfgBad('accepted team warnings of the wrong shape', c => { c.teamsOk = { repeats: 'x', uneven: ['Q7'] }; }, /accepted team warnings/);
+cfgBad('a malformed UUID secret', c => { c.uuidSecret = 'invalid'; }, /uuidSecret/);
 cfgBad('an ignored To do item with no bars', c => { c.todoIgnored = ['no bars here']; }, /ignored To do item/);
 cfgBad('a Drive folder that is not an object', c => { c.driveDirs = { club: 'folder' }; }, /Drive folder/);
 cfgBad('a Drive folder with a number for an id', c => { c.driveDirs = { club: { id: 5, name: 'x' } }; }, /Drive folder/);

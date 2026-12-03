@@ -26,7 +26,10 @@ const sortRows = rows => rows.map(r => JSON.stringify(r)).sort();
   const importFixture = async (file, untick) => {
     const { page, msgs } = await open(); await page.setInputFiles('#splashFiles', [DATA]); await page.waitForFunction(() => /\d+ active/.test(document.getElementById('status').textContent)); await page.waitForTimeout(300);
     await page.setInputFiles('#fileAny', [file || FIX]); await page.waitForSelector('#review:not([hidden])', { timeout: 8000 });
-    if (untick !== false) await page.locator('input[data-ad]').last().uncheck(); await page.click('#rvApply'); await page.waitForTimeout(600); return { page, msgs };
+    if (untick !== false) await page.locator('input[data-ad]').last().uncheck(); await page.click('#rvApply');
+    // 1.51.14: the import summary is an in-page message that covers the toolbar (Undo); close it as the leader would
+    await page.waitForSelector('#ask button[data-ask="ok"]', { timeout: 3000 }).then(b => b.click()).catch(() => {});
+    await page.waitForTimeout(600); return { page, msgs };
   };
   const sameGrid = (back, text) => { const g = Fx.grid(text); assert.deepStrictEqual(back.header, g.header, 'the header as exported'); assert.deepStrictEqual(sortRows(back.rows), sortRows(g.rows), 'every row, cell for cell'); };
 
@@ -64,7 +67,9 @@ const sortRows = rows => rows.map(r => JSON.stringify(r)).sort();
     assert.strictEqual(t.n, n0 + 1, 'one new entry'); assert.strictEqual(t.dirty, true); assert(t.last.changes.some(c => c.p.includes('Balance Due')), 'the money column change is in it'); assert.strictEqual(t.replay, false, 'no replay warning'); await page.close();
   });
   await test('an export opened before the data file is applied after the open, as its own entry', async () => {
-    const { page, msgs } = await open(); await page.setInputFiles('#splashFiles', [FIX]); await page.waitForTimeout(800); await page.setInputFiles('#fileAny', [DATA]); await page.waitForSelector('#review:not([hidden])', { timeout: 8000 });
+    const { page, msgs } = await open(); await page.setInputFiles('#splashFiles', [FIX]); await page.waitForTimeout(800); await page.setInputFiles('#fileAny', [DATA]);
+    await page.waitForSelector('#ask button[data-ask="ok"]', { timeout: 3000 }).then(b => b.click()).catch(() => {});      // unsaved export: the app asks before the file replaces it
+    await page.waitForSelector('#review:not([hidden])', { timeout: 8000 });
     await page.locator('input[data-ad]').last().uncheck(); await page.click('#rvApply'); await page.waitForTimeout(600);
     const t = await page.evaluate(() => { const h = App.season.history; return { last: h[h.length - 1].label, before: h[h.length - 2].label, replay: Validate.validate(App.snapshotJson(), 'awana-2026-27-20261110-100000.json').findings.some(f => /differs from what the history says/.test(f.msg)) }; });
     assert(/^Planning Center import: 20261110/.test(t.last), t.last); assert(!/^Planning Center import/.test(t.before), 'the entry before is the file\'s own: ' + t.before); assert.strictEqual(t.replay, false);
@@ -72,7 +77,10 @@ const sortRows = rows => rows.map(r => JSON.stringify(r)).sort();
   });
   await test('the same export opened before a data file that already holds it changes nothing', async () => {
     const { page } = await importFixture(), saved = path.join(tmp, 'awana-2026-27-TEST-20261110-100000.json'); fs.writeFileSync(saved, await page.evaluate(() => App.snapshotJson())); await page.close();
-    const p2 = await open(); await p2.page.setInputFiles('#splashFiles', [FIX]); await p2.page.waitForTimeout(800); await p2.page.setInputFiles('#fileAny', [saved]); await p2.page.waitForTimeout(1000);
+    const p2 = await open(); await p2.page.setInputFiles('#splashFiles', [FIX]); await p2.page.waitForTimeout(800); await p2.page.setInputFiles('#fileAny', [saved]);
+    // the export loaded through the splash is unsaved, so the app asks before the saved file replaces it: the leader discards it
+    await p2.page.waitForSelector('#ask button[data-ask="ok"]', { timeout: 3000 }).then(b => b.click()).catch(() => {});
+    await p2.page.waitForTimeout(1000);
     const t = await p2.page.evaluate(() => ({ dirty: App.dirty(), review: !document.getElementById('review').hidden, replay: Validate.validate(App.snapshotJson(), 'awana-2026-27-20261110-100000.json').findings.some(f => /differs from what the history says/.test(f.msg)) }));
     assert.strictEqual(t.dirty, false, 'not unsaved'); assert.strictEqual(t.review, false, 'no review'); assert.strictEqual(t.replay, false); await p2.page.close();
   });

@@ -13,7 +13,12 @@ const legacyText = JSON.stringify(legacy, null, 1) + '\n';
 const old = Season.fromJson(legacyText), packed = Season.toJson(old), raw = JSON.parse(packed);
 
 test('the file is written without indentation and is smaller than the old pretty-printed one', () => {
-  assert(!/\n\s/.test(packed.trim()), 'one line'); assert(packed.length < legacyText.length * 0.6, packed.length + ' vs ' + legacyText.length);
+  // The file without the per-person UUIDs must still be under 60% of the old pretty-printed size; the UUIDs (person.uuid, season.js upgradePersonUuids) may add at most 50 bytes per person.
+  const noUuid = JSON.parse(JSON.stringify(old)); Object.values(noUuid.roster.people).forEach(p => { delete p.uuid; });
+  const packedNoUuid = Season.toJson(noUuid), people = Object.keys(raw.roster.people).length;
+  assert(!/\n\s/.test(packed.trim()), 'one line');
+  assert(packedNoUuid.length < legacyText.length * 0.6, 'without UUIDs: ' + packedNoUuid.length + ' vs ' + legacyText.length);
+  assert(packed.length - packedNoUuid.length <= people * 50, 'UUIDs add ' + (packed.length - packedNoUuid.length) + ' bytes for ' + people + ' people');
 });
 test('each person\'s Planning Center record is a list of values, with the field names once (roster.pcKeys when the file has no pcCols)', () => {
   const rawNames = raw.roster.pcKeys || raw.roster.pcCols; assert(Array.isArray(names) && rawNames.length > 10);
@@ -26,7 +31,11 @@ test('loading it back gives exactly the same season as the one that was saved (a
 });
 test('an older file (objects per person, indented, version 4) still opens and gives the same season', () => {
   const v4 = JSON.parse(legacyText), first = v4.roster.people[Object.keys(v4.roster.people)[0]].pc;
-  assert(first && !Array.isArray(first) && v4.version === 4); assert.deepStrictEqual(Season.fromJson(legacyText), old); assert.deepStrictEqual(Season.fromJson(text), old);
+  assert(first && !Array.isArray(first) && v4.version === 4);
+  // fixtures may have different UUIDs and file secrets: compare other fields and check that each person has a UUID
+  // opening also writes one "File upgrade" History entry for what it changed (by design): left out of the comparison
+  const withoutIdentity = s => { const c = JSON.parse(JSON.stringify(s)); Object.values(c.roster.people).forEach(p => { delete p.uuid; }); delete c.config.uuidSecret; c.history = (c.history || []).filter(h => h.label !== 'File upgrade'); return c; };
+  [Season.fromJson(legacyText), Season.fromJson(text)].forEach(s => { Object.values(s.roster.people).forEach(p => assert.ok(p.uuid, 'a UUID')); assert.deepStrictEqual(withoutIdentity(s), withoutIdentity(old)); });
 });
 test('the export\'s column order (roster.pcCols) is kept as it is and is reused for the values, not overwritten or duplicated', () => {
   const s = Season.fromJson(packed), ids = Object.keys(s.roster.people), order = Object.keys(s.roster.people[ids[0]].pc).reverse().concat(['Unused Column']);

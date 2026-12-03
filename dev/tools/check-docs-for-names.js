@@ -13,6 +13,9 @@
 const fs = require('fs'), path = require('path'), cp = require('child_process');
 const Season = require('../app/season.js'), M = require('../app/model.js');
 const { C } = M;
+// Planning Center credentials are reported on their own: file and line only, never the value (even with --show).
+const pc = require('./pc-credentials.js'), pcSecret = pc.secret();
+let credentialLines = 0;
 
 function fail(message) {
   console.error(message);
@@ -120,6 +123,11 @@ let found = 0, files = 0, staged = 0;
 function scan(f, text) {
   const hits = [];
   text.split('\n').forEach((line, i) => {
+    if (pc.matches(line, pcSecret)) {
+      credentialLines++;
+      console.log(f + ':' + (i + 1) + ': Planning Center credential (value not shown)');
+      return;
+    }
     if (!hitRe.test(line)) return;
     hits.push(i + 1);
     if (show) {
@@ -155,4 +163,5 @@ const result = found
   ? found + ' line(s) in ' + files + ' file(s) contain ' + (strict ? 'a name' : 'a full name') + ' from that data file (the names are not printed). Take them out, then run this again.'
   : 'no ' + (strict ? 'name' : 'full name') + ' from that data file in any tracked file';
 console.log(result + ' (' + scope.join(', ') + ')');
-process.exit(found ? 1 : 0);
+if (credentialLines) console.log(credentialLines + ' line(s) hold a Planning Center credential (values not shown). Remove them and run this again.');
+process.exit(found || credentialLines ? 1 : 0);

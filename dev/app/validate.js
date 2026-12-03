@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['validate.js'] = '1.18.6';
+(this.AwanaVersions = this.AwanaVersions || {})['validate.js'] = '1.19.2';
 // File checks for the Validate and Debug tabs. Pure functions: text in, findings out (nothing is read from or written to disk).
 //   validate(text, name) -> { kind, findings: [{ level: 'error' | 'warn' | 'info', msg, check }] }   (check: the part of the file the finding is about: a section name, 'config', 'roster', 'ghosts', 'calendar', 'history', 'replay' or 'file')
 //   inspect(text, name, lastModifiedMs) -> { kind, nameStamp, modified, facts }   (the dates and counts shown on the Debug tab)
@@ -30,10 +30,10 @@
   // What the data-file check covers. test/validate.test.js fails when a section (Season.SECTIONS) or a config key the code uses is missing here, so a new
   // one cannot be added without a check; each entry is exercised by a mutation test there.
   const CHECKED_SECTIONS = ['config', 'handbooks', 'attendance', 'awards', 'given', 'givenNoDate', 'held', 'flags', 'doneBooks', 'doneReviews', 'received', 'adults', 'teamMoves', 'games', 'progress', 'progressNoDate', 'extraSheets', 'announcedNoDate', 'blueWings', 'blueOverrides', 'blueDrops', 'pastTurnout', 'absences', 'roster', 'calendar', 'rotation'];      // (history is checked too, but is not one of Season.SECTIONS: it is the record of changes to them)
-  const CHECKED_CONFIG = ['clubDay', 'blueJewelWeeks', 'teamOrder', 'saveStyleDrive', 'saveStyleLocal', 'autoUpdate', 'autoSave', 'drivePinDays', 'sparksBooks', 'yearBook', 'placePoints', 'books', 'progress', 'awardLists', 'exclude', 'completion', 'endOfYear', 'store', 'teamPlan', 'teamsOk', 'todoIgnored', 'driveDirs', 'bundles', 'bookOrder', 'slideNames', 'medRead', 'medPrinted', 'clubTitle', 'driveKeepName', 'cubbiesDetail', 'tntBook', 'carriedThrough', 'bugButton', 'startTab', 'lessons', 'showHiddenNotes', 'breaks', 'easterFlag', 'clubTagline', 'lastYearCalendar'];
+  const CHECKED_CONFIG = ['uuidSecret', 'seasonEnd', 'coverageConfirmed', 'clubDay', 'blueJewelWeeks', 'teamOrder', 'saveStyleDrive', 'saveStyleLocal', 'autoUpdate', 'autoSave', 'drivePinDays', 'sparksBooks', 'yearBook', 'placePoints', 'books', 'progress', 'awardLists', 'exclude', 'completion', 'endOfYear', 'store', 'teamPlan', 'teamsOk', 'todoIgnored', 'driveDirs', 'bundles', 'bookOrder', 'slideNames', 'medRead', 'medPrinted', 'clubTitle', 'driveKeepName', 'cubbiesDetail', 'tntBook', 'carriedThrough', 'bugButton', 'startTab', 'timeZone', 'pcOrganizationId', 'lessons', 'showHiddenNotes', 'breaks', 'easterFlag', 'clubTagline', 'lastYearCalendar'];
 
   // ---------- the data file ----------
-  function validateData(text, name, out) {
+  function validateData(text, name, out, today) {
     let cur = 'file';      // the part of the file the next finding is about (set before each block below)
     const err = m => out.push({ level: 'error', msg: m, check: cur }), warn = m => out.push({ level: 'warn', msg: m, check: cur }), info = m => out.push({ level: 'info', msg: m, check: cur });
     let o; try { o = JSON.parse(String(text).replace(/^﻿/, '')); } catch (e) { return err('This is not valid JSON (' + e.message + ').'); }
@@ -41,6 +41,11 @@
     if (o.format !== Season.FORMAT) return err('This is not an AWANA data file (its format is ' + (o.format === undefined ? 'missing' : '"' + o.format + '"') + ').');
     if (!(o.version <= Season.VERSION)) return err('This file is from a newer version of the app (version ' + o.version + ', this app reads up to ' + Season.VERSION + ').');
     if (o.version < Season.VERSION) info('This is an older format (version ' + o.version + '). Opening it upgrades it in memory; the next Download data file writes the current format.');
+    const secret = isObj(o.config) ? o.config.uuidSecret : undefined;
+    if (secret !== undefined && (typeof secret !== 'string' || !/^[0-9a-f]{64}$/i.test(secret))) {
+      cur = 'config';
+      return err('The uuidSecret setting must encode 32 bytes in hexadecimal.');
+    }
     let s; try { s = Season.fromJson(text); } catch (e) { return err('The app cannot open this file: ' + e.message); }
 
     if (name) {
@@ -66,7 +71,9 @@
     if (cfg.teamOrder !== undefined && !(Array.isArray(cfg.teamOrder) && cfg.teamOrder.length === TEAMS.length && TEAMS.every(t => cfg.teamOrder.includes(t)))) err('The team color order must list Red, Blue, Green and Yellow once each (it is ' + JSON.stringify(cfg.teamOrder) + ').');
     if (cfg.saveStyleDrive !== undefined && !['inplace', 'dated'].includes(cfg.saveStyleDrive)) err('The Drive save style is ' + JSON.stringify(cfg.saveStyleDrive) + ' (inplace or dated).');
     if (cfg.saveStyleLocal !== undefined && !['single', 'dated'].includes(cfg.saveStyleLocal)) err('The local save style is ' + JSON.stringify(cfg.saveStyleLocal) + ' (single or dated).');
-    if (cfg.startTab !== undefined && !['roster', 'tonight', 'todo'].includes(cfg.startTab)) err('The startTab setting should be roster, tonight or todo.');      // which tab a file opens on (absent means Roster)
+    if (cfg.startTab !== undefined && !['roster', 'tonight', 'todo'].includes(cfg.startTab)) err('The startTab setting should be roster, tonight or todo.');
+    if (cfg.pcOrganizationId !== undefined && !(typeof cfg.pcOrganizationId === 'string' && /^\d{1,40}$/.test(cfg.pcOrganizationId))) err('The Planning Center organization ID should be digits only.');  // set on Options; absent means not set
+    if (cfg.timeZone !== undefined && !(cfg.timeZone === 'system' || (typeof cfg.timeZone === 'string' && (() => { try { new Intl.DateTimeFormat('en-US', { timeZone: cfg.timeZone }); return true; } catch { return false; } })()))) err('The time zone setting should be a time zone name such as America/New_York, or system.');  // the club's clock for club-night matching (absent means Eastern, America/New_York)      // which tab a file opens on (absent means Roster)
     if (cfg.lessons !== undefined) {      // Lessons by week (N2): { on: true | false, groups: { Puggles: { on }, Cubbies, Sparks, 'T&T' } }
       const L = cfg.lessons;
       if (!isObj(L)) err('The lessons setting should be a record with on and groups.');
@@ -115,6 +122,9 @@
       if (cfg.bundles !== undefined && !(Array.isArray(cfg.bundles) && cfg.bundles.every(b => isObj(b) && isTxt(b.name) && Array.isArray(b.items) && b.items.every(i => isObj(i) && isTxt(i.report))))) err('The report bundles (config.bundles) are not a list of a name and items that each name a report.');
       if (cfg.bookOrder !== undefined && !(isObj(cfg.bookOrder) && Object.keys(cfg.bookOrder).every(g => txtList(cfg.bookOrder[g])))) err('The book order (config.bookOrder) is not an object of group to a list of book codes.');
       ['slideNames', 'medRead', 'medPrinted'].forEach(k => { if (cfg[k] !== undefined && !(isObj(cfg[k]) && Object.keys(cfg[k]).every(x => isTxt(cfg[k][x])))) err('The setting ' + k + ' (config.' + k + ') is not an object of text to text.'); });
+      // N98: the season end and the confirmed calendar coverage saved from the Review sign-off dates screen
+      if (cfg.seasonEnd !== undefined && !(isTxt(cfg.seasonEnd) && real(cfg.seasonEnd))) err('The season end (config.seasonEnd) is ' + JSON.stringify(cfg.seasonEnd) + ' (it must be a real date, yyyy-mm-dd).');
+      if (cfg.coverageConfirmed !== undefined && !(cfg.coverageConfirmed && typeof cfg.coverageConfirmed === 'object' && isTxt(cfg.coverageConfirmed.from) && isTxt(cfg.coverageConfirmed.through) && real(cfg.coverageConfirmed.from) && real(cfg.coverageConfirmed.through) && cfg.coverageConfirmed.from <= cfg.coverageConfirmed.through)) err('The confirmed calendar coverage (config.coverageConfirmed) must be a from and through date, from on or before through.');
       if (cfg.carriedThrough !== undefined && !(isTxt(cfg.carriedThrough) && real(cfg.carriedThrough))) err('The carried-through day (config.carriedThrough, the last night of the year this file was started from) is ' + JSON.stringify(cfg.carriedThrough) + ' (it must be a real date, yyyy-mm-dd).');
       ['clubTitle', 'driveKeepName'].forEach(k => { if (cfg[k] !== undefined && !isTxt(cfg[k])) err('The setting ' + k + ' (config.' + k + ') is not text.'); });
       if (cfg.cubbiesDetail !== undefined && !['unit', 'section'].includes(cfg.cubbiesDetail)) err('The Cubbies detail setting (config.cubbiesDetail) is ' + JSON.stringify(cfg.cubbiesDetail) + ' (unit or section).');
@@ -139,7 +149,7 @@
       if (o.roster.pcSource !== undefined && typeof o.roster.pcSource !== 'string') warn('The Planning Center source name (pcSource) is not text; the "as of" line cannot show it.');
     }
     const FLAG_V = /^(x_Active|x_NoPhotos|x_Uni_GivenFlag|x_noteam:Q[1-4])$/, DATE_V = /^(x_FirstSeen|x_LastSeen|x_Uni_(Ordered|Received|Given)Date)$/;
-    const KNOWN_V = /^(x_(Active|InactiveBy|NoPhotos|Notes|FirstSeen|LastSeen|Uni_.*|noteam:Q[1-4])|team:(\d{4}-\d{2}:)?Q[1-4]|(ov|att|prog|award):.*)$/;
+    const KNOWN_V = /^(x_(Active|InactiveBy|NoPhotos|Notes|FirstSeen|LastSeen|Uni_.*|noteam:Q[1-4])|team:(\d{4}-\d{2}:)?Q[1-4]|x_PcAttendee:\d+:\d+|(ov|att|prog|award):.*)$/;
     const unknownV = new Set(); let oldId = 0, diffId = 0;
     if (people) Object.keys(people).forEach(id => {
       const e = people[id];
@@ -368,6 +378,27 @@
     cur = 'ghosts';
     if (ghosts) warn((ghosts === 1 ? '1 record refers to someone who is not on the roster' : ghosts + ' records refer to people who are not on the roster') + ' (' + [...ghost].slice(0, 3).join(', ') + (ghost.size > 3 ? ', …' : '') + ').');
 
+    // N94: a sign-off or attendance mark dated after today is never counted in Statistics. A warning only: the file stays valid. Needs today (YYYY-MM-DD); without it the check is skipped.
+    if (isDate(today || '')) {
+      const after = d => isDate(d) && d > today;
+      const note = (n, what, dates) => warn(plural(n, what + ' is', what + ' are') + ' dated after today (' + dates.slice(0, 3).join(', ') + '). Statistics do not count ' + (n === 1 ? 'it' : 'them') + ' until the date has passed.');
+      // date-keyed sections: a night (attendance, adult attendance, games, awards) is dated by its key
+      [['attendance', 'attendance night', 'attendance'], ['adults', 'adult attendance night', 'adults'], ['games', 'games night', 'games'], ['awards', 'awards night', 'awards']].forEach(([sec, what, c]) => {
+        cur = c;
+        const late = Object.keys(isObj(o[sec]) ? o[sec] : {}).filter(after).sort();
+        if (late.length) note(late.length, what, late);
+      });
+      // sign-offs and given dates: dated by their value
+      cur = 'progress';
+      const lateSign = [];
+      Object.keys(isObj(o.progress) ? o.progress : {}).forEach(id => { const kid = o.progress[id]; if (isObj(kid)) Object.keys(kid).forEach(b => { if (isObj(kid[b])) Object.keys(kid[b]).forEach(k => { if (after(kid[b][k])) lateSign.push(kid[b][k]); }); }); });
+      if (lateSign.length) note(lateSign.length, 'sign-off', lateSign.sort());
+      cur = 'given';
+      const lateGiven = [];
+      Object.keys(isObj(o.given) ? o.given : {}).forEach(id => { const g = o.given[id]; if (isObj(g)) Object.keys(g).forEach(a => { if (after(g[a])) lateGiven.push(g[a]); }); });
+      if (lateGiven.length) note(lateGiven.length, 'given date', lateGiven.sort());
+    }
+
     // calendar and rotation
     cur = 'calendar';
     const cal = Array.isArray(o.calendar) ? o.calendar : [];
@@ -507,9 +538,9 @@
     }
   }
 
-  function validate(text, name) {
+  function validate(text, name, today) {
     const out = [], kind = detect(text);
-    if (kind === 'data') validateData(text, name, out);
+    if (kind === 'data') validateData(text, name, out, today);
     else if (kind === 'json') {
       let o = null; try { o = JSON.parse(String(text).replace(/^﻿/, '')); } catch (e) { out.push({ level: 'error', msg: 'This is not valid JSON (' + e.message + ').' }); }
       if (o) out.push(isObj(o) && o.format !== undefined ? { level: 'error', msg: 'This is JSON but not an AWANA data file (its format is "' + o.format + '").' } : { level: 'warn', msg: 'This is JSON but not an AWANA data file, so this app cannot open it.' });

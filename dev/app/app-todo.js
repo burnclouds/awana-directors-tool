@@ -1,10 +1,18 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-todo.js'] = '1.24.2';
+(this.AwanaVersions = this.AwanaVersions || {})['app-todo.js'] = '1.24.3';
 // To do tab: opens when a Planning Center export has been imported. Shows the file check for that export, what the import did,
 // and everything that still needs doing (todo.js computes it from the roster, so it stays right as you fix things).
 // An item can be ignored (accepted as it is): it is hidden and not counted until you bring it back. Ignored items are kept in the data file (config.todoIgnored), so they stay ignored next week; without a data file they last for the session.
 (function () {
   const { C, X } = Model;
+  // N96: the child a note is about. A note saved without one (made on a Person page before the child was kept) gets the one roster child whose full name is the last part of its Where trail; none or several matches leave it blank.
+  function kidOfNote(f) {
+    if (f.kid) return f.kid;
+    const parts = (f.trail || []).map(x => String(x));
+    const hits = App.master.people.filter(p => Model.isClubber(p) && parts.some(t => t === Model.fullName(p) || t.endsWith(' ' + Model.fullName(p))));
+    return hits.length === 1 ? hits[0][X.ID] : '';
+  }
   const App = window.App, esc = App.esc, $ = id => document.getElementById(id);
+  App.noteKid = kidOfNote;      // N96: for the browser test; the To do list calls it directly
   const ui = { onlyNew: true, showIgnored: false, view: 'person', tdOpen: {} };      // a view choice for this visit only: not stored
   // The ignored list: in the data file when there is one (it travels with the file and is undoable), else just for this session. quiet = do not log yet (used when ignoring a whole list at once).
   const sessionIgnored = new Set(), listOf = () => App.season ? (Array.isArray(App.season.config.todoIgnored) ? App.season.config.todoIgnored : (App.season.config.todoIgnored = [])) : null;
@@ -131,6 +139,20 @@
       esc(lab) + '"><b>' + esc(lab) + ':</b>' + summary + controls +
       (closed ? '' : ' <span class="status">(not counted in the To do number)</span>') + '</section>';
   }
+  // N97: To do's view choices that are not saved in the file (the Show-hidden box is saved, so it is not shared).
+  // Defaults (only the new people, ignored hidden, person view) are left out of the code.
+  App.locationViews.todo = {
+    get: () => ({ onlyNew: ui.onlyNew ? '' : 'no', ignored: ui.showIgnored ? 'yes' : '', view: ui.view === 'person' ? '' : ui.view }),
+    open(view) {
+      const skipped = [];
+      if (view.onlyNew !== undefined) ui.onlyNew = view.onlyNew !== 'no';
+      if (view.ignored !== undefined) ui.showIgnored = view.ignored === 'yes';
+      if (view.view !== undefined) { if (['person', 'task'].includes(view.view)) ui.view = view.view; else skipped.push('view'); }
+      render();
+      if (view.ignored === 'yes' && !ui.showIgnored) skipped.push('ignored');      // nothing is ignored in this file, so the box is gone
+      return skipped;
+    }
+  };
   function render() {
     const el = $('todoWrap');
     if (!App.master) { el.innerHTML = '<p class="status">Load a roster first (Import&hellip;).</p>'; $('todoBadge').textContent = ''; return; }
@@ -159,9 +181,9 @@
     if (App.season && App.flagWhere) h += '<section class="pcard flagcard"><h3>Notes and flags (' + hn.open.length + ') <span class="status">to review</span></h3><p class="status">Type a general note here, or press <b>&#9873; Flag</b> in the top bar and click anything on any tab. <b>Go</b> opens the sheet at that place; <b>Clear</b> removes a note or flag when you are done with it.</p>' +
       (hn.hidden.length ? '<p class="status"><label><input type="checkbox" id="tdShowHidNotes"' + (showHid ? ' checked' : '') + '> Show hidden (' + hn.hidden.length + ')</label> <span class="status">hidden notes stay on the child\'s sheet and in History</span></p>' : '') +
       '<p class="noteadd"><input type="text" id="tdNoteText" size="60" maxlength="500" placeholder="Add a note (for example: ask the leaders about Rank sign-offs)" aria-label="New note"> <button type="button" id="tdNoteAdd" class="primary">Add note</button></p>' +
-      (flagRows.length ? '<table class="roster"><thead><tr><th>Child</th><th>Where</th><th>Note</th><th>Added</th><th></th></tr></thead><tbody>' + flagRows.map(f => { const p = f.kid ? App.master.people.find(x => x[Model.X.ID] === f.kid) : null;
+      (flagRows.length ? '<table class="roster"><thead><tr><th>Child</th><th>Where</th><th>Note</th><th>Added</th><th></th></tr></thead><tbody>' + flagRows.map(f => { const kid = kidOfNote(f), p = kid ? App.master.people.find(x => x[Model.X.ID] === kid) : null;
         const hid = Season.isFlagHidden(f);
-        return '<tr data-flag="' + esc(f.id) + '"' + (hid ? ' class="off"' : '') + '><td>' + (f.kid ? esc(p ? Model.fullName(p) : f.kid) : '<span class="status">&mdash;</span>') + '</td><td>' + esc(App.flagWhere(f)) + (App.flagMissing && App.flagMissing.has(f.id) ? ' <span class="status">(spot not found)</span>' : '') + '</td><td class="wrap">' + '<span class="notetext">' + esc(f.note) + '</span>' + (f.replies ? Season.bugThread(f).map(r => '<div class="bugreply"><span class="bugtext">' + esc(r.text) + '</span> <span class="status">' + (r.by === 'developer' ? 'Developer' : 'Leader') + ', ' + esc(r.at) + '</span>' + (r.id === 'legacy' ? '' : ' <button type="button" class="linklike" data-editreply="' + esc(f.id) + '" data-rid="' + esc(r.id) + '">Edit</button> <button type="button" class="linklike" data-rmreply="' + esc(f.id) + '" data-rid="' + esc(r.id) + '">Remove</button>') + '</div>').join('') : '') + (hid ? ' <span class="status">(hidden)</span>' : '') + '</td><td class="status">' + esc(f.at) + '</td><td>' + (f.level !== 'general' ? '<button type="button" data-goflag="' + esc(f.id) + '">Go</button> ' : '') + '<button type="button" data-editnote="' + esc(f.id) + '">Edit</button> <button type="button" data-replyflag="' + esc(f.id) + '">Reply</button> ' + '<button type="button" data-hideflag="' + esc(f.id) + '" data-on="' + (hid ? '' : '1') + '" title="' + (hid ? 'Show this note in the list again' : 'Hide this note from the list. It stays on the child\'s sheet and in History.') + '">' + (hid ? 'Unhide' : 'Hide') + '</button> <button type="button" data-clearflag2="' + esc(f.id) + '">Clear</button></td></tr>'; }).join('') + '</tbody></table>' : hn.hidden.length ? '<p class="status">Nothing to review. ' + hn.hidden.length + ' hidden.</p>' : '<p class="status">No notes yet.</p>') + '</section>';
+        return '<tr data-flag="' + esc(f.id) + '"' + (hid ? ' class="off"' : '') + '><td>' + (kid ? esc(p ? Model.fullName(p) : kid) : '<span class="status">&mdash;</span>') + '</td><td>' + esc(App.flagWhere(f)) + (App.flagMissing && App.flagMissing.has(f.id) ? ' <span class="status">(spot not found)</span>' : '') + '</td><td class="wrap">' + '<span class="notetext">' + esc(f.note) + '</span>' + (f.replies ? Season.bugThread(f).map(r => '<div class="bugreply"><span class="bugtext">' + esc(r.text) + '</span> <span class="status">' + (r.by === 'developer' ? 'Developer' : 'Leader') + ', ' + esc(r.at) + '</span>' + (r.id === 'legacy' ? '' : ' <button type="button" class="linklike" data-editreply="' + esc(f.id) + '" data-rid="' + esc(r.id) + '">Edit</button> <button type="button" class="linklike" data-rmreply="' + esc(f.id) + '" data-rid="' + esc(r.id) + '">Remove</button>') + '</div>').join('') : '') + (hid ? ' <span class="status">(hidden)</span>' : '') + '</td><td class="status">' + esc(f.at) + '</td><td>' + (f.level !== 'general' ? '<button type="button" data-goflag="' + esc(f.id) + '">Go</button> ' : '') + '<button type="button" data-editnote="' + esc(f.id) + '">Edit</button> <button type="button" data-replyflag="' + esc(f.id) + '">Reply</button> ' + '<button type="button" data-hideflag="' + esc(f.id) + '" data-on="' + (hid ? '' : '1') + '" title="' + (hid ? 'Show this note in the list again' : 'Hide this note from the list. It stays on the child\'s sheet and in History.') + '">' + (hid ? 'Unhide' : 'Hide') + '</button> <button type="button" data-clearflag2="' + esc(f.id) + '">Clear</button></td></tr>'; }).join('') + '</tbody></table>' : hn.hidden.length ? '<p class="status">Nothing to review. ' + hn.hidden.length + ' hidden.</p>' : '<p class="status">No notes yet.</p>') + '</section>';
     h += '<p>Group by: <label class="tdview"><input type="radio" name="tdView" value="person"' + (ui.view === 'person' ? ' checked' : '') + '> person</label> &nbsp; <label class="tdview"><input type="radio" name="tdView" value="task"' + (ui.view === 'task' ? ' checked' : '') + '> task</label> <span class="status">(person: everything for one child in one place; task: one list per kind of job, with the bulk buttons)</span></p>';
     if (ui.view === 'person') { el.innerHTML = h + (peopleHtml(res, li, only) || '<p class="ok">Nothing left to do.</p>'); return; }
     h += shown.map(g => {

@@ -176,6 +176,8 @@ const boxes = pdf => [...pdf.toString('latin1').matchAll(/\/MediaBox\s*\[\s*0\s+
     assert.deepEqual(await metadata(), ['true', 'true', 'true']);
     assert.match((await labels(page)).join(), /Blank attendance form/);
     assert.equal(await page.locator('[data-cover-emergency="' + mixed + '"]').count(), 0);
+    // wait until the report has drawn, so this negative check cannot pass on an empty page
+    await page.waitForFunction(() => document.querySelectorAll('#report .sheet').length > 0 && document.getElementById('report').innerText.length > 0);
     assert.doesNotMatch(await page.locator('#report').innerText(), /TEST Blank|TEST Filled/);
     await selectRoom(page, puggles);
     assert.doesNotMatch((await labels(page)).join() + await page.locator('#coverStatus').innerText(), /progress/i);
@@ -188,6 +190,8 @@ const boxes = pdf => [...pdf.toString('latin1').matchAll(/\/MediaBox\s*\[\s*0\s+
     await open(page, full);
     await toggle(page, 'notes', false);
     await ready(page);
+    // the report is drawn lazily after Print is enabled: wait for the first child's sheet before reading the text
+    await page.waitForFunction(() => /TEST Sparks 01/.test(document.getElementById('report').innerText));
     assert.match(await page.locator('#report').innerText(), /TEST Sparks 01/);
     await refresh(page, s => { s.roster.people = {}; });
     assert.equal(await page.evaluate(() => App.master.people.length), 0);

@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app.js'] = '1.77.19';
+(this.AwanaVersions = this.AwanaVersions || {})['app.js'] = '1.77.21';
 (function () {
   // BEGIN PLAYTEST
   const playtest = window.Playtest;
@@ -69,7 +69,7 @@
     // (App.localHandle, reset when a file is opened); other browsers download the file. Resolves false when the person cancels the Save as box.
     download(name, text, type, opts) {
       // BEGIN PLAYTEST
-      if (playtest && type === 'application/json') return savePlaytest(name, text, opts);
+      if (playtest && type === 'application/json' && !opts?.local) return savePlaytest(name, text, opts);
       // END PLAYTEST
       const note = opts?.note;
       const final = testFiles.size ? testName(name) : name, local = (record = true) => {
@@ -145,6 +145,7 @@
       });
       playtestWrites = write.catch(() => {});
       const sent = await write;
+      if (sent && target.id) App.playtestSaved?.(target);      // a save to Drive keeps the one-click "Open …" button on the file just written
       if (note && sent) note.dest = target.id ? 'playtest-drive' : 'playtest-local';
       return sent;
     } catch (err) {
@@ -245,7 +246,7 @@
   // renamed or moved to another room is shown for review first.
   // What the To do tab shows about the file just imported: the file check, the counts, and who was added. The page opens when an import finishes.
   function recordImport(name, text, counts, newIds) {
-    let findings = []; try { findings = Validate.validate(text, name).findings; } catch (e) { /* the check is advisory */ }
+    let findings = []; try { findings = Validate.validate(text, name, today()).findings; } catch (e) { /* the check is advisory */ }
     const c = Object.assign({}, counts); delete c.ids; delete c.loose;      // (applyPlan also reports the people and the rows that belong to nobody, for the kept record; they are not counts to show)
     const cap = master && master.pcExport, kept = cap ? { cols: cap.names.length, unused: cap.names.filter(n => !Model.PC_KNOWN.includes(n) && !Model.PC_ROLES.some(r => r.col === n)).length, loose: cap.loose.length, blank: cap.blankRows } : null;
     App.lastImport = { name, text, asOf: master && master.pcAsOf, findings, counts: c, kept, newIds: newIds || new Set() };
@@ -808,11 +809,27 @@
     const sh = $('rosterShowing'); if (sh) { sh.hidden = !bits.length; sh.textContent = bits.length ? 'Showing: ' + bits.join(' \u00b7 ') + ' \u2014 ' + list.length + ' of ' + (master ? master.people.length : 0) + ' people' : ''; }
     const fs = $('rosterFilterSum'); if (fs) { const t = 'Filter: ' + (bits.filter(x => !/^matching|column filter/.test(x)).join(', ') || 'everyone active'); if (fs.textContent !== t) fs.textContent = t; }
   }
+  // N97: the Roster's shareable filters (class, clubbers or volunteers, active or inactive). The search box is never shared.
+  const rosterRoomOf = value => value === 'all' ? '' : value;
+  App.locationViews.roster = {
+    // Defaults (all classes, both roles, active) are left out, so a plain spot's code stays minimal.
+    get: () => ({ room: $('fRoom').value, role: $('fRole').value, inactive: $('fInactive').value === 'active' ? '' : $('fInactive').value, nophotos: rs.f.nophotos || '', team: rs.f.team || '' }),
+    open(view) {
+      const skipped = [];
+      if (view.room !== undefined) { const v = rosterRoomOf(view.room); if ([...$('fRoom').options].some(o => o.value === v)) $('fRoom').value = v; else skipped.push(view.room + ' class'); }
+      if (view.role !== undefined) { if (['', 'kid', 'vol'].includes(view.role)) $('fRole').value = view.role; else skipped.push('role'); }
+      if (view.inactive !== undefined) { if (['active', 'inactive', 'all'].includes(view.inactive)) $('fInactive').value = view.inactive; else skipped.push('active'); }
+      if (view.team !== undefined) { if (['', 'Red', 'Blue', 'Green', 'Yellow', 'none'].includes(view.team)) { if (view.team) rs.f.team = view.team; else delete rs.f.team; } else skipped.push('team'); }      // the team color for the quarter showing, or no team
+      if (view.nophotos !== undefined) { if (['', 'Yes', 'No'].includes(view.nophotos)) { if (view.nophotos) rs.f.nophotos = view.nophotos; else delete rs.f.nophotos; } else skipped.push('no photos'); }      // the column filter, Yes or No
+      renderRoster();
+      return skipped;
+    }
+  };
   function renderRoster() {
     const wrap = $('rosterWrap');
     if (!master) { wrap.innerHTML = '<p style="padding:16px" class="status">Import your data file and this week\u2019s Planning Center export (Import\u2026) to begin.</p>'; $('count').textContent = ''; return; }
     const list = visiblePeople();
-    wrap.innerHTML = '<table class="roster">' + rosterHead() + rosterBody(list) + '</table>';
+    wrap.innerHTML = (App.planningCenterOn && App.pcRosterHtml ? App.pcRosterHtml() : '') + '<table class="roster" data-loc="roster.table">' + rosterHead() + rosterBody(list) + '</table>';
     rosterCount(list);
   }
   // Typing in a filter box or choosing a sort changes only the rows, so the box you are typing in is never replaced.
@@ -1009,7 +1026,10 @@
   document.addEventListener('keydown', e => {
     if (!isDateBox(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
     if (/^[0-9/]$/.test(e.key)) typed.set(e.target, (typed.get(e.target) || '') + e.key);
-    else if (e.key === 'Backspace' || e.key === 'Delete') typed.delete(e.target);
+    else if (e.key === 'Backspace' || e.key === 'Delete') {      // N100: clears the whole date, not one segment; saved the same way as any other change
+      e.preventDefault(); typed.delete(e.target);
+      if (e.target.value || e.target.validity?.badInput) { e.target.value = ''; e.target.dispatchEvent(new Event('input', { bubbles: true })); e.target.dispatchEvent(new Event('change', { bubbles: true })); }
+    }
     else if (e.key === 'Enter') finishDateBox(e.target);
     else if (e.key === 'Tab' && App.sheetTab && App.sheetTab(e.target, e.shiftKey ? -1 : 1)) e.preventDefault();      // progress sheet: date box to date box
     else if (e.key === 'Tab' && !e.shiftKey && !e.target.value && finishDateBox(e.target)) { e.preventDefault(); if (document.activeElement === e.target) focusAfter(e.target); }      // month and day typed, no year: this year is filled in, then on to the next box
@@ -1208,6 +1228,16 @@
   };
   // The sizes first, then the dates, then Notes: what you see, the Tab order and a screen reader's order are the same on a computer and in the phone cards.
   const UNI_FIELDS = [['SIZE_VERIFIED', 'Size', 1], ['SIZE_ORDERED', 'Size ordered', 1, 1], ['SIZE_GIVEN', 'Size given', 1, 1], ['ORDERED', 'Ordered', 0], ['RECEIVED', 'Received', 0], ['GIVEN', 'Given out', 0], ['NOTES', 'Notes', 0]];
+  // N97: the Uniforms filter (not yet ordered, ordered but not received, received but not given out).
+  App.locationViews.uniforms = {
+    get: () => ({ filter: $('uFilter').value }),
+    open(view) {
+      if (view.filter === undefined) return [];
+      if (!['', 'order', 'receive', 'give'].includes(view.filter)) return ['filter'];
+      $('uFilter').value = view.filter; renderUniforms();
+      return [];
+    }
+  };
   function renderUniforms() {
     const wrap = $('uniWrap');
     if (!master) { wrap.innerHTML = '<p style="padding:16px" class="status">Load a roster first.</p>'; return; }

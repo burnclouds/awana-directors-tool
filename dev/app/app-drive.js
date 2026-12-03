@@ -90,6 +90,9 @@
   // N41: the last Drive data file opened in this browser (its ID and exact name). Kept after sign-out. Blocked storage just means nothing is remembered.
   const LAST_KEY = /* PLAYTEST: 'playtest:' + */ 'awana-drive-last';
   const rememberLast = f => { try { localStorage.setItem(LAST_KEY, JSON.stringify({ id: f.id, name: f.name })); } catch (e) { /* storage blocked */ } };
+  // BEGIN PLAYTEST
+  App.playtestSaved = f => { if (f && f.id && f.name) rememberLast(f); };      // playtest4: a save to the playtest file on Drive updates the remembered file, so the one-click button never reopens an older copy
+  // END PLAYTEST
   const lastFile = () => { try { const v = JSON.parse(localStorage.getItem(LAST_KEY) || 'null'); return v && v.id && v.name ? v : null; } catch (e) { return null; } };
   // Load the picked Drive files (the same for the picker and the remembered file). The data file is remembered after a successful open.
   function openPicks(picks) { return queue(() => openPicksRun(picks)); }
@@ -211,16 +214,35 @@
       }
       return Season.toJson(merged.season);
     };
+    // A file with no UUID secret gets a new random one on each parse. Calendar review rereads the same revision, so the first parse's secret and UUIDs are kept for that revision: the approval key then still matches.
+    const remoteSeason = (text, revision) => {
+      const s = Season.fromJson(text);
+      if (JSON.parse(text).config?.uuidSecret !== undefined) return s;
+      const kept = c.remoteIds;
+      if (!kept || kept.revision !== revision) { c.remoteIds = { revision, secret: s.config.uuidSecret, uuids: Object.fromEntries(Object.entries(s.roster?.people || {}).map(([id, p]) => [id, p.uuid])) }; return s; }
+      s.config.uuidSecret = kept.secret;
+      Object.entries(s.roster?.people || {}).forEach(([id, p]) => { if (kept.uuids[id]) p.uuid = kept.uuids[id]; });
+      return s;
+    };
     const merge = async (remote, revision, repair) => {
       const base = repair ? Season.snapshot(Season.fromJson(repair.base)) : c.base;
       const incoming = repair ? Season.fromJson(repair.local) : local;
       if (!interactive && !opts?.auto) throw new Error('The Drive merge summary could not open. Reopen the app to review this save.');
       if (!interactive) {      // the Planning Center block (the export record, its columns, "as of" and every person's values) goes whole from one side, never mixed (R17)
-        const theirs = Season.fromJson(remote), al = window.DataMerge && DataMerge.alignPc ? DataMerge.alignPc(base, incoming, theirs) : { ours: incoming, theirs };
-        merged = Season.merge3(base, al.ours, al.theirs, { from: 'another save' });
+        const theirs = remoteSeason(remote, revision);
+        // A person's UUID is an identity: the base and this copy take the Drive copy's UUID, so a copy made with another secret is not a clash.
+        const withUuidOf = (x, from) => {
+          const people = (x.roster && x.roster.people) || {}, src = (from.roster && from.roster.people) || {};
+          const fix = Object.keys(people).filter(id => src[id] && src[id].uuid && people[id] && people[id].uuid !== src[id].uuid);
+          if (!fix.length) return x;      // nothing to change: the object goes to the merge exactly as before
+          const c = JSON.parse(JSON.stringify(x)); fix.forEach(id => { c.roster.people[id].uuid = src[id].uuid; }); return c;
+        };
+        const baseA = withUuidOf(base, theirs), incomingA = withUuidOf(incoming, theirs);
+        const al = window.DataMerge && DataMerge.alignPc ? DataMerge.alignPc(baseA, incomingA, theirs) : { ours: incomingA, theirs };
+        merged = Season.merge3(baseA, al.ours, al.theirs, { from: 'another save' });
         return acceptMerge(al.ours, al.theirs, revision);
       }
-      const P = DataMerge.plan(Season.fromJson(remote), incoming, Object.assign({ base, pc: true, removals: true, from: 'this copy' }, App.mergeNames(ours)));
+      const P = DataMerge.plan(remoteSeason(remote, revision), incoming, Object.assign({ base, pc: true, removals: true, from: 'this copy' }, App.mergeNames(ours)));
       for (const conflict of P.conflicts) {
         const fingerprint = JSON.stringify(conflict);
         if (fingerprints[conflict.id] !== fingerprint) delete choices[conflict.id];

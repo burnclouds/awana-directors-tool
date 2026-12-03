@@ -511,7 +511,7 @@ test('a version 1 season file (no roster, calendar or rotation) still opens, wit
 
 test('roster, calendar and rotation survive a JSON round trip unchanged', () => {
   const s = S.blank('2026-27');
-  s.roster = { cols: ['award:x'], people: { 'r1_Ann_Lee': { pc: { 'First Name': 'Ann' }, v: { 'team:Q1': 'Red' } } } };
+  s.roster = { cols: ['award:x'], people: { 'r1_Ann_Lee': { uuid: '00000000-0000-4000-8000-0000000000a1', pc: { 'First Name': 'Ann' }, v: { 'team:Q1': 'Red' } } } };      // a person already has a UUID, so opening keeps it (the round trip is then unchanged)
   s.calendar = cal.map(clone); s.rotation = [['Time', 'Sparks'], ['6:30', 'Game']];
   const back = S.fromJson(S.toJson(s));
   assert.deepStrictEqual([back.roster, back.calendar, back.rotation], [s.roster, s.calendar, s.rotation]);
@@ -572,6 +572,19 @@ test('the last-seen date stamp that every export refresh rewrites is not version
   assert.strictEqual(S.record(s, snap).changes.length, 1);
 });
 
+test('History never shows a volunteer phone number but the entry keeps it for undo (N91)', () => {
+  const d = c => S.describe(c, id => 'Ann Lee'), P = ['roster', 'people', 'k1', 'v', 'x_VolPhone'];
+  const chg = d({ p: P, o: '5551230001', n: '5559990002' }), add = d({ p: P, n: '5559990002' }), clr = d({ p: P, o: '5551230001', n: '' }), clr2 = d({ p: P, o: '5551230001' }), addB = d({ p: P, o: '', n: '5559990002' });
+  assert.strictEqual(chg, 'Ann Lee · volunteer phone changed'); assert.strictEqual(add, 'Ann Lee · volunteer phone added'); assert.strictEqual(addB, 'Ann Lee · volunteer phone added');
+  assert.strictEqual(clr, 'Ann Lee · volunteer phone cleared'); assert.strictEqual(clr2, 'Ann Lee · volunteer phone cleared');
+  assert.ok(!/\d{4}/.test([chg, add, clr].join(' ')));
+  assert.strictEqual(d({ p: ['roster', 'people', 'k1', 'v', 'x_Notes'], o: 'a', n: 'b' }), 'Ann Lee · x_Notes: a → b', 'other fields still show values');
+  const s = S.blank('2026-27'); s.roster = { people: { k1: { pc: {}, v: { x_VolPhone: '5551230001' } } } };
+  const edit = recorder(s); const e = edit(t => { t.roster.people.k1.v.x_VolPhone = '5559990002'; }, 1);
+  assert.ok(e, 'the change is logged'); assert.strictEqual(s.history.length, 1);
+  assert.ok(JSON.stringify(s.history).includes('5551230001'), 'stored entry keeps the real value');
+  assert.strictEqual(S.at(s, 0).roster.people.k1.v.x_VolPhone, '5551230001', 'undo restores the real number');
+});
 test('the export date and source are kept in the roster section and described in plain words', () => {
   const s = S.blank('2026-27'); s.roster.pcAsOf = '2026-10-28'; s.roster.pcSource = 'x.csv';
   assert.strictEqual(S.fromJson(S.toJson(s)).roster.pcAsOf, '2026-10-28');

@@ -33,7 +33,7 @@ test('newSeason writes the closed year once, later seasons keep it, and the same
 });
 test('the section round-trips and is left out of the file while empty', () => {
   const s = base('2026-27'); assert(!('pastTurnout' in JSON.parse(S.toJson(s))));
-  S.addPastYear(s, '2025-26', { a1: { nights: 20, came: 15 } }); const text = S.toJson(s); assert.strictEqual(S.toJson(S.fromJson(text)), text);
+  S.addPastYear(s, '2025-26', { a1: { nights: 20, came: 15 } }); const text = S.toJson(S.fromJson(S.toJson(s))); assert.strictEqual(S.toJson(S.fromJson(text)), text);      // opened first (opening gives each person a UUID), then the round trip
 });
 test('Add an earlier year: counts only, for children on this roster, never twice, and says so in numbers', () => {
   const old = base('2024-25'); old.calendar = calOf(OLD); here(old, 'a1', OLD); here(old, 'zz9', OLD); old.roster.people.zz9 = { pc: {}, v: {} };
@@ -143,7 +143,7 @@ test('store points: carried awards and sections add nothing to the new year', ()
 test('the History replay stays clean after the carry and an edit', () => {
   const n = S.newSeason(closedYear(), '2026-27'); assert.deepStrictEqual(S.replayDiff(n), []);
   n.calendar = calOf(NEW); const snap = S.snapshot(n); S.setProgress(n, 'b2', 'HG', 'RJ1.3', NEW[1]); S.record(n, snap, { now: '2026-09-16T20:00:00.000Z' });
-  assert.deepStrictEqual(S.replayDiff(n), [], 'replay agrees with the data'); const t = S.toJson(n); assert.strictEqual(S.toJson(S.fromJson(t)), t, 'the carried file round-trips');
+  assert.deepStrictEqual(S.replayDiff(n), [], 'replay agrees with the data'); const t = S.toJson(S.fromJson(S.toJson(n))); assert.strictEqual(S.toJson(S.fromJson(t)), t, 'the carried file round-trips');
 });
 test('blue jewels come out the same with or without the carried progress', () => {
   const s = closedYear(), n = S.newSeason(s, '2026-27'), bare = S.newSeason(s, '2026-27'); ['progress', 'awards', 'given', 'handbooks'].forEach(k => { bare[k] = {}; });

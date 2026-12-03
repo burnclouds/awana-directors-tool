@@ -12,7 +12,7 @@ test('no banned label variants in the controls', () => {
   ['Kids + volunteers', 'Kids only', 'Clubbers and adults', 'Adults only', 'Active only', 'Inactive only', 'Active and inactive', 'show inactive', 'All rooms'].forEach(w => assert(!controls.includes(w) && !appjs.includes('>' + w + '<'), 'still says: ' + w));
 });
 test('the class label is Class, not Room, on Roster, Attendance and Reports', () => {
-  assert(/<label>Class <select id="attRoom">/.test(html), 'Attendance'); assert(/<label id="oRoom">Class <select id="oRoomSel">/.test(html), 'Reports'); assert(/label: 'Class', val: p => Model\.room\(p\)/.test(appjs), 'Roster column');
+  assert(/<label>Class <select id="attRoom"/.test(html), 'Attendance'); assert(/<label id="oRoom">Class <select id="oRoomSel">/.test(html), 'Reports'); assert(/label: 'Class', val: p => Model\.room\(p\)/.test(appjs), 'Roster column');
 });
 test('one inactive control with the same three words on Roster and Person', () => {
   assert(/<select id="fInactive"[^>]*><option value="active">Active<\/option><option value="inactive">Inactive<\/option><option value="all">Everyone<\/option>/.test(html), 'Roster');

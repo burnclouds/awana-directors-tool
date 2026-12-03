@@ -78,9 +78,11 @@
     }
     return url;
   }
-  function createClient({ accessToken, fetch = globalThis.fetch }) {
+  // authorization: the complete Authorization header. Omit it for an OAuth access token (Bearer). A personal access token
+  // uses Basic with "app ID:secret" (used only by the localhost test path in app-pc-connect.js).
+  function createClient({ accessToken, authorization, fetch = globalThis.fetch }) {
     const headers = version => ({
-      Authorization: 'Bearer ' + accessToken, Accept: 'application/vnd.api+json',
+      Authorization: authorization || 'Bearer ' + accessToken, Accept: 'application/vnd.api+json',
       ...(version ? { 'X-PCO-API-Version': version } : {}),
     });
     async function read(path, { version, signal, project }) {

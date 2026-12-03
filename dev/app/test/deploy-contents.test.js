@@ -3,6 +3,11 @@
 // Planted problems are only ever written to temporary copies, never to the repo. Invented data only. Usage: node test/deploy-contents.test.js
 const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path');
 const { spawnSync } = require('child_process');
+// A temporary credentials file with an invented secret, for the literal-secret case. Removed when the test exits.
+const credsFile = path.join(os.tmpdir(), 'pc-creds-test-' + process.pid + '.txt');
+fs.writeFileSync(credsFile, 'Client ID:\nTESTONLY-client\n\nSecret:\nTESTONLY-literal-secret-42\n');
+process.env.PC_CREDENTIALS_FILE = credsFile;
+process.on('exit', () => { try { fs.unlinkSync(credsFile); } catch (e) { /* already gone */ } });
 let passed = 0, failed = 0;
 function test(name, fn) { try { const r = fn(); passed++; console.log('  ' + (r === 'skip' ? 'skip ' : 'ok   ') + name); } catch (e) { failed++; console.log('  FAIL ' + name + '\n       ' + String(e.message).split('\n')[0]); } }
 const TEXT = /\.(js|html|css|json|csv|svg|md|txt)$/i;
@@ -30,6 +35,15 @@ function problems(app) {
   });
   const cfg = path.join(app, 'drive-config.js');
   if (fs.existsSync(cfg) && /client_secret|refresh_token|-----BEGIN/.test(fs.readFileSync(cfg, 'utf8'))) out.push('drive-config.js holds a secret (client secret, refresh token or a key block)');
+  // Planning Center credentials (personal access token, access tokens, or the secret in the credentials file) must never reach a built file.
+  // Only the file is named; the matching value is never printed.
+  const pc = require('../../tools/pc-credentials.js'), pcSecret = pc.secret();
+  files.forEach(f => {
+    if (!TEXT.test(f)) return;
+    fs.readFileSync(path.join(app, f), 'utf8').split('\n').forEach((line, i) => {
+      if (pc.matches(line, pcSecret)) out.push('Planning Center credential in ' + f + ' line ' + (i + 1) + ' (value not shown)');
+    });
+  });
   const sw = path.join(app, 'sw.js');
   if (fs.existsSync(sw) && /__RELEASE__|__SHELL__/.test(fs.readFileSync(sw, 'utf8'))) out.push('sw.js has an unstamped placeholder (__RELEASE__ or __SHELL__)');
   return out;
@@ -73,12 +87,18 @@ function isDirectory(dir) {
   return fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory();
 }
 
+// D5b: the live tree must never carry the playtest-only scripts, at any depth.
+function playtestFiles(app) {
+  return walk(app).map(f => path.basename(f)).filter(n => n === 'playtest.js' || n === 'build-channel.js').map(n => 'playtest file in the live tree: ' + n);
+}
+
 function checkDeploy(root) {
   const liveApp = path.join(root, 'app');
   const playtest = path.join(root, 'playtest');
   const playtestApp = path.join(playtest, 'app');
   return {
-    live: isDirectory(liveApp) ? [...problems(liveApp), ...missing(liveApp)] : ['no deploy/app folder'],
+    // The guard applies to the live tree only. A playtest candidate (DEPLOY_CONTENTS_CHANNEL=playtest) has its own app/ folder, which is supposed to hold playtest.js.
+    live: isDirectory(liveApp) ? [...problems(liveApp), ...missing(liveApp), ...(channel === 'playtest' ? [] : playtestFiles(liveApp))] : ['no deploy/app folder'],
     playtest: !fs.existsSync(playtest) ? 'absent' :
       isDirectory(playtestApp) ? [...problems(playtestApp), ...missing(playtestApp)] : ['deploy/playtest has no app folder'],
   };
@@ -171,7 +191,30 @@ if (override === undefined && channel === undefined) {
   planted('e-mail outside the invented domains', d => writeDemo(d, 'x-TEST.csv', 'Email\nsomeone@realmail.test\n'), 'e-mail outside the invented domains');
   planted('phone number outside 555-01xx', d => writeDemo(d, 'x-TEST.csv', 'Phone\n000-555-0200\n'), 'phone-shaped number outside 555-01xx');
   planted('secret in drive-config.js', d => fs.appendFileSync(path.join(d, 'drive-config.js'), '\n// client_secret: placeholder\n'), 'holds a secret');
-  planted('unstamped service worker', d => fs.writeFileSync(path.join(d, 'sw.js'), "const RELEASE = '__RELEASE__';\n"), 'unstamped placeholder');
+  // The fixture strings are joined from parts so that this tracked file does not itself contain a token-shaped value.
+  planted('Planning Center token', d => fs.appendFileSync(path.join(d, 'app-pc-connect.js'), '\n// ' + ['pco', 'pat'].join('_') + '_TESTONLY0001\n'), 'Planning Center credential');
+  planted('access token value', d => fs.appendFileSync(path.join(d, 'app-pc-connect.js'), "\nconst x = { access_token: '" + 'TESTONLY' + 'TOKENVALUE0000000001' + "' };\n"), 'Planning Center credential');
+  planted('the secret from the credentials file', d => fs.appendFileSync(path.join(d, 'app-pc-connect.js'), '\n// TESTONLY-literal-secret-42\n'), 'Planning Center credential');
+  planted('unstamped service worker',d => fs.writeFileSync(path.join(d, 'sw.js'), "const RELEASE = '__RELEASE__';\n"), 'unstamped placeholder');
+
+  for (const name of ['playtest.js', 'build-channel.js']) {
+    test('live: a planted ' + name + ' gives the playtest-file diagnostic', () => withTempDeploy(tmp => {
+      fs.writeFileSync(path.join(tmp, 'app', name), '// x\n');
+      const result = checkDeploy(tmp);
+      assert(result.live.includes('playtest file in the live tree: ' + name), 'got ' + JSON.stringify(result.live));
+    }, true));
+  }
+  test('live: a nested playtest.js fails', () => withTempDeploy(tmp => {
+    fs.mkdirSync(path.join(tmp, 'app', 'sub'));
+    fs.writeFileSync(path.join(tmp, 'app', 'sub', 'playtest.js'), '// x\n');
+    assert(checkDeploy(tmp).live.includes('playtest file in the live tree: playtest.js'));
+  }, true));
+  test('playtest: both files in the playtest tree pass with no live diagnostic', () => withTempDeploy(tmp => {
+    for (const name of ['playtest.js', 'build-channel.js']) fs.writeFileSync(path.join(tmp, 'playtest', 'app', name), '// x\n');
+    const result = checkDeploy(tmp);
+    assert.deepStrictEqual(result.playtest, [], JSON.stringify(result.playtest));
+    assert.deepStrictEqual(result.live, [], JSON.stringify(result.live));
+  }, true));
 
   test('a missing live app fails the live check', () => withTempDeploy(tmp => {
     const output = validate(tmp, 1);

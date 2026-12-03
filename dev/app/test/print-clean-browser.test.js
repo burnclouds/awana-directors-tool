@@ -37,7 +37,9 @@ const pagesOf = buf => { const f = path.join(os.tmpdir(), 'awana-clean-' + proce
   // F11: Statistics prints no screen help, no empty "Statistics for:" label, and the year once
   await test('F11: Statistics keeps its explanations and the span picker off the paper, but on the screen', async () => {
     const r = await paper('statistics'), t = flat(r);
-    ['Statistics for:', 'treats these nights as the whole set', 'Share = average attendance'].forEach(w => { assert(!t.includes(w), 'printed: ' + w); assert(r.screen.text.replace(/\s+/g, ' ').includes(w.replace(/:$/, '')), 'gone from the screen too: ' + w); });
+    // the time-frame control is on the Statistics tab, not in the report, so it never prints (N94); the explanations are kept on screen and off paper
+    assert(!t.includes('Time frame:'), 'printed: Time frame:');
+    ['treats these nights as the whole set', 'Share = average attendance'].forEach(w => { assert(!t.includes(w), 'printed: ' + w); assert(r.screen.text.replace(/\s+/g, ' ').includes(w), 'gone from the screen too: ' + w); });
   });
   await test('F11: the Statistics subtitle shows the year once', async () => {
     const r = await paper('statistics'), sub = (r.pages[0].split('\n').find(l => /AWANA|Club/i.test(l)) || '').trim();

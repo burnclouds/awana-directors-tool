@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-tools.js'] = '1.10.4';
+(this.AwanaVersions = this.AwanaVersions || {})['app-tools.js'] = '1.10.5';
 // Debug and Validate tabs. Debug: which version of every file is running, what is open, and the dates of the CSV/JSON files.
 // Validate: check a data file, Planning Center export or older CSV for problems without opening it into the app.
 (function () {
@@ -50,10 +50,11 @@
     let h = '<h3>Given dates missing from History</h3>' +
       '<p class="status">Counts Given entries for this season that have no matching entry in History. An older version marked imported awards Given on the night they were announced. For example, a patch announced on Oct 7 could also show Given on Oct 7 without a History entry for that action.</p>' +
       '<p class="status"><b>Clear these Given entries</b> removes those Given marks and preserves the announcements. Announced awards that still need handing out can return to <i>Announced, not yet given</i>. Use Undo to restore the marks.</p>';
-    if (!assumed) return h + '<p><button type="button" id="dbgAssumedCount">Count them</button></p>';
-    if (!assumed.n) return h + '<p class="ok">No matching Given entries found.</p><p><button type="button" id="dbgAssumedCount">Count again</button></p>';
+    const count = '<button type="button" id="dbgAssumedCount">' + (assumed ? 'Count again' : 'Count them') + '</button>';
+    if (!assumed) return h + '<p>' + count + '</p>';
+    if (!assumed.n) return h + '<p class="ok">No matching Given entries found.</p><p>' + count + '</p>';
     return h + '<p><b>' + assumed.n + ' Given entr' + (assumed.n === 1 ? 'y' : 'ies') + '</b> for ' + assumed.kids + ' child' + (assumed.kids === 1 ? '' : 'ren') + ', on ' + assumed.days.map(d => esc(d[0].slice(5).replace('-', '/')) + ' (' + d[1] + ')').join(', ') + '.</p>' +
-      '<p><button type="button" id="dbgAssumedClear" class="primary">Clear these ' + assumed.n + ' Given entr' + (assumed.n === 1 ? 'y' : 'ies') + '</button> <button type="button" id="dbgAssumedCount">Count again</button></p>';
+      '<p><button type="button" id="dbgAssumedClear" class="primary">Clear these ' + assumed.n + ' Given entr' + (assumed.n === 1 ? 'y' : 'ies') + '</button> ' + count + '</p>';
   }
   let odd = null;
   const ODD = {
@@ -165,8 +166,8 @@
       ['Last big draw', App.drawStats ? esc(App.drawStats.n + ' ' + App.drawStats.what + ' in ' + (App.drawStats.ms / 1000).toFixed(2) + ' s') : 'none yet']] : null;
     let storage = '–'; try { storage = Object.keys(localStorage).filter(k => k.startsWith( /* PLAYTEST: 'playtest:' + */'awana')).join(', ') || 'none'; } catch (e) { storage = 'blocked'; }
     $('debugWrap').innerHTML =
-      '<section aria-labelledby="dbgLocationHeading"><h3 id="dbgLocationHeading">Open a location code</h3><p>Paste a code shared from the Bug button to open its screen and available filters.</p>' +
-      '<form id="dbgLocationForm"><label for="dbgLocationCode">Location code</label> <input id="dbgLocationCode" type="text" required autocomplete="off" spellcheck="false" maxlength="' + LocationCode.MAX + '">' +
+      '<section aria-labelledby="dbgLocationHeading"><h3 id="dbgLocationHeading">Open a location code</h3><p>Paste an AW1 or AW2 code shared from the Bug button to open its screen and available filters.</p>' +
+      '<form id="dbgLocationForm" data-loc="debug.location"><label for="dbgLocationCode">Location code</label> <input id="dbgLocationCode" type="text" required autocomplete="off" spellcheck="false" maxlength="' + LocationCode.MAX + '">' +
       ' <button type="submit">Open location</button><p id="dbgLocationStatus" role="status"></p></form></section>' + bugsHtml() +
       '<h3>Versions</h3>' + table(['What', 'Version'], state) +
       '<p><a href="version-history.html" target="_blank" rel="noopener">Version history: every version and lettered sub-version, from 1.44 on</a></p>' +

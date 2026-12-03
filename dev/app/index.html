@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="1.51.22">
-<meta name="app-build" content="2026-11-26">
+<meta name="app-version" content="1.51.22e">
+<meta name="app-build" content="2026-12-01">
 <title>AWANA Roster &amp; Reports</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#1f4e79">
@@ -92,7 +92,7 @@
 <main id="main" tabindex="-1">
   <section id="tab-roster">
     <div class="bar">
-      <input id="fSearch" aria-label="Search the roster by name" type="search" placeholder="Search name…">
+      <input id="fSearch" data-loc="roster.search" aria-label="Search the roster by name" type="search" placeholder="Search name…">
       <details id="rosterFilter" class="rfilter"><summary id="rosterFilterSum">Filter</summary><div class="rfilterbody">
       <select id="fRoom" aria-label="Filter by class"><option value="">All classes</option></select>
       <select id="fRole" aria-label="Filter by clubbers or volunteers"><option value="">Clubbers and volunteers</option><option value="kid">Clubbers only</option><option value="vol">Volunteers only</option></select>
@@ -105,21 +105,21 @@
       <span id="count" class="status"></span><i class="info" data-info="roster.filters"></i><i class="info" data-info="roster.owned"></i>
     </div>
     <p id="rosterShowing" class="status rshowing" hidden></p>
-    <div id="rosterWrap" class="scroll"></div>
+    <div id="rosterWrap" data-loc="roster.results" class="scroll"></div>
   </section>
 
   <section id="tab-todo" hidden>
     <div class="bar deskonly"><b>To do</b><i class="info" data-info="todo.what"></i></div>
-    <div id="todoWrap" class="scroll" style="padding:12px 16px"></div>
+    <div id="todoWrap" data-loc="todo.list" class="scroll" style="padding:12px 16px"></div>
   </section>
 
   <section id="tab-stats" hidden>
     <div class="bar deskonly"><b>Statistics</b><i class="info" data-info="stats.what"></i><span class="grow"></span><button id="btnStatsPrint" title="All three Statistics sections as a printable report">Print statistics&hellip;</button></div>
-    <div id="statsWrap" class="scroll" style="padding:12px 16px"></div>
+    <div id="statsWrap" data-loc="stats.content" class="scroll" style="padding:12px 16px"></div>
   </section>
 
   <section id="tab-store" hidden>
-    <div id="storeWrap" class="scroll" style="padding:12px 16px"></div>
+    <div id="storeWrap" data-loc="store.results" class="scroll" style="padding:12px 16px"></div>
   </section>
 
   <section id="tab-person" hidden>
@@ -140,25 +140,24 @@
     </div>
     <div id="prPin" class="prpin" hidden><button type="button" data-prstep="-1" aria-label="Previous child">&lsaquo;</button><span id="prPinName" class="prpinname"></span><button type="button" data-prstep="1" aria-label="Next child">&rsaquo;</button></div>
     <nav id="peSub" class="awsubs" role="tablist" aria-label="Part of this person's record" hidden></nav>
-    <div id="personWrap" class="scroll" style="padding:12px 16px"></div>
-    <div id="progressWrap" class="scroll" style="padding:12px 16px" hidden></div>
+    <div id="personWrap" data-loc="person.record" class="scroll" style="padding:12px 16px"></div>
+    <div id="progressWrap" data-loc="person.progress" class="scroll" style="padding:12px 16px" hidden></div>
   </section>
 
   <section id="tab-attend" hidden>
     <div data-myclass-slot></div>
     <div class="bar" id="attendBar" hidden>
-      <span id="attDateWrap" class="stepsel"></span>
-      <span class="stepsel"><button type="button" id="attRoomPrev" title="Previous room" aria-label="Previous room">&#8249;</button><label>Class <select id="attRoom"></select></label><button type="button" id="attRoomNext" title="Next room" aria-label="Next room">&#8250;</button></span><i class="info" data-info="attend.room"></i>
+      <span id="attDateWrap" data-loc="attend.night" class="stepsel"></span>
+      <span class="stepsel"><button type="button" id="attRoomPrev" title="Previous room" aria-label="Previous room">&#8249;</button><label>Class <select id="attRoom" data-loc="attend.room"></select></label><button type="button" id="attRoomNext" title="Next room" aria-label="Next room">&#8250;</button></span><i class="info" data-info="attend.room"></i>
       <button id="btnAllPresent">Mark everyone present</button>
       <button id="btnClearRoom">Clear this room</button>
-      <button type="button" data-sign-review>Review sign-off dates</button>
       <button type="button" class="noprint" data-attend-followup>Attendance follow-up</button>
       <span id="attFlagWrap"></span>
       <label class="hold" title="Off: every tick is kept as you tap it. On: the night waits until you press Apply changes."><input type="checkbox" id="attHold"> Hold changes until I apply them</label><i class="info" data-info="attend.hold"></i>
       <span class="grow"></span>
       <span id="attCount" class="status"></span><i class="info" data-info="attend.marks"></i><i class="info" data-info="attend.move"></i>
     </div>
-    <div id="attendWrap" class="scroll"></div>
+    <div id="attendWrap" data-loc="attend.results" class="scroll"></div>
     <p id="attCountFoot" class="status attfoot"></p>
   </section>
 
@@ -169,7 +168,7 @@
       <label id="gameDateWrap"></label>
       <span class="status">Sparks and T&amp;T are scored together. Place 1 to 4 and spirit 0 to 3, from the game sheet. Points: place 1/2/3/4 = 3/2/1/0, spirit as entered.</span><i class="info" data-info="games.entry"></i>
     </div>
-    <div id="gamesWrap" class="scroll" style="padding:12px 16px"></div>
+    <div id="gamesWrap" data-loc="games.results" class="scroll" style="padding:12px 16px"></div>
   </div>
     <div id="subTeams" hidden>
     <div class="bar">
@@ -179,7 +178,7 @@
       <button type="button" id="btnTeamMore" aria-haspopup="menu" aria-expanded="false" aria-controls="teamMore">More <span aria-hidden="true">&#9662;</span></button>
       <input type="file" id="fileTeams" accept=".csv,.txt,text/csv,text/plain" class="vh" tabindex="-1" aria-label="Import current colors from a CSV">
     </div>
-    <div id="teamsWrap" class="scroll" style="padding:12px 16px"></div>
+    <div id="teamsWrap" data-loc="games.teams" class="scroll" style="padding:12px 16px"></div>
   </div>
   </section>
 
@@ -194,7 +193,7 @@
       <button id="btnAwImages">Slide images&hellip;</button><i class="info" data-info="awards.slides"></i>
     </div>
     <nav class="awsubs" id="awSubs" role="tablist" aria-label="Awards pages"><button data-awsub="announce" role="tab" class="on">Announce <span class="badge"></span></button><button data-awsub="hand" role="tab">Hand out <span class="badge"></span></button><button data-awsub="ceremony" role="tab">End of year <span class="badge"></span></button></nav>
-    <div id="awardsWrap" class="scroll"></div>
+    <div id="awardsWrap" data-loc="awards.results" class="scroll"></div>
   </section>
 
 
@@ -209,7 +208,7 @@
       <button id="hRestore" class="danger"></button><i class="info" data-info="history.restore"></i>
     </div>
     <div id="historyReconcile" class="status" style="padding:8px 16px" hidden><span id="historyReconcileText"></span> <button id="hReconcile">Reconcile History</button></div>
-    <div id="historyWrap" class="scroll" style="padding:12px 16px"></div>
+    <div id="historyWrap" data-loc="history.entries" class="scroll" style="padding:12px 16px"></div>
   </section>
 
 
@@ -221,7 +220,7 @@
       <button type="button" id="uBulkOrdered">Mark shown as ordered today</button><button type="button" id="uBulkReceived">Mark shown as received today</button>
       <span class="grow"></span><span id="uCount" class="status"></span><i class="info" data-info="uniforms.flow"></i>
     </div>
-    <div id="uniWrap" class="scroll"></div>
+    <div id="uniWrap" data-loc="uniforms.results" class="scroll"></div>
   </section>
 
   <section id="tab-calendar" hidden>
@@ -237,23 +236,23 @@
     <section id="calMaker" aria-labelledby="calMakerTitle" hidden></section>
     <div id="calEditNotices" class="status" role="status"></div>
     <nav id="calSubs" class="rsubs calsubs" role="tablist" aria-label="Calendar view"><button type="button" role="tab" data-calsub="dates" class="on" aria-selected="true">Dates</button><button type="button" role="tab" data-calsub="lessons" aria-selected="false">Lessons by week</button></nav>
-    <div id="calWrap" class="scroll"></div>
+    <div id="calWrap" data-loc="calendar.dates" class="scroll"></div>
   </section>
 
   <section id="tab-reports" hidden>
     <div data-myclass-slot></div>
     <div class="rhead noprint">
-    <nav class="rsubs" id="rSubs" role="tablist" aria-label="Report groups"><button data-rsub="attend" role="tab">Attendance</button><button data-rsub="teams" role="tab">Color teams</button><button data-rsub="binders" role="tab">Binders</button><button data-rsub="progress" role="tab">Progress &amp; awards</button><button data-rsub="other" role="tab">Other</button></nav>
-    <div class="bar noprint" id="rBar">
-      <select id="rSel" aria-label="Report"></select>
+    <nav class="rsubs" id="rSubs" data-loc="reports.sections" role="tablist" aria-label="Report groups"><button data-rsub="attend" role="tab">Attendance</button><button data-rsub="teams" role="tab">Color teams</button><button data-rsub="binders" role="tab">Binders</button><button data-rsub="progress" role="tab">Progress &amp; awards</button><button data-rsub="other" role="tab">Other</button></nav>
+    <div class="bar noprint" id="rBar" data-loc="reports.controls">
+      <select id="rSel" data-loc="reports.picker" aria-label="Report"></select>
       <button type="button" id="btnCoverPacket" hidden>Cover a class</button>
       <span id="bNote" class="status"></span>
       <span id="pageSum" class="status"></span>
-      <button type="button" id="btnReportOptions" aria-haspopup="dialog" aria-controls="reportOptions">Options&hellip;</button>
-      <button id="btnPrint" class="primary">Print / Save as PDF</button> <i class="info" data-info="reports.print"></i>
+      <button type="button" id="btnReportOptions" data-loc="reports.options" aria-haspopup="dialog" aria-controls="reportOptions">Options&hellip;</button>
+      <button id="btnPrint" data-loc="reports.print" class="primary">Print / Save as PDF</button> <i class="info" data-info="reports.print"></i>
     </div>
     </div>
-    <section id="coverPicker" class="noprint" aria-label="Cover a class packet" hidden>
+    <section id="coverPicker" data-loc="reports.cover" class="noprint" aria-label="Cover a class packet" hidden>
       <div class="cover-controls">
         <label>Night <select id="coverNight"></select></label>
         <label>Classes <select id="coverScope"><option value="one">One class</option><option value="all">All classes</option></select></label>
@@ -276,15 +275,17 @@
       <p id="coverSummary"></p>
     </section>
     <section id="myClassPages" class="noprint" aria-label="Included Class binder pages" hidden></section>
-    <div id="report"></div>
+    <div id="report" data-loc="reports.preview"></div>
   </section>
 
   <section id="tab-options" hidden>
-    <div id="optionsWrap" class="scroll" style="padding:12px 16px"></div>
+    <div id="optionsWrap" data-loc="options.content" class="scroll" style="padding:12px 16px"></div>
   </section>
 
   <section id="tab-validate" hidden>
     <nav class="awsubs optsubs" aria-label="Options pages"><button type="button" data-optsub="options">Options</button><button type="button" data-optsub="validate" class="on">Validate</button><button type="button" data-optsub="debug">Debug</button></nav>
+    <p class="status">Review sign-off dates checks every sign-off in this file against the calendar and attendance. It is for the whole file, not one child; open a child from its list to fix it.</p>
+    <p><button type="button" data-sign-review>Review sign-off dates</button></p>
     <div class="bar">
       <label class="btn primary">Check files&hellip;<input type="file" id="vFiles" multiple class="vh" accept=".csv,.json,.txt,text/csv,application/json,text/plain"></label>
       <span class="status">a data file, a Planning Center export, or a calendar or colors CSV</span><i class="info" data-info="tools.validate"></i>
@@ -295,7 +296,7 @@
   <section id="tab-debug" hidden>
     <nav class="awsubs optsubs" aria-label="Options pages"><button type="button" data-optsub="options">Options</button><button type="button" data-optsub="validate">Validate</button><button type="button" data-optsub="debug" class="on">Debug</button></nav>
     <div class="bar deskonly"><b>Debug</b><i class="info" data-info="tools.debug"></i><span class="status">Test files</span><i class="info" data-info="tools.test"></i><span class="grow"></span></div>
-    <div id="debugWrap" class="scroll" style="padding:12px 16px"></div>
+    <div id="debugWrap" data-loc="debug.content" class="scroll" style="padding:12px 16px"></div>
   </section>
 
   <section id="tab-help" hidden>
@@ -816,7 +817,7 @@
       <label id="oBooks" hidden>Books <select id="oBooksSel"><option value="current">Current book (class binders)</option><option value="all">Every book started (records files)</option><option value="blank">Blank sheets</option></select></label>
       <label id="oBlanks" hidden>Blank sheets per class <input type="number" id="oBlanksNum" min="1" max="20" value="3" style="width:4em"></label>
       <span id="dateBar" class="barset">
-      <label id="oShowLessons" hidden><input type="checkbox" id="oShowLessonsChk"> Show lessons</label><label id="oNoBook" hidden><input type="checkbox" id="oNoBookChk"> Also list children who have not received a book</label>
+      <label id="oShowLessons" hidden><input type="checkbox" id="oShowLessonsChk"> Show lessons</label><label id="oNoBook" hidden><input type="checkbox" id="oNoBookChk"> Also list children who have not received a book</label><label id="oEmail" hidden><input type="checkbox" id="oEmailChk"> Include email column</label>
       <label id="oOrder">List order <select id="oOrderSel"><option value="color">Color, then first name</option><option value="colorLast">Color, then last name</option></select></label>
       <label id="tWrap">Title <input id="sClub" size="26"></label>
       </span>
@@ -852,6 +853,7 @@
 <script src="season.js"></script>
 <script src="datamerge.js"></script>
 <script src="flagtrail.js"></script>
+<script src="location-registry.js"></script>
 <script src="location-code.js"></script>
 <script src="teamplan.js"></script>
 <script src="calendar-safety.js"></script>
@@ -875,6 +877,8 @@
 <script src="app-calendar-maker.js"></script>
 <script src="app-person.js"></script>
 <script src="app-signoff-review.js"></script>
+<script src="app-pc-connect.js"></script> <!-- PLAYTEST-ONLY -->
+<script src="app-pc-roster.js"></script> <!-- PLAYTEST-ONLY -->
 <script src="app-attendance-followup.js"></script>
 <script src="app-todo.js"></script>
 <script src="app-teamgrid.js"></script>

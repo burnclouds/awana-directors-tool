@@ -3,6 +3,8 @@ const assert = require('node:assert/strict'), S = require('../season.js'), R = r
 const tests = [];
 const test = (name, run) => tests.push({ name, run });
 const row = (Date, opts = {}) => Object.assign({ Date, Type: 'Club night', Quarter: 'Q1' }, opts);
+// A season end the leader confirmed (invented fixture value). The module never derives one from the year.
+const END = { seasonEnd: '2027-07-31' };
 function fixture() {
   const season = S.blank('2026-27');
   season.roster.people = { first: { v: {} }, second: { v: {} }, third: { v: {} } };
@@ -19,7 +21,7 @@ test('uses each child’s Present mark and distinguishes an empty sheet', () => 
   add(s, 'second', '2026-09-09');
   add(s, 'second', '2026-09-09', 'R.2');
   add(s, 'third', '2026-09-23', 'FLT.1', 'common');
-  const before = JSON.stringify(s), { warnings } = R.local(s);
+  const before = JSON.stringify(s), { warnings } = R.local(s, END);
   assert.deepEqual(warnings.map(r => [r.id, r.book, r.key, r.reason, r.emptyNight]), [
     ['second', 'HG', 'R.1', 'no-present', false], ['second', 'HG', 'R.2', 'no-present', false],
     ['third', 'common', 'FLT.1', 'no-present', true]
@@ -29,18 +31,18 @@ test('uses each child’s Present mark and distinguishes an empty sheet', () => 
 test('flags event-only and closed dates and requires coverage for an unlisted date', () => {
   const s = fixture();
   add(s, 'first', '2026-09-16'); add(s, 'first', '2026-09-17', 'R.2'); add(s, 'first', '2026-09-19', 'R.3');
-  assert.deepEqual(R.local(s).warnings.map(r => r.reason), ['non-club', 'non-club']);
-  assert.deepEqual(R.local(s).unresolved.map(r => r.date), ['2026-09-19']);
+  assert.deepEqual(R.local(s, END).warnings.map(r => r.reason), ['non-club', 'non-club']);
+  assert.deepEqual(R.local(s, END).unresolved.map(r => r.date), ['2026-09-19']);
   const coverage = { from: '2026-09-02', through: '2026-09-23' };
-  assert.deepEqual(R.local(s, { coverage }).warnings.map(r => r.reason), ['non-club', 'non-club', 'non-club']);
+  assert.deepEqual(R.local(s, { ...END, coverage }).warnings.map(r => r.reason), ['non-club', 'non-club', 'non-club']);
 });
 test('excludes no-known-date placeholders and prior-season dates', () => {
   const s = fixture();
   add(s, 'first', '2026-05-13');
   S.markSignsNoDate(s, 'second', 'HG', ['R.1'], '2026-09-16');
-  assert.equal(R.local(s).warnings.length, 0);
+  assert.equal(R.local(s, END).warnings.length, 0);
   add(s, 'second', '2026-09-16');
-  assert.equal(R.local(s).warnings.length, 1);
+  assert.equal(R.local(s, END).warnings.length, 1);
 });
 test('does not turn a stale carried calendar, conflicting dates, or an unlinked person into a warning', () => {
   const s = fixture();
@@ -48,19 +50,19 @@ test('does not turn a stale carried calendar, conflicting dates, or an unlinked 
   s.calendar = [row('2026-05-13'), row('2026-05-20', { Type: 'Event' })];
   add(s, 'first', '2026-05-12');
   add(s, 'second', '2026-10-07');
-  assert.equal(R.local(s).view.status, 'calendar-needed');
-  assert.equal(R.local(s).warnings.length, 0);
+  assert.equal(R.local(s, END).view.status, 'calendar-needed');
+  assert.equal(R.local(s, END).warnings.length, 0);
   s.calendar = fixture().calendar.concat(row('2026-09-09', { 'No Club': '1' }));
   add(s, 'first', '2026-09-09');
   add(s, 'missing', '2026-09-16');
-  assert.deepEqual(R.local(s).unresolved.map(r => r.reason), ['calendar', 'person', 'calendar']);
+  assert.deepEqual(R.local(s, END).unresolved.map(r => r.reason), ['calendar', 'person', 'calendar']);
 });
 test('uses an inclusive season end beyond the final scheduled meeting', () => {
   const s = fixture(), coverage = { from: '2026-09-02', through: '2027-07-31' };
   add(s, 'first', '2026-09-01');
   add(s, 'second', '2027-07-31');
   add(s, 'third', '2027-08-01');
-  assert.deepEqual(R.local(s, { coverage }).warnings.map(r => r.id), ['second']);
+  assert.deepEqual(R.local(s, { ...END, coverage }).warnings.map(r => r.id), ['second']);
   s.year = 'Special year';
   assert.equal(R.local(s).view.status, 'season-end-needed');
   assert.deepEqual(R.local(s, { coverage, seasonEnd: '2027-07-31' }).warnings.map(r => r.id), ['second']);
@@ -72,7 +74,7 @@ function comparison(overrides = {}) {
   const scope = { organizationId: 'test-org', eventId: 'test-event', date };
   const complete = (id, ids) => Object.assign({ id, status: 'complete', rows: ids.map(personId => ({ personId })) }, scope);
   return Object.assign({
-    season, ...scope, sessions: [complete('first-time', ['one', 'two']), complete('second-time', ['one'])],
+    season, options: END, ...scope, sessions: [complete('first-time', ['one', 'two']), complete('second-time', ['one'])],
     coveredIds: ['first', 'second', 'third'], verifiedIds: ['first', 'second', 'third'],
     resolvePerson: ({ organizationId, personId }) => {
       const id = { one: 'first', two: 'second', three: 'third' }[personId];
@@ -148,6 +150,23 @@ test('returns no partial sessions after a failed read or a changed connection', 
   client.readPages = async () => { calls++; current = false; return { status: 'complete', rows: [] }; };
   assert.deepEqual(await R.readCheckIns(params), { status: 'unavailable', reason: 'canceled' });
   assert.equal(calls, 3);
+});
+test('holds the review until a season end is confirmed, and starts at the first counted night', () => {
+  const s = fixture();
+  add(s, 'first', '2026-09-09');
+  assert.equal(R.local(s).view.status, 'season-end-needed');
+  assert.equal(R.local(s).view.from, '2026-09-02');
+  assert.equal(R.local(s).warnings.length, 0);
+  assert.equal(R.local(s, END).view.status, 'ready');
+  assert.equal(R.local(s, END).view.from, '2026-09-02');
+});
+test('resolves the club time zone: Eastern by default, the device zone on request, invalid input falls back', () => {
+  assert.equal(R.DEFAULT_TIME_ZONE, 'America/New_York');
+  assert.equal(R.resolveTimeZone(undefined), 'America/New_York');
+  assert.equal(R.resolveTimeZone(''), 'America/New_York');
+  assert.equal(R.resolveTimeZone('Not/AZone'), 'America/New_York');
+  assert.equal(R.resolveTimeZone('America/Chicago'), 'America/Chicago');
+  assert.equal(R.resolveTimeZone('system'), Intl.DateTimeFormat().resolvedOptions().timeZone);
 });
 (async () => {
   for (const { name, run } of tests) {

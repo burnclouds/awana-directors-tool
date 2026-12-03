@@ -36,26 +36,29 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ok   
   }
   await test('Bug captures a portable attendance area and restores its filters without recording a report', async () => {
     await tab0('attend');
-    const att = await page.evaluate(() => ({ date: document.getElementById('attDate').value, room: document.getElementById('attRoom').value }));
+    const room = await page.inputValue('#attRoom');
     const before = await snapshot();
     await page.click('#btnBugMode');
     await page.click('#attRoom');
     await page.waitForSelector('#shareLocationCode');
     code = await page.inputValue('#shareLocationCode');
-    assert.deepStrictEqual(await page.evaluate(c => LocationCode.decode(c), code), { tab: 'attend', target: 'room', view: att });
+    const decoded = await page.evaluate(c => LocationCode.decode(c), code);
+    assert.strictEqual(decoded.tab, 'attend');
+    assert.strictEqual(decoded.key, 'attend.room');
+    assert.match(decoded.view.room, /^r\d{2}$/);
+    assert.ok(Object.keys(decoded.view).every(k => ['room', 'date', 'absences'].includes(k)), 'only the portable attendance view: ' + Object.keys(decoded.view));      // N97 D2: the night's date may be shared
     await page.click('#shareLocationClose');
     assert.strictEqual(await page.getAttribute('#btnBugMode', 'aria-pressed'), 'false');
     await page.evaluate(() => App.places.attend.set({ date: '', room: '' }));
     await openCode(code);
-    assert.strictEqual(await page.inputValue('#attDate'), att.date);
-    assert.strictEqual(await page.inputValue('#attRoom'), att.room);
+    assert.strictEqual(await page.inputValue('#attRoom'), room);
     assert.match(await page.getAttribute('#attRoom', 'class'), /flashflag/);
     assert.strictEqual(await snapshot(), before);
     assert.strictEqual((await bugs()).length, 0);
   });
   await test('a report opens with its own quarter and leaves the shared quarter unchanged', async () => {
     const before = await snapshot();
-    const value = await page.evaluate(() => LocationCode.encode({ tab: 'reports', target: 'preview', view: { report: 'standings', quarter: 'Q1' } }));
+    const value = await page.evaluate(() => LocationCode.encode({ tab: 'reports', key: 'reports.preview', view: { report: 'standings', quarter: 'Q1' } }));
     await openCode(value);
     assert.strictEqual(await page.evaluate(() => App.tab), 'reports');
     assert.match(await page.textContent('#bNote'), /Q1/);
@@ -78,7 +81,7 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ok   
     const before = await snapshot();
     await openCode('AW1.invalid');
     assert.match(await page.textContent('#dbgLocationStatus'), /incomplete or damaged/);
-    const missing = await page.evaluate(() => LocationCode.encode({ tab: 'attend', view: { date: '2090-09-13' } }));
+    const missing = 'AW1.eyJ0YWIiOiJhdHRlbmQiLCJ2aWV3Ijp7ImRhdGUiOiIyMDkwLTA5LTEzIn19';
     await openCode(missing);
     assert.strictEqual(await page.evaluate(() => App.tab), 'attend');
     assert.notStrictEqual(await page.inputValue('#attDate'), '2090-09-13');

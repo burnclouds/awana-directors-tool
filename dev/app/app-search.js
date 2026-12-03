@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-search.js'] = '1.1.0';
+(this.AwanaVersions = this.AwanaVersions || {})['app-search.js'] = '1.1.1';
 // Search for a person, as Planning Center does: press "/" anywhere except while typing in a box (the Help tab keeps its own "/" search).
 // Three tabs: People (opens the Person page on Progress), To do (only people with a To do item; opens the Person page with its To do notes),
 // Awards (opens the Awards part of the Person page). Up and Down choose, Enter opens, Esc closes; clicking a tab or a name works too.
@@ -81,7 +81,15 @@
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
       else if (e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); move(1); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); move(-1); }
-      else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); open(); }
+      else if (e.key === 'Enter') {
+        e.preventDefault(); e.stopPropagation();
+        // N93: with the Debug option on (the Bug button switch), a location code typed in the search box opens that place, as the Debug screen does; the item is highlighted there.
+        const q = (($('gSearchQ') || {}).value || '').trim();
+        if (App.season && App.season.config && App.season.config.bugButton === true && LocationCode.isCode(q)) {
+          close();
+          try { App.openLocation(q); } catch (err) { App.flash(err.message, 'warn'); }
+        } else open();
+      }
       return;
     }
     if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;

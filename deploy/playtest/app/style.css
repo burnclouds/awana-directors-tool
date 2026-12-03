@@ -64,6 +64,13 @@ code { background:var(--head); padding:0 4px; border-radius:3px; }
 .chg.minor { color:var(--mute); }
 dialog { background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:16px 20px; width:min(720px,94vw); max-height:90vh; overflow:auto; }
 dialog::backdrop { background:rgba(0,0,0,.4); }
+#attendFollowup .followup-filters { display:flex; flex-wrap:wrap; gap:8px 12px; min-width:0; }
+#attendFollowup .followup-filters label { display:grid; gap:4px; min-width:0; max-width:100%; }
+#attendFollowup .followup-filters :is(select,input) { min-width:0; max-width:100%; }
+#attendFollowup .followup-table { overflow:auto; }
+#attendFollowup table { width:100%; }
+#attendFollowup table :is(th,td) { white-space:normal; overflow-wrap:anywhere; }
+#attendFollowup { overflow-wrap:anywhere; }
 @media (max-width: 760px) { #oRoomSel { min-height:44px; } }      /* N4: the Class picker is the phone's main control for the Progress sheets */
 #busy { width:min(360px, calc(100vw - 32px)); text-align:center; } #busy p { margin:0; font-size:16px; }      /* N4: the "Drawing N progress sheets" pop-up */
 .fields { display:grid; grid-template-columns:230px 1fr auto; gap:4px 8px; align-items:center; }
@@ -231,6 +238,10 @@ table.slide td { font-size:20px; padding:8px 10px; }
 .ahead { margin:0 0 4px; }
 .arev { display:inline-flex; align-items:center; gap:4px; margin-left:8px; padding-left:8px; border-left:1px dashed var(--line); } .arevl { font-size:10px; color:var(--mute); margin-right:2px; }
 @media print { .arow { padding:2px 0; gap:2px 5px; } .alabel { width:96px; font-size:12px; } .abox { min-width:46px; padding:0 3px; } .abox b { min-height:12px; } #report .sheet h2 { margin:0 0 2px; font-size:16px; } #report .sheet p.sub { margin:0 0 4px; } }
+table.roster.nightstats { table-layout:fixed; width:100%; }      /* N92: the Night by night table keeps the same column widths for Whole season, Q1 and Q2 (a fixed layout, so a "9/9" note or a long "No adults" line cannot resize the columns) */
+table.roster.nightstats th:nth-child(1), table.roster.nightstats td:nth-child(1) { width:44%; white-space:normal; overflow-wrap:anywhere; }      /* N92: long labels such as "Standard deviation (population, σ)" wrap on screen instead of overflowing the fixed column */
+table.roster.nightstats th:nth-child(2), table.roster.nightstats td:nth-child(2) { width:24%; white-space:normal; overflow-wrap:anywhere; }
+table.roster.nightstats th:nth-child(3), table.roster.nightstats td:nth-child(3) { width:32%; white-space:normal; overflow-wrap:anywhere; }
 table.roster.att { width:auto; min-width:520px; } table.roster.att td:nth-child(2), table.roster.att th:nth-child(2) { text-align:left; padding-right:24px; }      /* the on-screen night tables only (N8: unscoped, this also hit the printed attendance sheet: second heading left-aligned, narrow tables) */
 table.awards select[data-pick], table.games select { max-width:210px; }
 .gamecols { display:grid; grid-template-columns:1fr; gap:20px; }      /* Sparks and T&T side by side on a wide screen, stacked on a narrow one */
@@ -312,7 +323,9 @@ table.grid.emerg { table-layout:fixed; } table.grid.emerg .nw.nm { white-space:n
 .badge:not(:empty) { display:inline-block; min-width:18px; padding:0 5px; margin-left:4px; border-radius:9px; background:#b45309; color:#fff; font-size:12px; line-height:18px; text-align:center; }
 .warnline { color:var(--warntxt); } td.wrap { white-space:normal; max-width:560px; }
 table.roster td.wrap { white-space:normal; overflow-wrap:anywhere; min-width:260px; }      /* table.roster td (nowrap) is more specific than td.wrap, so a long message ran under the link beside it */
-.flagcard table.roster { width:100%; } .flagcard table.roster td.wrap { max-width:none; } .flagcard table.roster td:nth-child(2) { white-space:normal; overflow-wrap:anywhere; }      /* To do notes: the note and the Where place take the width left over and wrap, so a long note or place never pushes Added, Go and Clear off the card */
+.flagcard table.roster { width:100%; } .flagcard table.roster td.wrap { max-width:none; } .flagcard table.roster td:nth-child(2) { white-space:normal; overflow-wrap:break-word; min-width:12em; }      /* To do notes: the Where place has a usable width and wraps between words (N95: it used to break mid-word); a long word alone may still break */
+.flagcard table.roster td:last-child { white-space:normal; min-width:14em; }      /* N95: Go, Edit, Reply, Hide and Clear wrap inside the card instead of running past its right edge */
+.flagcard table.roster td:last-child button { margin:2px 4px 2px 0; }
 @media print { #tab-todo { display:none !important; } }
 .tabs { flex-wrap:wrap; } .tabs button { white-space:nowrap; } select[data-room] { min-width:170px; }
 
@@ -375,6 +388,7 @@ button.armed { background:#b00020; color:#fff; border-color:#b00020; }
   /* club night: Night and Room side by side, the two buttons below them, then the table */
   #attendBar label { flex:1 1 150px; } #attendBar select { width:100%; } #attendBar button { flex:1 1 140px; } #btnNewSeason, #attendBar .grow, #attendBar label.hold { display:none; }
   #attendBar { margin-bottom:4px; }
+  #attendBar #attCount { display:none; }
   table.att, table.roster.att { width:100%; min-width:0; table-layout:auto; }      /* N8 scoping: the on-screen night table is table.roster.att, so the phone rule must match it too */ table.att td:nth-child(2), table.att th:nth-child(2) { padding-right:4px; padding-left:4px; white-space:normal; }
   table.att th, table.att td { font-size:13px; padding:0 2px; }
   table.att th .lg { display:none; } table.att th .sh { display:inline; } table.att th { font-size:11px; }
@@ -386,6 +400,10 @@ button.armed { background:#b00020; color:#fff; border-color:#b00020; }
   .prfoot { display:flex; gap:8px; margin-top:12px; } .prfoot button { flex:1; min-height:48px; font-size:16px; font-weight:600; }
   .fields { grid-template-columns:1fr; } .awgroup { grid-template-columns:1fr; }
   dialog { width:96vw; padding:12px; max-height:94vh; }
+  #attendFollowup .followup-filters label { flex:1 1 44%; }
+  #attendFollowup .followup-filters :is(select,input), #attendFollowup button,
+  #attendFollowup summary, #attendBar [data-attend-followup] { min-height:44px; }
+  #attendFollowup summary { display:list-item; align-content:center; }
   .modal-wrap { padding:8px; } .modal { padding:12px; }
   .pgrid { grid-template-columns:1fr; } .pcard { padding:8px 10px; }
   .months, .manual nav.toc ol { columns:1; }
@@ -572,6 +590,12 @@ label.btn { position:relative; } label.btn:focus-within { outline:2px solid var(
 
 /* Desktop: the title bar, the tabs and the Apply bar stay on top, and only the page below them scrolls: <main> is the scroller, so the vertical scroll bar starts under the header instead of running the full height of the window.
    (A phone has no such split: the page scrolls and only the tab bar sticks, see .tabwrap in the phone rules.) Printing is unaffected (see the print rules). */
+#saveReceipt { display:flex; align-items:center; gap:.35rem .75rem; flex-wrap:wrap; padding:.2rem .75rem; background:var(--chipbg); color:var(--ink); font-size:.88rem; line-height:1.3; }
+#saveReceiptText { overflow-wrap:anywhere; }
+.receiptActions { display:flex; align-items:center; gap:.25rem; }
+@media (pointer:coarse), (max-width:760px) {
+  #saveReceipt button { min-height:44px; min-width:44px; }
+}
 #stickyTop { display:contents; }
 @media screen and (min-width: 761px) {
   html, body { height:100%; }
@@ -723,8 +747,29 @@ table.tg select.tgsel.tgproj { background-color:var(--panel); color:var(--ink); 
 }
 /* UX-12: the Tonight strip at the top of To do */
 .tonightstrip { border:1px solid var(--line); border-left:4px solid var(--accent); border-radius:6px; background:var(--panel); padding:8px 12px; margin:0 0 10px; display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; }
-.tonightstrip button { min-height:32px; }
-@media (max-width: 760px) { .tonightstrip button { min-height:44px; min-width:44px; } }
+.tonightoff { border-left-color:var(--line); }
+.myclassbar { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin:0 0 10px; padding:8px 12px; border:1px solid var(--line); border-radius:6px; overflow-wrap:anywhere; }
+.myclassbar label, .tonightstrip label { min-width:0; }
+[data-myclass] { max-width:100%; }
+.tonightstrip button, .myclassbar button { min-height:32px; max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+#myClassPages ol { margin-top:4px; }
+#coverPicker { margin:8px 12px; }
+#coverPicker .cover-controls { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin:4px 0; }
+#coverPicker .cover-controls[hidden], #coverPicker label[hidden] { display:none; }
+#coverPicker fieldset { min-width:0; }
+#coverPicker label, #coverPicker summary { overflow-wrap:anywhere; }
+#coverPicker label { display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px; }
+#coverPicker select { max-width:100%; }
+#coverEmergencyChoices > div { margin:4px 0; }
+#coverPicker p:empty { display:none; }
+@media (max-width:600px) {
+  #coverPicker button, #coverPicker select, #coverPicker label, #coverPicker summary,
+  #btnCoverPacket, .tonightstrip [data-tonight="cover"] { min-height:44px; }
+  #coverPicker summary { align-content:center; }
+}
+@media (max-width: 760px) {
+  .tonightstrip button, .myclassbar button, [data-myclass] { min-height:44px; min-width:44px; }
+}
 /* UX-11: Place and Spirit are tap buttons (a tap sets it, a second tap clears it) */
 .tapgrp { display:inline-flex; gap:4px; } .tapgrp button { min-width:36px; min-height:36px; padding:2px 8px; font-weight:600; } .tapgrp button.on { background:var(--accent); color:var(--onaccent); border-color:var(--accent); }
 @media (max-width: 760px) { .tapgrp button { min-width:44px; min-height:44px; } #gamesWrap td button[data-clearrow] { min-height:44px; } .tapgrp { gap:2px; } .tapgrp button { padding:2px 4px; min-width:44px; font-size:16px; } }

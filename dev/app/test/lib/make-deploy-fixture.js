@@ -22,6 +22,7 @@ function makeDeployFixture() {
       fs.mkdirSync(path.join(dir, 'dev/test-data'));
       fs.writeFileSync(path.join(dir, 'dev/test-data/club-TEST.json'), '{"fake":true}');
       sh('cp "' + root + '/dev/tools/minify.js" dev/tools/');
+      sh('cp "' + root + '/dev/tools/pc-credentials.js" dev/tools/');      // the content check loads this (Planning Center credential rules)
       sh('cp "' + root + '/dev/tools/backlog-html.js" dev/tools/');
       sh('cp "' + root + '/BACKLOG.md" "' + root + '/version-history.html" .');
       sh('cp "' + root + '/dev/tools/stamp-source.sh" dev/tools/');      // N9 point 7: the deploy stamps the source commit with this script

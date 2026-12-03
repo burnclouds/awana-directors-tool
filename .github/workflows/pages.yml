@@ -31,6 +31,8 @@ jobs:
       - run: sh dev/tools/run-tests.sh --node-only
         env:
           AWANA_STRICT_DEPLOY: 1
+          # The channel being published: a playtest run checks deploy/playtest/, every other run checks the live deploy/app.
+          AWANA_RELEASE_CHANNEL: ${{ github.ref_name == 'playtest' && 'playtest' || 'live' }}
   deploy:
     needs: test
     runs-on: ubuntu-latest

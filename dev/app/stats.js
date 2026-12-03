@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['stats.js'] = '1.4.1';
+(this.AwanaVersions = this.AwanaVersions || {})['stats.js'] = '1.5.0';
 // Season statistics: attendance by class and for the whole club, who attended most, who earned most, how fast Sparks are moving through their books.
 // Pure: roster, season and calendar in, plain numbers out; the Statistics tab draws it. Nothing here is stored.
 //   compute({ master, season, calendar }) -> { nights, club, classes, kids, adults, adultsTracked, achievers, points, pace, teams }
@@ -38,8 +38,30 @@
     return { span, children: part(f, 'kids'), adults: part(f.filter(n => n.adults > 0), 'adults') };
   }
 
+  // ---------- time frame (N94) ----------
+  // frameDates('quarter' | 'year' | 'all', calendar, today) -> { from, to, label }. Dates are YYYY-MM-DD; a null bound means no limit on that side. Nothing after today is ever in a frame.
+  //   quarter: from the first counted night of the quarter of the latest counted night on or before today, to today.
+  //   year: from the first counted night of the calendar, to today (the default).
+  //   all: no lower limit, to today. Earlier years are carried in as totals, not nights, so no per-night figure for them is shown.
+  const DATE_OK = /^\d{4}-\d{2}-\d{2}$/;
+  const inDates = (d, f) => !!f && DATE_OK.test(d) && (!f.from || d >= f.from) && (!f.to || d <= f.to);
+  function frameDates(frame, calendar, today) {
+    const q = Season.counted(calendar || []), all = Object.keys(q).filter(d => DATE_OK.test(d)).sort(), held = all.filter(d => d <= today);
+    if (frame === 'all') return { key: 'all', from: null, to: today, label: 'All time to date' };
+    if (frame === 'quarter') { const last = held[held.length - 1], qq = last ? q[last] : null, first = qq ? all.find(d => q[d] === qq) : null; return { key: 'quarter', from: first || null, to: today, label: 'This quarter' }; }
+    return { key: 'year', from: held.length ? all[0] : null, to: today, label: 'Club year to date' };
+  }
+  // The calendar rows a frame keeps (no frame: all of them). A row whose date is not YYYY-MM-DD is dropped.
+  function inFrame(calendar, frame) {
+    const rows = calendar || [];
+    if (!frame) return rows;
+    return rows.filter(r => r && DATE_OK.test(r.Date) && (!frame.from || r.Date >= frame.from) && (!frame.to || r.Date <= frame.to));
+  }
+
+  // ctx.frame ({from, to}) limits nights, attendance, class figures, awards (by the date earned) and Progress sections.
+  // Points and color teams are whole-year totals: they stay on the full calendar whatever the frame, and the screen says so.
   function compute(ctx) {
-    const { master, season, calendar } = ctx, q = Season.counted(calendar || []);
+    const { master, season } = ctx, fullCal = ctx.calendar || [], calendar = inFrame(fullCal, ctx.frame), q = Season.counted(calendar), qFull = Season.counted(fullCal);
     const people = master.people, byId = new Map(people.map(p => [p[X.ID], p])), isKid = p => M.isClubber(p), name = p => M.fullName(p);
     const present = (d, id) => !!(season.attendance[d] && season.attendance[d][id] && season.attendance[d][id].a);
 
@@ -77,17 +99,25 @@
 
     // ----- achievement: awards earned, and points as the store adds them up -----
     // Awards earned this season (from Progress and attendance, plus any recorded by hand), not counting the ones everybody gets (config.exclude).
-    const earnedBy = p => { const g = M.groupOf(M.room(p)), skip = new Set(((season.config || {}).exclude || {})[g] || []); return Season.earnedAwards(season, p[X.ID], g, calendar || []).filter(r => !skip.has(r.award)).length; };
+    // Blue Jewels are worked out from the whole calendar (their nights are counted from the start), then kept by the date earned.
+    // An award with no date (recorded by hand) counts only in All time to date: it cannot be placed in a quarter or the year.
+    const inFrameAward = r => !ctx.frame || (ctx.frame.key === 'all' ? !r.earned || inDates(r.earned, ctx.frame) : !!r.earned && inDates(r.earned, ctx.frame));
+    const earnedBy = p => { const g = M.groupOf(M.room(p)), skip = new Set(((season.config || {}).exclude || {})[g] || []); return Season.earnedAwards(season, p[X.ID], g, fullCal).filter(r => !skip.has(r.award) && inFrameAward(r)).length; };
     const achievers = people.filter(p => isKid(p) && M.isActive(p)).map(p => ({ id: p[X.ID], name: name(p), room: M.room(p), group: M.groupOf(M.room(p)), count: earnedBy(p) })).filter(r => r.count > 0).sort(byCount);
     const leaderOf = g => achievers.find(r => r.group === g) || null;
     const points = people.filter(p => isKid(p) && M.isActive(p)).map(p => {
-      const id = p[X.ID], t = Season.totals(season, id, calendar || []), grp = M.groupOf(M.room(p)), games = grp === 'Sparks' || grp === 'T&T';
-      const g = games ? Season.kidGamePoints(season, id, grp, Season.teamResolver(season, id, qq => M.teamOf(p, qq), d => q[d]), calendar || []).year : { place: 0, spirit: 0 };
-      return { id, name: name(p), room: M.room(p), count: t.year.a + t.year.h + t.year.p + t.year.x + g.place + g.spirit };
+      const id = p[X.ID], t = Season.totals(season, id, fullCal), grp = M.groupOf(M.room(p)), games = grp === 'Sparks' || grp === 'T&T';
+      const gp = games ? Season.kidGamePoints(season, id, grp, Season.teamResolver(season, id, qq => M.teamOf(p, qq), d => qFull[d]), fullCal) : null;
+      // Points for each quarter and for the club year to date (whole year, whatever the time frame). Each is attendance + handbook + participation + extra + game points.
+      const pts = k => t[k].a + t[k].h + t[k].p + t[k].x + (gp ? gp[k].place + gp[k].spirit : 0);
+      return { id, name: name(p), room: M.room(p), count: pts('year'), Q1: pts('Q1'), Q2: pts('Q2'), Q3: pts('Q3'), Q4: pts('Q4') };
     }).filter(r => r.count > 0).sort(byCount);
 
     // ----- Sparks pace: awards earned per night attended (sections entered on the Progress tab are shown beside it) -----
-    const sections = id => sum(Object.values(season.progress[id] || {}).map(b => Object.keys(b).length));
+    // N92 (this season only): a section counts when its date is on or after this season's start. Earlier years' sign-offs were carried in with the file (newSeason) and are not this season's work; an undated entry is not counted.
+    // N94: with a frame, only dates inside it count (from the later of the season start and the frame's start, to the frame's end).
+    const cut = Season.seasonStart(season), frLo = [cut, ctx.frame && ctx.frame.from].filter(Boolean).sort().pop() || null, frHi = (ctx.frame && ctx.frame.to) || null;
+    const sections = id => sum(Object.values(season.progress[id] || {}).map(b => Object.values(b).filter(d => (!frLo && !frHi) || (typeof d === 'string' && (!frLo || d >= frLo) && (!frHi || d <= frHi))).length));
     const pace = people.filter(p => isKid(p) && M.isActive(p) && M.groupOf(M.room(p)) === 'Sparks').map(p => {
       const id = p[X.ID], n = dates.filter(d => present(d, id)).length, a = earnedBy(p);
       return { id, name: name(p), room: M.room(p), nights: n, awards: a, sections: sections(id), pace: n >= MIN_NIGHTS ? a / n : null };
@@ -95,10 +125,10 @@
     const paceAvg = pace.length ? round(sum(pace.map(r => r.pace)) / pace.length, 2) : null;
 
     // ----- color teams, year so far -----
-    const teams = ['Sparks', 'T&T'].map(g => ({ group: g, rows: Season.teamOrder(season).map(team => ({ team, points: sum(Season.QUARTERS.map(qq => Season.standings(season, g, qq, calendar || []).find(r => r.team === team).points)) })).sort((a, b) => b.points - a.points) }))
+    const teams = ['Sparks', 'T&T'].map(g => ({ group: g, rows: Season.teamOrder(season).map(team => ({ team, points: sum(Season.QUARTERS.map(qq => Season.standings(season, g, qq, fullCal).find(r => r.team === team).points)) })).sort((a, b) => b.points - a.points) }))
       .filter(t => t.rows.some(r => r.points));
 
-    return { markUse: markUse(ctx), nights, nightFigures: nightFigures(nights, 'season'), club, classes, kids, adults, adultsTracked: adultRows.length > 0, achievers, leaders: { Cubbies: leaderOf('Cubbies'), Sparks: leaderOf('Sparks'), 'T&T': leaderOf('T&T') }, points, pace, paceAvg, minNights: MIN_NIGHTS, teams };
+    return { markUse: markUse(Object.assign({}, ctx, { calendar })), nights, nightFigures: nightFigures(nights, 'season'), club, classes, kids, adults, adultsTracked: adultRows.length > 0, achievers, leaders: { Cubbies: leaderOf('Cubbies'), Sparks: leaderOf('Sparks'), 'T&T': leaderOf('T&T') }, points, pace, paceAvg, minNights: MIN_NIGHTS, teams };
   }
 
   // ---------- how freely each class gives Participation and Extra ----------
@@ -138,6 +168,6 @@
     return { marks, minKids: MIN_KIDS_NIGHT, minNights: MIN_USE_NIGHTS, most: MOST, patternShare: PATTERN_SHARE };
   }
 
-  const api = { compute, markUse, MIN_NIGHTS, spread, nightFigures };
+  const api = { compute, markUse, MIN_NIGHTS, spread, nightFigures, frameDates, inFrame };
   if (typeof module !== 'undefined') module.exports = api; else root.Stats = api;
 })(this);

@@ -12,7 +12,7 @@ let passed = 0, failed = 0;
 function test(name, fn) { try { fn(); passed++; console.log('  ok   ' + name); } catch (e) { failed++; console.log('  FAIL ' + name + '\n       ' + String(e.message).split('\n')[0]); } }
 
 test('volunteer list has only people whose Selection is a volunteer, with role and class columns', () => {
-  const html = run('volunteers'); const volunteers = master.people.filter(p => M.isActive(p) && /volunteer/i.test(M.eff(p, M.C.SELECTION) || ''));
+  const html = run('volunteers'); const volunteers = master.people.filter(p => /volunteer/i.test(M.eff(p, M.C.SELECTION) || ''));      // inactive volunteers are listed too (owner, 2026-12-02)
   assert(volunteers.length > 0, 'the migration data has volunteers');
   assert(/Assignment \(class\)/.test(html) && !/>Role</.test(html), 'columns: class, no Role');
   assert.strictEqual((html.match(/<tr/g) || []).length - 1, volunteers.length, 'one row per volunteer');

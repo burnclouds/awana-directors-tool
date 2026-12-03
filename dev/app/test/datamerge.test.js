@@ -18,6 +18,28 @@ function fork(editMine, editOther) { const base = start(), mine = clone(base), o
 const plan = (f, from) => M.plan(f.mine, f.other, { from: from || 'Sam', now: '2026-10-28T21:00:00Z', names: id => 'Kid ' + id });
 const cat = (Sm, name) => (Sm.categories.find(c => c.name === name) || { rows: [] }).rows;
 
+test('independent file secrets keep the open UUID for a shared person without a summary row', () => {
+  const id = '7000001_Test_Kid';
+  const open = () => {
+    const raw = S.blank('2026-27');
+    raw.roster.people[id] = { pc: { 'First Name': 'Test', 'Last Name': 'Kid' }, v: {} };
+    return S.fromJson(S.toJson(raw));
+  };
+  const mine = open(), other = open();
+  assert.notStrictEqual(mine.config.uuidSecret, other.config.uuidSecret);
+  assert.notStrictEqual(mine.roster.people[id].uuid, other.roster.people[id].uuid);
+
+  edit(other, '2026-10-28T20:05:00Z', s => S.setMark(s, '2026-10-28', id, 'a', 1));
+  const P = plan({ mine, other });
+  assert.deepStrictEqual(P.conflicts, []);
+  const rows = M.summary(P).categories.flatMap(category => category.rows);
+  assert.deepStrictEqual(rows.map(row => row.p), [['attendance', '2026-10-28', id, 'a']]);
+  const merged = M.finish(P, {});
+  assert.strictEqual(merged.roster.people[id].uuid, mine.roster.people[id].uuid);
+  assert.strictEqual(merged.config.uuidSecret, mine.config.uuidSecret);
+  assert.ok(!JSON.stringify(merged.history).includes('uuidSecret'));
+});
+
 test('two leaders each record their own class on the same night: both merge, nothing is asked, the summary says Added', () => {
   const f = fork(x => S.setMark(x, '2026-10-28', 'c', 'a', 1), x => S.setMark(x, '2026-10-28', 'd', 'a', 1)), P = plan(f), Sm = M.summary(P);
   assert.strictEqual(P.conflicts.length, 0); const out = M.finish(P, {});
@@ -93,7 +115,7 @@ test('a child that only the other file has comes in whole (club fields and Plann
 test('the whole merge is one History entry named for the file, and undoing it gives the open file back', () => {
   const f = fork(x => S.setMark(x, '2026-10-28', 'c', 'a', 1), x => S.setMark(x, '2026-10-28', 'd', 'a', 1)), P = plan(f, 'Sam\'s copy'), out = M.finish(P, {});
   assert.strictEqual(out.history.length, f.mine.history.length + 1); assert(/^Merged \(Sam's copy\): /.test(out.history.at(-1).label), out.history.at(-1).label);
-  assert.deepStrictEqual(S.snapshot(S.at(out, f.mine.history.length)), S.snapshot(f.mine));
+  assert.deepStrictEqual(S.snapshot(S.at(out, f.mine.history.length)), S.snapshot(P.mine));
 });
 test('planning and finishing never change the open file or the other file', () => {
   const f = fork(x => { x.progress.a.HG['R.1'] = '2026-10-02'; }, x => { x.progress.a.HG['R.1'] = '2026-10-03'; S.setMark(x, '2026-10-28', 'd', 'a', 1); }), m0 = JSON.stringify(f.mine), o0 = JSON.stringify(f.other), P = plan(f);
@@ -214,6 +236,67 @@ test('every category a path can give is in CATEGORIES; an added volunteer absenc
   const cat = S.categories.find(c => c.name === 'Volunteer absences');
   assert(cat && cat.rows.length >= 1, 'the absence rows are listed'); assert(/Volunteer absences \(/.test(M.toText(P, S)), 'the text summary lists them');
   assert.strictEqual(S.categories.reduce((n, c) => n + c.rows.length, 0), S.rows.length, 'every row is in some category');
+});
+
+// ---------- N91: the volunteer phone is never printed in the summary, text or CSV ----------
+const setPhone = v => x => { x.roster.people.a.v.x_VolPhone = v; };
+const noDigits = t => !/\d{7}/.test(t);
+test('a volunteer phone added or changed in the other file is listed without its number (summary, text, CSV)', () => {
+  const f = fork(null, setPhone('5551230001')), P = plan(f), Sm = M.summary(P), r = Sm.rows.find(x => x.p[4] === 'x_VolPhone');
+  assert(r, 'the change is listed'); assert.strictEqual(r.tag, 'Added'); assert.strictEqual(r.now, '(blank)'); assert.strictEqual(r.after, '(hidden)'); assert(/Volunteer phone/.test(r.where));
+  assert.strictEqual(M.finish(P, {}).roster.people.a.v.x_VolPhone, '5551230001', 'the merged file keeps the real number');
+  assert(noDigits(M.toText(P, Sm)) && noDigits(M.toCsv(Sm)), 'no number in the text or CSV');
+  const g = fork(setPhone('5551230001'), setPhone('5559990002')), Q = plan(g), c = Q.conflicts.find(x => x.p[4] === 'x_VolPhone');
+  assert(c, 'two different numbers is an ordinary conflict'); const S2 = M.summary(Q, { [c.id]: { pick: 'other' } });
+  assert(noDigits(M.toText(Q, S2)) && noDigits(M.toCsv(S2)), 'decided rows hide the numbers too');
+});
+test('a volunteer phone kept over the other file clearing it is listed without the number', () => {
+  const base = start(); edit(base, '2026-10-27T20:00:00Z', x => { x.roster.people.a.v.x_VolPhone = '5551230001'; });
+  const f = { mine: clone(base), other: clone(base) }; edit(f.other, '2026-10-28T20:05:00Z', x => { x.roster.people.a.v.x_VolPhone = ''; }); edit(f.mine, '2026-10-28T20:00:00Z', x => { x.roster.people.a.v.x_VolPhone = '5559990002'; });
+  const P = plan(f), Sm = M.summary(P); assert(noDigits(M.toText(P, Sm)) && noDigits(M.toCsv(Sm)));
+});
+
+// ---------- N91: a cleared volunteer phone wins (that field only) ----------
+function phoneFork(editMine, editOther, field) {
+  const base = start(); edit(base, '2026-10-27T20:00:00Z', x => { x.roster.people.a.v[field || 'x_VolPhone'] = '5551230001'; });
+  const f = { mine: clone(base), other: clone(base) }; if (editMine) edit(f.mine, '2026-10-28T20:00:00Z', editMine); if (editOther) edit(f.other, '2026-10-28T20:05:00Z', editOther); return f;
+}
+const phoneOf = s => s.roster.people.a.v.x_VolPhone, rowsFor = (Sm, f) => Sm.rows.filter(r => r.p[4] === (f || 'x_VolPhone'));
+test('clear wins: the other file cleared the phone, this copy unchanged', () => {
+  const P = plan(phoneFork(null, setPhone(''))), Sm = M.summary(P); assert.strictEqual(P.conflicts.length, 0); assert.strictEqual(phoneOf(M.finish(P, {})), '');
+  assert(noDigits(M.toText(P, Sm)) && noDigits(M.toCsv(Sm)));
+});
+test('clear wins: this copy cleared, the other unchanged', () => {
+  const P = plan(phoneFork(setPhone(''), null)); assert.strictEqual(P.conflicts.length, 0); assert.strictEqual(phoneOf(M.finish(P, {})), '');
+});
+test('clear wins: the other file cleared, this copy typed a different number (no Review row, no conflict)', () => {
+  const P = plan(phoneFork(setPhone('5559990002'), setPhone(''))), Sm = M.summary(P), rs = rowsFor(Sm);
+  assert.strictEqual(P.conflicts.length, 0); assert.strictEqual(P.blanks.length, 0); assert.strictEqual(phoneOf(M.finish(P, {})), '');
+  assert.strictEqual(rs.length, 1); assert.strictEqual(rs[0].tag, 'Changed'); assert(/cleared/.test(rs[0].from)); assert(noDigits(M.toText(P, Sm)) && noDigits(M.toCsv(Sm)));
+  assert.strictEqual(M.finish(P, {}).history.filter(h => /Merged/.test(h.label || '')).length, 1, 'one Merged History entry');
+});
+test('clear wins: this copy cleared, the other typed a different number (mirrored)', () => {
+  const P = plan(phoneFork(setPhone(''), setPhone('5559990002'))), Sm = M.summary(P), rs = rowsFor(Sm);
+  assert.strictEqual(P.conflicts.length, 0); assert.strictEqual(phoneOf(M.finish(P, {})), ''); assert.strictEqual(rs.length, 1); assert(noDigits(M.toText(P, Sm)) && noDigits(M.toCsv(Sm)));
+});
+test('clear wins for the volunteer phone only: another field cleared in the other file keeps this copy value and is flagged Review', () => {
+  const P = plan(phoneFork(x => { x.roster.people.a.v.x_Notes = 'Blue'; }, x => { x.roster.people.a.v.x_Notes = ''; }, 'x_Notes'));
+  assert.strictEqual(P.blanks.length + P.kept.length + P.conflicts.length >= 1, true); assert.strictEqual(M.finish(P, {}).roster.people.a.v.x_Notes, 'Blue');
+  assert(rowsFor(M.summary(P), 'x_Notes').some(r => r.tag === 'Review'));
+});
+test('a phone that was blank in the base and added by the other file is a plain add, not a clear', () => {
+  const P = plan(fork(null, setPhone('5551230001'))); assert.strictEqual(P.cleared.length, 0); assert.strictEqual(phoneOf(M.finish(P, {})), '5551230001');
+});
+test('two different phone numbers over a blank base are an ordinary conflict, not a clear', () => {
+  const P = plan(fork(setPhone('5559990002'), setPhone('5551230001'))); assert.strictEqual(P.cleared.length, 0); assert.strictEqual(P.conflicts.length, 1);
+});
+
+test('a whole person record in a merge row never prints its volunteer phone (summary, text, CSV)', () => {
+  const f = phoneFork(null, x => { delete x.roster.people.a; }), P = plan(f), Sm = M.summary(P);
+  const row = Sm.rows.find(r => r.p.length === 3 && r.p[2] === 'a'); assert(row, 'a whole-person row is listed'); assert(/hidden/.test(row.now), 'the record is shown with the phone replaced');
+  [JSON.stringify(Sm.rows), M.toText(P, Sm), M.toCsv(Sm)].forEach(output => assert(!output.includes(phoneOf(f.mine))));
+  const shownRoster = M.summary(plan(phoneFork(x => { x.roster.people.a.v = { x_VolPhone: '5559990002', team: 'Blue' }; }, null)));
+  assert(noDigits(JSON.stringify(shownRoster.rows)));
 });
 
 console.log(passed + ' passed, ' + failed + ' failed'); process.exit(failed ? 1 : 0);

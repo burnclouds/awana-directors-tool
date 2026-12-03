@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-season.js'] = '1.99.12';
+(this.AwanaVersions = this.AwanaVersions || {})['app-season.js'] = '1.99.15';
 // Season tabs: Attendance, Games, Awards, Progress, History. Talks to app.js through window.App.
 // The data JSON is the only file we write: season records, roster extras, calendar and rotation. Every edit goes through touchSeason().
 (function () {
@@ -347,6 +347,8 @@
   App.saveNow = opts => new Promise(resolve => {
     const auto = !!(opts && opts.auto);
     if (!season) { if (auto) return resolve(false); askClubYear('Club year', 'Which club year is this data file for?', Season.defaultYear(App.today())).then(y => { if (!y) return resolve(false); adopt(Season.blank(y)); App.saveNow(opts).then(resolve); }); return; }
+    // A file with no club year yet: a saving by hand asks for it once, stores it, then saves. Auto-save never asks (it waits).
+    if (!season.year && !auto) { askClubYear('Club year', 'This data file has no club year yet. Which club year is it for?', Season.defaultYear(App.today())).then(y => { if (!y) return resolve(false); season.year = y; App.touch(); App.saveNow(opts).then(resolve); }); return; }
     if (auto && draftTab && draftChanges().length) return resolve(false);
     if (!resolveDraft(() => App.saveNow(opts))) return resolve(false);                          // the file must hold what the History says
     // Where it goes: Drive (its own naming, unchanged); otherwise this computer. Stage 2: a file opened from this computer is saved over under its own name (no timestamp, new files awana-<year>.json); config.saveStyleLocal 'dated' keeps a dated file each time.
@@ -370,14 +372,15 @@
         }
       };
       // BEGIN PLAYTEST
-      if (App.playtest) {
+      // A "to this computer" save (opts.local) is never the playtest Drive file: it falls through to the normal download below.
+      if (App.playtest && !(opts && opts.local)) {
         const sent = await App.download('awana-' + season.year + '.json', text, 'application/json', { auto, note });
         if (sent && season === savingSeason) markSaved(s0);
         finish(); return resolve(sent);
       }
       // END PLAYTEST
       let sent;
-      const options = driveOn ? { auto, seq: s0, note } : single ? { single: true, note } : { local: true, note };
+      const options = driveOn ? { auto, seq: s0, note } : single ? { single: true, note, local: !!(opts && opts.local) } : { local: true, note };
       try {
         sent = await App.download(driveOn ? Season.fileName(season.year) : localName, text, 'application/json', options);
       } catch (err) { sent = false; }
@@ -601,7 +604,7 @@
     const nameOf = pid => { const p = App.master.people.find(x => x[Model.X.ID] === pid); return p ? Model.fullName(p) + (Model.isVolunteer(p) && Model.isActive(p) ? '' : ' (not on the volunteer list)') : pid + ' (not on the roster)'; };
     const body = Object.keys(byNight).sort().map(d => '<h4>' + esc(Model.md(d)) + (App.absenceClubDates().includes(d) ? '' : ' (no longer a club night)') + '</h4><table class="roster"><thead><tr><th>Volunteer</th><th>Reason</th><th></th></tr></thead><tbody>' +
       byNight[d].map(r => '<tr><td>' + esc(nameOf(r.personId)) + '</td><td>' + esc(r.reason) + '</td><td><button type="button" data-absnight="1" data-pid="' + esc(r.personId) + '" data-aid="' + esc(r.absId) + '" data-date="' + esc(r.date) + '">Clear this night</button> <button type="button" data-absall="1" data-pid="' + esc(r.personId) + '" data-aid="' + esc(r.absId) + '">Clear whole absence</button> <button type="button" data-absrem="1" data-pid="' + esc(r.personId) + '" data-aid="' + esc(r.absId) + '">Clear remaining nights</button></td></tr>').join('') + '</tbody></table>').join('');
-    return '<section class="pcard absencecard"><h3>Volunteer absences</h3><p class="status">Entering an absence is the acknowledgement. Each row is one club night. <label>Show <select id="absView"><option value="all"' + (upcomingOnly ? '' : ' selected') + '>All</option><option value="upcoming"' + (upcomingOnly ? ' selected' : '') + '>Upcoming (from today)</option></select></label></p>' +
+    return '<section class="pcard absencecard" data-loc="attend.absences"><h3>Volunteer absences</h3><p class="status">Entering an absence is the acknowledgement. Each row is one club night. <label>Show <select id="absView"><option value="all"' + (upcomingOnly ? '' : ' selected') + '>All</option><option value="upcoming"' + (upcomingOnly ? ' selected' : '') + '>Upcoming (from today)</option></select></label></p>' +
       (body || '<p class="status">No absences' + (upcomingOnly ? ' ahead' : '') + '.</p>') +
       '<h4>Add an absence</h4><p class="pf"><label>Volunteer <select id="absPick"><option value="">Choose</option>' + people.map(p => '<option value="' + esc(Model.X ? p[Model.X.ID] : p[0]) + '">' + esc(Model.fullName(p)) + '</option>').join('') + '</select></label> <label>From <input type="date" id="absFrom"></label> <label>To <input type="date" id="absTo"></label> <label>Reason <input type="text" id="absReason" maxlength="200"></label> <button type="button" data-absadd2="1" class="primary">Add absence</button></p><p class="status">Only club nights from the club calendar are recorded.</p></section>';
   }
@@ -612,7 +615,7 @@
     if (!nightList().length) { el.innerHTML = '<p class="status">No club nights yet: import your data file with Import&hellip;, or add dates on the Calendar tab.</p>'; App.drawMyClassBar(); return; }
     const rooms = roomsWithKids(); if (!rooms.includes(ui.attRoom)) ui.attRoom = rooms[0] || '';
     const nightDates = nightList().map(n => n.date), nAt = nightDates.indexOf(ui.attDate);
-    $('attDateWrap').innerHTML = '<button type="button" id="attNightPrev" title="Previous club night" aria-label="Previous club night"' + (nAt <= 0 ? ' disabled' : '') + '>&#8249;</button><label>Night ' + nightSelect('attDate', ui.attDate) + '</label><button type="button" id="attNightNext" title="Next club night" aria-label="Next club night"' + (nAt < 0 || nAt >= nightDates.length - 1 ? ' disabled' : '') + '>&#8250;</button>';
+    $('attDateWrap').innerHTML = '<button type="button" id="attNightPrev" data-loc="attend.previousNight" title="Previous club night" aria-label="Previous club night"' + (nAt <= 0 ? ' disabled' : '') + '>&#8249;</button><label>Night ' + nightSelect('attDate', ui.attDate) + '</label><button type="button" id="attNightNext" title="Next club night" aria-label="Next club night"' + (nAt < 0 || nAt >= nightDates.length - 1 ? ' disabled' : '') + '>&#8250;</button>';
     $('attRoomPrev').disabled = rooms.indexOf(ui.attRoom) <= 0; $('attRoomNext').disabled = rooms.indexOf(ui.attRoom) >= rooms.length - 1;
     $('attRoom').innerHTML = rooms.map(r => '<option' + (r === ui.attRoom ? ' selected' : '') + '>' + esc(r) + '</option>').join('');
     $('attFlagWrap').innerHTML = App.flagPlaceBtn({ level: 'attend', date: ui.attDate, room: ui.attRoom }, ui.attRoom + ' on ' + MD(ui.attDate));      // a yellow flag only when this class has a note on this night
@@ -626,7 +629,7 @@
     const vol = ui.attRoom === 'Volunteers', planned = new Map(vol ? App.absenceList().filter(r => r.date === ui.attDate).map(r => [r.personId, r]) : []);
     const plannedCell = p => { const r = planned.get(idOf(p)), m = night[idOf(p)] || {}; if (!r) return ''; return m.a ? 'Present (was planned out)' + (r.reason ? ' <small>' + esc(r.reason) + '</small>' : '') : 'Planned out' + (r.reason ? ' <small>' + esc(r.reason) + '</small>' : ''); };
     // The marks come right after the name (the team and year are context): on a phone they must be on screen without scrolling sideways.
-    el.innerHTML = (ui.attRoom === 'Volunteers' ? absencePanel() : '') + '<table class="roster att"><thead><tr><th>#</th><th>Name</th>' + cols.map(c => '<th title="' + c[1] + '"><span class="lg">' + c[1] + '</span><span class="sh">' + (MARK_SHORT[c[0]] && c[1] !== 'Present' ? MARK_SHORT[c[0]] : c[1]) + '</span></th>').join('') + (teams ? '<th>' + esc(q) + ' team</th>' : '') + (vol ? '<th>Planned out</th>' : '') + '<th>Year</th></tr></thead><tbody>' +
+    el.innerHTML = (ui.attRoom === 'Volunteers' ? absencePanel() : '') + '<table class="roster att" data-loc="attend.table"><thead><tr><th>#</th><th>Name</th>' + cols.map(c => '<th title="' + c[1] + '"><span class="lg">' + c[1] + '</span><span class="sh">' + (MARK_SHORT[c[0]] && c[1] !== 'Present' ? MARK_SHORT[c[0]] : c[1]) + '</span></th>').join('') + (teams ? '<th>' + esc(q) + ' team</th>' : '') + (vol ? '<th>Planned out</th>' : '') + '<th>Year</th></tr></thead><tbody>' +
       kids.map((p, i) => { const m = night[idOf(p)] || {}, t = Season.totals(season, idOf(p), App.calendar);
         return '<tr data-id="' + esc(idOf(p)) + '"' + (m.a ? ' class="here"' : '') + (vol && planned.has(idOf(p)) && !m.a ? ' data-planned="1"' : '') + '><td class="mvcell"><span class="rn">' + (i + 1) + '</span><button type="button" class="movebtn" data-move="1" tabindex="-1" title="Move to another class (or press M on this row)" aria-label="Move ' + esc(Model.fullName(p)) + ' to another class">&#8644;</button></td><td><a href="#" data-person="' + esc(idOf(p)) + '" tabindex="-1" title="Open ' + esc(Model.fullName(p)) + ' on the Person tab (change class, team or details), with a button back to this sheet. From the keyboard, press P on any box in the row.">' + esc(Model.fullName(p)) + '</a></td>' +
           cols.map(c => '<td class="chk"><label><input type="checkbox" data-m="' + c[0] + '" aria-label="' + esc(c[1] + ', ' + Model.fullName(p)) + '"' + (m[c[0]] ? ' checked' : '') + '></label></td>').join('') +
@@ -657,6 +660,22 @@
   };
   App.places.attend = { get: () => ui.attDate && ui.attRoom ? { key: ui.attDate + '|' + ui.attRoom, label: 'Attendance \u00b7 ' + MD(ui.attDate) + ' \u00b7 ' + ui.attRoom, state: { date: ui.attDate, room: ui.attRoom } } : null,
     set: s => { ui.attDate = s.date; ui.attRoom = s.room; } };
+  // N97: the Awards tab's group, class and sort. Labels here; location-code translates them to wire IDs.
+  App.locationViews.awards = {
+    get: () => ({ group: ui.awGroup === 'All' ? '' : ui.awGroup, room: ui.awRoom, sort: ui.awSort === 'class' ? '' : ui.awSort }),      // defaults are left out of the code
+    open(view) {
+      const skipped = [];
+      if (view.group !== undefined) { if (view.group === 'all') ui.awGroup = 'All'; else if (['Puggles', 'Cubbies', 'Sparks', 'T&T'].includes(view.group)) ui.awGroup = view.group; else skipped.push('group'); }
+      if (view.room !== undefined) { if (view.room === 'all') ui.awRoom = ''; else if (Model.ROOM_ORDER.includes(view.room)) ui.awRoom = view.room; else skipped.push(view.room + ' class'); }
+      if (view.sort !== undefined) { if (['class', 'award', 'earned'].includes(view.sort)) ui.awSort = view.sort; else skipped.push('sort'); }
+      renderAwards();
+      return skipped;
+    }
+  };
+  App.locationViews.games = {
+    get: () => ({ sub: App.sub === 'teams' ? 'teams' : 'games' }),
+    open: () => [] // App.showTab selects this subview before it draws.
+  };
   App.places.games = { get: () => ui.gameDate ? { key: ui.gameDate, label: 'Games \u00b7 ' + MD(ui.gameDate), state: { date: ui.gameDate } } : null,
     set: s => { ui.gameDate = s.date; } };      // both groups show together now; an older saved place that names a group still restores the night
   App.places.awards = { get: () => ({ key: ui.awGroup + '|' + ui.awRoom, label: 'Awards · ' + (ui.awRoom || ui.awGroup), state: { group: ui.awGroup, room: ui.awRoom } }),
@@ -847,8 +866,9 @@
   function handOutSection(kids) {
     const rows = []; kids.forEach(p => Season.toHandOut(season, idOf(p), grpOf(p), App.calendar).forEach(r => { rows.push({ id: idOf(p), p, award: r.award, date: r.earned || r.announced, hand: !r.earned, noDate: r.earnedNoDate, ann: r.announced, annNoDate: r.annNoDate }); }));
     const sorted = sortRows(rows);
-    if (!sorted.length) return '<section class="pcard waiting" id="awSecHand"><h3>To hand out (0)</h3><p class="status">Nothing earned is waiting to be given' + roomNote() + '.</p></section>';
-    return '<section class="pcard waiting" id="awSecHand"><h3>To hand out (' + sorted.length + ')</h3><p class="status">Earned, and the child does not have it in hand yet. Room leaders mark an award <b>Given</b> on the child’s Person record, Progress sub-tab when they hand it over; until then it stays here. <b>To have ready:</b> ' + tally(sorted) + ' <button type="button" id="btnAwHandPrint" title="Prints the awards on this list as a strip per child, to cut apart.">Print award strips&hellip;</button></p>' +
+    const start = '<section class="pcard waiting" id="awSecHand"><h3>To hand out (' + sorted.length + ')</h3>';
+    if (!sorted.length) return start + '<p class="status">Nothing earned is waiting to be given' + roomNote() + '.</p></section>';
+    return start + '<p class="status">Earned, and the child does not have it in hand yet. Room leaders mark an award <b>Given</b> on the child’s Person record, Progress sub-tab when they hand it over; until then it stays here. <b>To have ready:</b> ' + tally(sorted) + ' <button type="button" id="btnAwHandPrint" title="Prints the awards on this list as a strip per child, to cut apart.">Print award strips&hellip;</button></p>' +
       '<table class="roster"><thead><tr><th>Name</th><th>Class</th><th>Award</th><th>Earned</th><th>Announced</th><th>Given</th></tr></thead><tbody>' + sorted.map(r => '<tr data-id="' + esc(r.id) + '"><td>' + nameLink(r.p) + '</td><td>' + roomCell(r.p) + '</td><td>' + esc(Season.awardLabel(season, r.id, r.award)) + '</td><td class="status">' + esc(r.hand ? 'by hand' : r.noDate ? 'no date' : r.date ? MD(r.date) : '') + '</td><td class="status">' + esc(r.ann ? MD(r.ann) : r.annNoDate ? 'told, no date' : 'not yet') + '</td><td>' + giveButtons(r) + '</td></tr>').join('') + '</tbody></table></section>';
   }
   // 3. End-of-year awards: tagged awards earned and not yet given; they wait here for the end-of-year awards (Given is ticked on Progress).
@@ -1134,12 +1154,13 @@
     const blueJewelRow = () => {
       // The gems in this book's wings (placed by the club-year rule: Season.sparkJewels). The row shows on the current book, and on any book with a gem placed in it.
       const jewels = Season.sparkJewels(season, id, App.calendar), weeks = Season.blueJewelRequirements(season, App.calendar, id), cur = Season.childBook(season, id) || Season.bookOrder(season, bg)[0], waiting = Season.heldGems(season, id, App.calendar), skippedHere = Season.blueWingPlan(season, id, App.calendar).skipped.filter(x => x.book === book).length;
-      const slots = [1, 2, 3, 4].map(n => { const j = jewels.find(x => x.book === book && x.n === n), name = book + ' Blue Jewel ' + n;
-        return { n, j, name, home: book, hasGiven: (season.given[id] || {})[name] || Season.isGivenNoDate(season, id, name) }; });
+      const ledger = Season.awardLedger(season, id, bg, App.calendar);      // N101: earned, announced and given per award
+      const slots = [1, 2, 3, 4].map(n => { const j = jewels.find(x => x.book === book && x.n === n), name = book + ' Blue Jewel ' + n, row = ledger.find(r => r.award === name);
+        return { n, j, name, home: book, hasGiven: (season.given[id] || {})[name] || Season.isGivenNoDate(season, id, name), complete: !!(j && row && row.announced && row.given) }; });
       if (!slots.some(s => s.j) && book !== cur) return '';
       const done = slots.every(s => s.j);
       return '<div class="pblock bjblock' + (done ? ' done' : '') + '"><span class="plabel">Blue Jewels' + (done ? ' ✓' : '') + flagBtn('block', book, 'BJ', '', 'Blue Jewels') + '</span>' +
-        slots.map(s => '<span class="pcell"><label class="pitem">' + s.n + ' &middot; ' + esc(String(s.j?.threshold ?? weeks[s.n - 1] ?? '?')) + ' nights<input type="date" disabled value="' + esc(s.j ? s.j.date : '') + '" aria-label="Blue Jewel ' + s.n + ' earned' + (s.home !== book ? ' (' + esc(s.home) + ' book)' : '') + '" title="Awarded automatically from nights present' + (s.home !== book ? ' (earned in the ' + esc(s.home) + ' book)' : '') + '"></label>' +
+        slots.map(s => '<span class="pcell' + (s.j && !s.complete ? ' jearned' : '') + '"><label class="pitem">' + s.n + ' &middot; ' + esc(String(s.j?.threshold ?? weeks[s.n - 1] ?? '?')) + ' nights<input type="date" disabled value="' + esc(s.j ? s.j.date : '') + '" aria-label="Blue Jewel ' + s.n + ' earned' + (s.home !== book ? ' (' + esc(s.home) + ' book)' : '') + '" title="Awarded automatically from nights present' + (s.home !== book ? ' (earned in the ' + esc(s.home) + ' book)' : '') + '"></label>' +
           (s.j ? ' <button type="button" class="todaybtn" data-bjdrop="1" data-bjbook="' + esc(book) + '" data-bjslot="' + s.n + '" data-bjgem="' + esc(String(s.j.gem)) + '" data-bjdate="' + esc(s.j.date) + '" data-bjov="' + (s.j.override ? '1' : '0') + '" aria-label="Drop Blue Jewel ' + s.n + ' of ' + esc(book) + '" title="Drop this Blue Jewel: it leaves the wings and its award">Drop</button>'
             : ' <button type="button" class="todaybtn" data-bjgrant="1" data-bjbook="' + esc(book) + '" data-bjslot="' + s.n + '" aria-label="Grant Blue Jewel ' + s.n + ' of ' + esc(book) + ' by hand" title="Grant this Blue Jewel by hand (a leader decision, with a note)">Grant by hand</button>') + '</span>').join('') +
         '<span class="pawards">awarded automatically, by nights present' + (waiting ? '; ' + waiting + ' earned and held for the next set of wings' : '') + (skippedHere ? '; ' + skippedHere + ' hand grant' + (skippedHere === 1 ? ' was' : 's were') + ' not placed: that slot already holds a gem from an earlier year' : '') + '</span>' +
@@ -1160,8 +1181,9 @@
       const svBlock = t.perBook.find(x => x.key === 'SV' + u), gdBlock = t.perBook.find(x => x.key === 'GD' + u);
       const dates = prog[scope] || {};
       const renderRow = (blk, subItems, isExtraRow) => {
-        const rowDone = subItems.length && subItems.every(i => dates[blk.key + '.' + i]);
+        // N105: a Silver or Gold part is one of several parts of its unit: its check mark is the whole unit's (every section). Each part keeps its own Given box (N59).
         const fullDone = blk.items.every(i => dates[blk.key + '.' + i]);
+        const rowDone = isExtraRow ? fullDone : (subItems.length && subItems.every(i => dates[blk.key + '.' + i]));
         const names = blk.awards.map(a => fillName(a, scope)), er = earnedOf(blk.key, scope);
         const ghostCount = b.items.length - subItems.length;
         let cellsHtml = subItems.map(i => cell(blk, scope, i, dates, i, blk.label + ' ' + i)).join('');
@@ -1187,13 +1209,14 @@
         const emblemBlocks = t.perBook.filter(b => !/^(SV|GD)\d$/.test(b.key));
         h += emblemBlocks.map(b => tntSection(b, book)).join('');
       } else {
-        h += t.perBook.map(b => block(b, book)).join('');
+        // N104: Sparks Blue Jewels sit right under the Wings block (Red Jewel 1, which holds the Pilot Wing), not at the end.
+        h += t.perBook.map(b => block(b, book) + (bg === 'Sparks' && b.key === 'RJ1' ? blueJewelRow() : '')).join('');
       }
     }
     // The book-completion award (Alpha, 2nd Book, ...) gets the same Given / Announced boxes as a section award. It is offered only once the book is finished (all its sections dated, or ticked finished before).
     const bookAw = Season.completionAwards(season, id, bg).filter(x => x.book === book).map(x => x.award);
     if (bookAw.length) h += '<div class="pblock done bookaward"><span class="plabel">Book completed</span><span class="prow">' + givenBox(bookAw, true, { book, block: 'BOOKS', items: [] }) + '</span></div>';
-    if (bg === 'Sparks') h += (done ? '' : blueJewelRow()) + reviews(book) + bookReview(book);
+    if (bg === 'Sparks') h += reviews(book) + bookReview(book);
     return h;
   }
   // ---- Notes and flags: where a flag points, the note box, and jumping to a flagged place ----
@@ -1277,13 +1300,14 @@
     };
     const tabs = '<div class="booktabs">' + codes.map(c => { const st = tabState(c);
       return '<button data-book="' + esc(c) + '" class="' + st[0] + (c === ui.prBook ? ' on' : '') + (c === cur ? ' cur' : '') + '"' + (st[2] ? ' title="' + esc(st[2] + (c === cur && st[0] !== 'st-cur' ? ' (the book this child is in)' : '')) + '"' : '') + '>' + esc(bname(c)) + (st[1] ? '<span class="bkmark" aria-hidden="true">' + st[1] + '</span>' : '') + (c === cur ? ' <span class="curdot" aria-label="(current book)">&#9679;</span>' : '') + '</button>'; }).join('') + addSheetMenu(codes) + '</div>';
-    h = tabs + (App.signoffReviewButton ? '<p>' + App.signoffReviewButton + '</p>' : '') + h + (ui.prBook ? sheetHtml(p, ui.prBook) : '');      // the book tabs come first, above the pace line and the sheet
+    h = tabs + h + (ui.prBook ? sheetHtml(p, ui.prBook) : '');      // N98: the file-wide review button is on the Validate tab, not here      // the book tabs come first, above the pace line and the sheet
     const sug = Season.suggestedAwards(season, id, g);
     if (sug.length) h += '<p class="ok"><b>Earned, not yet announced:</b> ' + sug.map(s => esc(s.award) + ' (' + (s.noDate ? 'no date' : esc(MD(s.date))) + ')').join(', ') + '. Announce them on the Awards tab.</p>';
     const past = Season.pastYearAwards(season, id);
     if (past.length) h += '<p class="status pastyears"><b>' + past.length + ' award' + (past.length === 1 ? '' : 's') + ' from earlier years ' + (past.length === 1 ? 'is' : 'are') + ' not marked given:</b> ' + past.map(esc).join(', ') + '. <button type="button" id="btnPastGiven">Mark given, no date</button></p>';
     // The sheet is long on a phone, so Previous / Next are repeated at its foot (decision 2026-11-03: after the last sign-off you are already there).
-    el.innerHTML = h + '<div class="prfoot"><button type="button" data-prstep="-1">&larr; Previous child</button><button type="button" data-prstep="1">Next child &rarr;</button></div>';
+    // N102: the child's name stays at the top of the sheet while it scrolls (same size as the record heading).
+    el.innerHTML = '<h2 class="pstick">' + esc(Model.fullName(p)) + '</h2>' + h + '<div class="prfoot"><button type="button" data-prstep="-1">&larr; Previous child</button><button type="button" data-prstep="1">Next child &rarr;</button></div>';
   }
   App.sheets.renderProgress = renderProgress;
   $('progressWrap').addEventListener('change', e => {      // the + Add sheet menu beside the book tabs
@@ -1589,18 +1613,15 @@
       ' changes) from the file you are working on. A backup of the current file downloads first.', { title: 'Restore this version?', ok: 'Restore', danger: true }))) return;
     if (!(await askRestorePhrase())) { App.flash('Nothing was restored.', 'info'); return; }
     App.guardedSave(async () => {
-      // BEGIN PLAYTEST
       if (App.playtest) {
+        // BEGIN PLAYTEST
         const saved = await App.download(Season.fileName(season.year, new Date(), 'before-restore'), Season.toJson(season), 'application/json', { playtestBackup: true });
         if (!saved || !(await App.ask.confirm('The playtest backup saved. Go back to version ' + v + '?', { title: 'Backup saved', ok: 'Go back', danger: true }))) return;
-      } else
-      {
-      // END PLAYTEST
-      App.download(Season.fileName(season.year, new Date(), 'before-restore'), Season.toJson(season), 'application/json');
-      if (!(await App.ask.confirm('The backup was downloaded. Check that it saved, then go back to version ' + v + '.', { title: 'Backup downloaded', ok: 'It saved: go back', danger: true }))) return;
-      // BEGIN PLAYTEST
+        // END PLAYTEST
+      } else {
+        App.download(Season.fileName(season.year, new Date(), 'before-restore'), Season.toJson(season), 'application/json');
+        if (!(await App.ask.confirm('The backup was downloaded. Check that it saved, then go back to version ' + v + '.', { title: 'Backup downloaded', ok: 'It saved: go back', danger: true }))) return;
       }
-      // END PLAYTEST
       ui.hFrom = null; ui.hLatest = true;
       setSeason(Season.restoreTo(season, v).season, { noImport: true }); markEdit('Restored History version ' + v); status();
     });

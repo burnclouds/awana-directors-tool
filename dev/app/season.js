@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['season.js'] = '1.74.7';
+(this.AwanaVersions = this.AwanaVersions || {})['season.js'] = '1.74.9';
 // Season store: everything recorded during one club year, kept in one JSON file keyed by person ID
 // (attendance, games, awards, handbooks, section-by-section progress, the roster) plus the lists and templates they use.
 //
@@ -142,6 +142,7 @@
     if (Array.isArray(s.calendar)) s.calendar = s.calendar.map(Calendar.tidy);
     // A top-level key this app does not know (a newer tool's, or a hand-added one) is kept as it is and written back, never dropped (R17). Not a section, so History does not track it.
     { const unknown = Object.keys(o).filter(k => !KNOWN_TOP.includes(k)); if (unknown.length) { s.unknownKeys = {}; unknown.forEach(k => { s.unknownKeys[k] = o[k]; }); } }
+    upgradePersonUuids(s);      // before the snapshot so UUID initialization stays out of History (N93)
     const beforeUpgrade = snapshot(s);
     const oldT = s.config.progress && s.config.progress.Sparks;
     if (oldT && (oldT.perBook || []).some(b => (b.items || []).includes('rev'))) s.config.progress = Object.assign({}, s.config.progress, { Sparks: Catalog.sparksTemplate() });
@@ -308,6 +309,96 @@
     const people = s.roster && isObj(s.roster.people) ? s.roster.people : {};
     Object.keys(people).forEach(id => { const v = isObj(people[id]) && people[id].v; if (isObj(v)) Object.keys(v).forEach(k => { if (/^team:(\d{4}-\d{2}:)?Q[1-4]$/.test(k)) v[k] = canon(v[k]); }); });
     if (isObj(s.teamMoves)) Object.keys(s.teamMoves).forEach(id => { if (Array.isArray(s.teamMoves[id])) s.teamMoves[id].forEach(m => { if (isObj(m)) m.team = canon(m.team); }); });
+  }
+  const SHA1_BLOCK_SIZE = 64;
+  const hexOf = bytes => Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+
+  function sha1(input) {
+    const length = input.length;
+    const bytes = new Uint8Array(Math.ceil((length + 9) / SHA1_BLOCK_SIZE) * SHA1_BLOCK_SIZE);
+    bytes.set(input);
+    bytes[length] = 0x80;
+
+    // SHA-1 pads the input with its original bit length as a big-endian 64-bit integer.
+    const view = new DataView(bytes.buffer);
+    view.setUint32(bytes.length - 8, Math.floor(length / 0x20000000));
+    view.setUint32(bytes.length - 4, length * 8);
+    let h0 = 0x67452301, h1 = 0xefcdab89, h2 = 0x98badcfe, h3 = 0x10325476, h4 = 0xc3d2e1f0;
+    const words = new Uint32Array(80);
+    const rotate = (word, bits) => (word << bits) | (word >>> (32 - bits));
+
+    for (let offset = 0; offset < bytes.length; offset += SHA1_BLOCK_SIZE) {
+      for (let i = 0; i < 16; i++) words[i] = view.getUint32(offset + i * 4);
+      for (let i = 16; i < 80; i++) words[i] = rotate(words[i - 3] ^ words[i - 8] ^ words[i - 14] ^ words[i - 16], 1);
+      let a = h0, b = h1, c = h2, d = h3, e = h4;
+      for (let i = 0; i < 80; i++) {
+        let f, k;
+        if (i < 20) {
+          f = (b & c) | (~b & d);
+          k = 0x5a827999;
+        } else if (i < 40) {
+          f = b ^ c ^ d;
+          k = 0x6ed9eba1;
+        } else if (i < 60) {
+          f = (b & c) | (b & d) | (c & d);
+          k = 0x8f1bbcdc;
+        } else {
+          f = b ^ c ^ d;
+          k = 0xca62c1d6;
+        }
+        const next = (rotate(a, 5) + f + e + k + words[i]) | 0;
+        e = d;
+        d = c;
+        c = rotate(b, 30);
+        b = a;
+        a = next;
+      }
+      h0 = (h0 + a) | 0;
+      h1 = (h1 + b) | 0;
+      h2 = (h2 + c) | 0;
+      h3 = (h3 + d) | 0;
+      h4 = (h4 + e) | 0;
+    }
+
+    const digest = new Uint8Array(20);
+    const result = new DataView(digest.buffer);
+    [h0, h1, h2, h3, h4].forEach((word, i) => result.setUint32(i * 4, word));
+    return digest;
+  }
+
+  function newUuid(secret, key) {
+    if (typeof secret !== 'string' || !/^[0-9a-f]{64}$/i.test(secret)) throw new Error('The UUID secret must encode 32 bytes in hexadecimal.');
+    const name = new TextEncoder().encode(key);
+    const inner = new Uint8Array(SHA1_BLOCK_SIZE + name.length);
+    const outer = new Uint8Array(SHA1_BLOCK_SIZE + 20);
+    // HMAC pads the 32-byte secret to one block before applying the two pads.
+    inner.fill(0x36, 0, SHA1_BLOCK_SIZE);
+    outer.fill(0x5c, 0, SHA1_BLOCK_SIZE);
+    for (let i = 0; i < 32; i++) {
+      const byte = parseInt(secret.slice(i * 2, i * 2 + 2), 16);
+      inner[i] ^= byte;
+      outer[i] ^= byte;
+    }
+    inner.set(name, SHA1_BLOCK_SIZE);
+    outer.set(sha1(inner), SHA1_BLOCK_SIZE);
+    const digest = sha1(outer);
+    digest[6] = (digest[6] & 0x0f) | 0x50;
+    digest[8] = (digest[8] & 0x3f) | 0x80;
+    const hex = hexOf(digest.subarray(0, 16));
+    return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+  }
+
+  function upgradePersonUuids(s) {
+    const people = s.roster && isObj(s.roster.people) ? s.roster.people : {};
+    Object.keys(people).forEach(id => {
+      const person = people[id];
+      if (!isObj(person) || (typeof person.uuid === 'string' && person.uuid)) return;
+      if (s.config.uuidSecret === undefined) {
+        const bytes = root.crypto ? root.crypto.getRandomValues(new Uint8Array(32)) : require('crypto').randomBytes(32);
+        s.config.uuidSecret = hexOf(bytes);
+      }
+      person.uuid = newUuid(s.config.uuidSecret, id);
+    });
   }
   // Plan item 1: save and update settings live in the file. A file that lacks one takes the default; nothing is copied from a browser.
   function upgradeSettings(s) {
@@ -1106,10 +1197,10 @@
   // Earned this season (from Progress or attendance) or recorded by hand, or earned in an earlier year and announced; and not Given (a date or the "no date" tick both count as given); not on the group's ignored list (config.exclude);
   // and not an end-of-year award (those wait for the ceremony list). Holds and announcing do not matter.
   // One rule for the Awards tab's To hand out list, its badge and the Awards to hand out strips, so they always agree.
-  // N28: a Sparks Blue Jewel is not handed out until the child has the book's Pilot Wing (earned, announced or given), even though attendance earns the jewel first.
+  // N28: a Sparks Blue Jewel is not handed out until the child has the book's Pilot Wing (earned, announced or given), even though attendance earns the jewel first. Green and Red jewels wait for the same wing.
   // The same rule for the Awards badge (toGive in app-season.js), so the number and the list agree.
   function jewelWaitsForWing(s, id, group, calRows, award) {
-    const m = /^([A-Z0-9]+) Blue Jewel \d+$/.exec(award || ''); if (!m) return false;
+    const m = /^([A-Z0-9]+) (?:Blue|Green|Red) Jewel \d+$/.exec(award || ''); if (!m) return false;      // Blue, Green and Red jewels all wait for their book's Pilot Wing
     return !awardLedger(s, id, group, calRows).some(x => x.award === m[1] + ' Pilot Wing' && (x.earned || x.announced || x.given));
   }
   function toHandOut(s, id, group, calRows) {
@@ -1557,6 +1648,9 @@
   const snapshot = s => { const o = {}; SECTIONS.forEach(k => { o[k] = clone(s[k] === undefined ? {} : s[k]); }); return o; };
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   function diffInto(a, b, p, out) {
+    if (p.length === 2 && p[0] === 'config' && p[1] === 'uuidSecret') return; // file identity stays out of History and merges
+    // A person's UUID is derived from the roster key and the file secret, so it is identity, not history: undo and redo bring the same UUID back on open.
+    if (p.length === 4 && p[0] === 'roster' && p[1] === 'people' && p[3] === 'uuid') return;
     if (isObj(a) && isObj(b)) { [...new Set(Object.keys(a).concat(Object.keys(b)))].sort().forEach(k => diffInto(a[k], b[k], p.concat(k), out)); return; }
     if (same(a, b) || p[p.length - 1] === 'x_LastSeen') return;      // x_LastSeen is a stamp every export refresh rewrites, not an edit
     const c = { p }; if (a !== undefined) c.o = clone(a); if (b !== undefined) c.n = clone(b);
@@ -1745,6 +1839,7 @@
         if (p.length === 3) return nm(p[2]) + (has(c.n) ? ' added to the roster' : ' removed from the roster');
         if (p[3] === 'pc') return nm(p[2]) + ' · ' + p[4] + ' (from Planning Center): ' + show(c.o) + ' → ' + show(c.n);
         const col = p[4] || '';
+        if (col === 'x_VolPhone' && p.length === 5) { const on = v => v !== undefined && v !== null && v !== ''; return nm(p[2]) + ' · volunteer phone ' + (on(c.n) ? (on(c.o) ? 'changed' : 'added') : 'cleared'); }   // N91: History shows the fact, never the number; the stored entry keeps the real values for undo
         return nm(p[2]) + ' · ' + (col.startsWith('ov:') ? 'pending Planning Center change to ' + col.slice(3) : col) + ': ' + show(c.o) + ' → ' + show(c.n);
       }
       case 'calendar': {

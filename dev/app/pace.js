@@ -54,17 +54,20 @@
     if (group !== 'Sparks' && group !== 'T&T') return null;
     const attended = held.filter(d => season.attendance[d][id] && season.attendance[d][id].a);
     const s = signoffs(season, id, group), W = CFG.WINDOW, n = attended.length;
+    // playtest4: pace is this club year's work. A sign-off dated before this year's first held night is earlier-year work: it is left out of pace and counted apart (earlierCore), so it cannot land on night 1.
+    const yearStart = held[0], core = s.core.filter(d => !yearStart || d >= yearStart), earlierCore = s.core.length - core.length;
     const per = attended.map(() => 0);
     let offNight = 0;
-    s.core.forEach(d => {
+    core.forEach(d => {
       if (!per.length) return;
       let i = attended.findIndex(a => a >= d);
       if (i < 0) i = per.length - 1;
       if (attended[i] !== d) offNight++;
       per[i]++;
     });
-    const last = s.core.slice().sort().pop() || '', lastExtra = s.extra.slice().sort().pop() || '';
-    const overall = n >= CFG.MIN_NIGHTS ? s.core.length / n : null;
+    const extraYear = s.extra.filter(d => !yearStart || d >= yearStart);      // playtest4: reviews count this club year only, like core sections
+    const last = core.slice().sort().pop() || '', lastExtra = extraYear.slice().sort().pop() || '';
+    const overall = n >= CFG.MIN_NIGHTS ? core.length / n : null;
     const recent = n >= CFG.MIN_NIGHTS ? avg(per.slice(-W)) : null;
     const prior = n >= 2 * W ? avg(per.slice(-2 * W, -W)) : null;
     const peak = n >= 2 * W ? Math.max(...windows(per, W)) : null;
@@ -75,8 +78,8 @@
       else if (recent >= CFG.RISE * overall && recent > prior) trend = 'up';
     }
     const first = per.length ? per[0] : 0;
-    return { id, name: M.fullName(p), room: M.room(p), group, guest: M.isGuest(p), nights: n, core: s.core.length, extra: s.extra.length, extraTotal: s.extraTotal, per, dates: attended,
-      overall, recent, prior, peak, trend, last, lastExtra, nightsSince: last ? attended.filter(d => d > last).length : n, quiet, offNight, firstNight: first,
+    return { id, name: M.fullName(p), room: M.room(p), group, guest: M.isGuest(p), nights: n, core: core.length, extra: extraYear.length, extraTotal: s.extraTotal, per, dates: attended,
+      overall, recent, prior, peak, trend, last, lastExtra, nightsSince: last ? attended.filter(d => d > last).length : n, quiet, offNight, firstNight: first, earlierCore,
       list: '' };
   }
 

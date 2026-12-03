@@ -97,6 +97,8 @@
       if (!next || next.status === 'unavailable') return [];
       const from = person && person[column] != null ? person[column] : '';
       const to = next.status === 'value' ? next.value : '';
+      // Already recorded as a pending change to this value: nothing new to propose.
+      if (to !== '' && person && person['ov:' + column] === to) return [];
       return from === to ? [] : [{ column, from, to, status: next.status }];
     });
   }
@@ -135,6 +137,52 @@
     return { status: 'complete', organizationId, signupId, rows: report };
   }
 
-  const api = { VERSION, readOrganization, readSignup, preview };
+  // The leader's confirmed link from one attendee in one signup to one local person. Pure: returns new links, or a
+  // reason. One attendee has at most one local person (a re-link replaces it). Two attendees may not share a person
+  // within one signup: that is refused here so the preview never has to guess.
+  function linkAttendee(links, { organizationId, signupId, attendeeId, id }) {
+    if (!validId(organizationId) || !validId(signupId) || !validId(attendeeId) || typeof id !== 'string' || !id) return { ok: false, reason: 'invalid-link' };
+    const scope = link => link.organizationId === organizationId && link.signupId === signupId;
+    const others = (links || []).filter(link => !(scope(link) && link.attendeeId === attendeeId));
+    if (others.some(link => scope(link) && link.id === id)) return { ok: false, reason: 'local-already-linked' };
+    return { ok: true, links: [...others, { organizationId, signupId, attendeeId, id }] };
+  }
+  function unlinkAttendee(links, { organizationId, signupId, attendeeId }) {
+    return (links || []).filter(link => !(link.organizationId === organizationId && link.signupId === signupId && link.attendeeId === attendeeId));
+  }
+
+  // Links are stored on the local person as x_PcAttendee:<organization>:<signup> = attendee ID (see DATA-FORMAT.md).
+  const linkKey = (organizationId, signupId) => 'x_PcAttendee:' + organizationId + ':' + signupId;
+  function linksFromPeople(people, { organizationId, signupId }) {
+    if (!validId(organizationId) || !validId(signupId)) return [];
+    const key = linkKey(organizationId, signupId);
+    return (people || []).filter(p => p[key]).map(p => ({ organizationId, signupId, attendeeId: String(p[key]), id: String(p[Model.X.ID]) }));
+  }
+  // Writes the links for one signup onto the people: each linked person gets the attendee, every other person loses it.
+  function syncLinks(people, links, { organizationId, signupId }) {
+    const key = linkKey(organizationId, signupId);
+    const wanted = new Map((links || []).filter(l => l.organizationId === organizationId && l.signupId === signupId).map(l => [l.id, l.attendeeId]));
+    (people || []).forEach(p => {
+      const id = String(p[Model.X.ID]);
+      if (wanted.has(id)) p[key] = wanted.get(id); else delete p[key];
+    });
+    return people;
+  }
+  // What Apply would write, before anything is written: only matched rows, and only non-blank proposed values.
+  // A blank proposal is counted, not applied, because a blank pending change is dropped by the pending-change rules.
+  function applyPlan(preview) {
+    const changes = [];
+    let blank = 0;
+    (preview && preview.rows || []).forEach(row => {
+      if (row.identity !== 'matched') return;
+      row.changes.forEach(c => {
+        if (c.to === '') blank++;
+        else changes.push({ personId: row.id, column: c.column, to: c.to });
+      });
+    });
+    return { changes, blank };
+  }
+
+  const api = { VERSION, readOrganization, readSignup, preview, linkAttendee, unlinkAttendee, linkKey, linksFromPeople, syncLinks, applyPlan };
   if (typeof module !== 'undefined') module.exports = api; else root.PcRegistrations = api;
 })(this);

@@ -206,6 +206,18 @@ NODE_PATH=<dir with playwright> node test/quarter-browser.test.js # fresh browse
 NODE_PATH=<dir with playwright> node test/phone-attendance.test.js [screenshot-dir]   # club night at 390 x 844
 NODE_PATH=<dir with playwright> node test/club-title.test.js      # the automatic report title
 node test/stats.test.js                       # statistics checked against raw attendance
+node test/stats-frame.test.js                 # the Statistics time frame (This quarter, Club year to date, All time to date): frames, points, undated awards
+node test/validate-future.test.js             # Validate warns about attendance, sign-offs and awards dated after today
+node test/playtest-strip-parse.test.js        # every app script still parses with the PLAYTEST blocks removed (the live build)
+node test/location-registry.test.js           # the location registry: generated output, lint for duplicate, computed or interpolated keys
+node test/person-uuid.test.js                 # person UUIDs: a keyed hash of the roster key, stored once; kept on open
+NODE_PATH=<dir with playwright> node test/location-row-browser.test.js   # a code names a row by UUID or position; the exact spot is highlighted; a missing UUID is unavailable
+NODE_PATH=<dir with playwright> node test/search-location-browser.test.js # a location code typed in the search box opens its place with Debug on
+NODE_PATH=<dir with playwright> node test/person-volphone-browser.test.js # the volunteer phone on the Person tab: saved as primary, shown on the list
+NODE_PATH=<dir with playwright> node test/review-signoff-scope-browser.test.js # Review sign-off dates is on the Validate tab; season end and coverage saved in the file
+NODE_PATH=<dir with playwright> node test/todo-note-child-browser.test.js # a To do note saved without its child names the child in its trail
+NODE_PATH=<dir with playwright> node test/todo-note-layout-browser.test.js # the To do note layout keeps the Where column usable at phone width
+NODE_PATH=<dir with playwright> node test/todo-notes-layout-real-browser.test.js # the To do notes layout on the real list, at phone and desktop width
 NODE_PATH=<dir with playwright> node test/pcneed-bar-browser.test.js   # the bar under the tabs: changes Planning Center still needs, beside Apply or alone; top line no longer repeats them
 NODE_PATH=<dir with playwright> node test/stats-subtabs-browser.test.js   # Statistics: three groups, one at a time; pressed state, focus, refresh, phone
 NODE_PATH=<dir with playwright> node test/attend-person-browser.test.js   # a name on Attendance opens the Person tab; Back to Attendance returns to the same night, class and place
@@ -247,6 +259,11 @@ NODE_PATH=<dir with playwright> node test/pc-capture-browser.test.js   # the imp
 node test/pc-capture.test.js                  # nothing from a Planning Center export is lost: every column, row, blank row, extra cell and spaces-only value is kept, a club-like column name is stored as pc:, and the whole export can be rebuilt from the data file (R17; uses test/pc-fixture.js)
 node test/planning-center.test.js             # disabled Planning Center OAuth and API reader, browser load without network or storage, and verified identity links
 node test/pc-registrations.test.js            # mocked signup reads, field coverage and roster preview without changing stored records
+node test/pc-registrations-responses.test.js  # mocked Registrations responses replicated from the 2025-05-01 docs
+node test/pc-checkins-responses.test.js       # mocked Check-Ins responses replicated from the 2025-05-28 docs, incl. sensitive fields kept out
+node test/pc-roster-links.test.js             # N71 roster review: confirmed links, re-links, refusals and unlinks (pure)
+node test/pc-roster-browser.test.js           # N71 roster review in the browser: read a mocked signup, link, unlink, no change to the season
+node test/pc-connect-browser.test.js          # N71 connection step: not registered yet, sign-in return with mocked token (memory only), organization ID on Options
 node test/anon-pc.test.js                     # the anonymizer's rule for every Planning Center column, the unknown-key list, and how the kept export record is scrubbed (dev/tools/anon-pc.js)
 node test/validate.test.js                    # the file check (Validate tab): every section and every config key has a check, a section that would be emptied on open is an error, and a new section or setting cannot be added without a check
 node test/check-file.test.js                  # dev/tools/check-file.js <data.json>: the Validate tab's result as counts only ("error held 1"), safe to paste; exit 0/1/2
@@ -348,7 +365,7 @@ NODE_PATH=<dir with playwright> node test/told-no-date-browser.test.js   # "Anno
 NODE_PATH=<dir with playwright> node test/unchecked-features-browser.test.js   # To do Ignore, and two other features that had no test
 node test/ceremony-list.test.js            # the end-of-year awards list: every group, sorted Sparks, T&T, Cubbies
 node test/not-awards.test.js                 # N23: Flight 3:16, Start Zone and Apple Acres are not awards
-node test/no-book-warning.test.js            # N33: no no-book warning for a child with no progress
+node test/no-book-warning.test.js            # N33: a child with no progress is not given a missing-book warning
 node test/section-rules.test.js              # N9 point 6: every section has a make-test-data rule; drop sections are empty in TEST data
 node test/drive-errors.test.js               # N9 point 9: each Drive failure has a kind (signin, folder, busy, offline, other)
 NODE_PATH=<dir with playwright> node test/calendar-correction-browser.test.js   # calendar corrections and cancellations: confirmations, History and Undo
@@ -415,7 +432,7 @@ NODE_PATH=<dir with playwright> node test/browser.test.js <export.csv> <calendar
 5. Hard-refresh the page. The splash screen and the header show the version; the Debug tab shows every file's version and date.
 6. **After a deploy, update the private version history artifact.** Publish the same history file with the Artifact tool to the private link https://claude.ai/artifact/DSVoBfFjNvpxf1WcYdeyT5 (only the owner can open it until shared).
 
-Script load order matters and is enforced by `versions.test.js`: `csv, info, model, planning-center, planning-center-identity, pc-registrations, calendar, rotation, teams, catalog, season, datamerge, flagtrail, location-code, teamplan, calendar-safety, pace, signoff-review, attendance-followup, intake, check, validate, todo, reports, reports-season, slides, stats, store, save-receipt, app, app-reports, app-ask, app-season, app-calendar-maker, app-person, app-signoff-review, app-attendance-followup, app-todo, app-teamgrid, app-stats, app-store, app-options, app-update, app-sw, app-info, app-flagpop, app-help, app-trail, app-merge, app-flagmode, app-flagmarks, app-tools, app-search, app-topbar`, then the optional Drive files `drive-config, drive, app-drive`.
+Script load order matters and is enforced by `versions.test.js`: `csv, info, model, planning-center, planning-center-identity, pc-registrations, calendar, rotation, teams, catalog, season, datamerge, flagtrail, location-registry, location-code, teamplan, calendar-safety, pace, signoff-review, attendance-followup, intake, check, validate, todo, reports, reports-season, slides, stats, store, save-receipt, app, app-reports, app-ask, app-season, app-calendar-maker, app-person, app-signoff-review, app-pc-connect, app-pc-roster, app-attendance-followup, app-todo, app-teamgrid, app-stats, app-store, app-options, app-update, app-sw, app-info, app-flagpop, app-help, app-trail, app-merge, app-flagmode, app-flagmarks, app-tools, app-search, app-topbar`, then the optional Drive files `drive-config, drive, app-drive`.
 
 ## Known open items
 
