@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-person.js'] = '1.26.4';
+(this.AwanaVersions = this.AwanaVersions || {})['app-person.js'] = '1.26.5';
 // Person tab: pick one person and see or edit everything held about them (Planning Center fields, club record, uniform,
 // attendance, awards, progress summary, change history). Reuses the edits the other tabs make; nothing here has its own storage.
 (function () {

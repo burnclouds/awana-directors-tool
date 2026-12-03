@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-pc-connect.js'] = '1.0.0';
+(this.AwanaVersions = this.AwanaVersions || {})['app-pc-connect.js'] = '1.0.1';
 // Planning Center connection (N71 connection step). Public OAuth with PKCE, at the deployed address only.
 // The access token is kept in memory for this page and is never written to the data file or to browser storage.
 // Only the PKCE verifier and state wait in this tab's sessionStorage for the redirect back, and are removed on return.

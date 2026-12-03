@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['pace.js'] = '1.0.1';
+(this.AwanaVersions = this.AwanaVersions || {})['pace.js'] = '1.0.2';
 // Progress pace: how fast each Sparks and T&T child is signing off sections, set against the nights they were here.
 // Pure: roster, season and calendar in, plain numbers out; the Progress sheet, the Reports watch list and the Statistics tab draw it. Nothing here is stored.
 //   rows(ctx) -> one row per active Sparks / T&T child; room(rows) -> one summary per class; kid(ctx, person) -> one row

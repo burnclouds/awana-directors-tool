@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['model.js'] = '1.10.6';
+(this.AwanaVersions = this.AwanaVersions || {})['model.js'] = '1.10.7';
 // Roster data model: Planning Center import/merge, plus the roster section of the data JSON.
 //
 // The Planning Center export is the only CSV and is read-only input. Everything you own (colors, uniforms, notes, pending

@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['pc-registrations.js'] = '1.0.0';
+(this.AwanaVersions = this.AwanaVersions || {})['pc-registrations.js'] = '1.0.1';
 // Read-only N71 pilot. Keep projected API fields and identity links separate from captured CSV records.
 (function (root) {
   const Model = root.Model || (typeof require !== 'undefined' ? require('./model.js') : null);

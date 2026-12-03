@@ -18,6 +18,8 @@ Use one handoff file in `handoff/` per task. Name it `<ID>-<YYYY-MM-DD>.md` usin
 
 ## Closed
 
+- [N92 Statistics column widths](handoff/N92-2026-12-01.md) closed 2026-12-01. Column widths stay the same across views.
+- [Deterministic person UUIDs](handoff/person-uuid-2026-12-01.md) (N93 prerequisite; supports N97 location codes). Built on playtest.
 - N88 Attendance follow-up. Implemented for 1.51.22 in the working tree at `889d31c`. The prior checkpoint recorded 8 attendance follow-up and 5 version checks passing. Browser verification and independent review were pending. [Earlier handoff](retired/handoff-full-2026-11-27.md)
 - N90 Handoff directory. Cutover for 1.51.22 in the working tree at `889d31c`. Cutover checks passed with 7 documentation checks and 14 builder channel checks, including the detached-record case. Other tests were skipped. [Earlier handoff](retired/handoff-full-2026-11-27.md)
 - N79 runner classification, N89 demo assets, N86 save receipt, N85 Tonight and My class, N87 substitute packet, T4 marker promotion, B3 and other release checkpoints. [Frozen handoff](retired/handoff-full-2026-11-27.md#n79-runner-classification-2026-11-26)

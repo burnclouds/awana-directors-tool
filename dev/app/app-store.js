@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-store.js'] = '1.5.4';
+(this.AwanaVersions = this.AwanaVersions || {})['app-store.js'] = '1.5.5';
 // Awana store points tab: weights, minimum and maximum are kept in the data file (season.config.store); everything else is worked out by store.js.
 (function () {
   const App = window.App, esc = App.esc, $ = id => document.getElementById(id);

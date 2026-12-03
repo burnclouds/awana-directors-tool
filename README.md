@@ -420,6 +420,15 @@ NODE_PATH=<dir with playwright> node test/tonight-class-browser.test.js  # Tonig
 node test/run-one-test-classification.test.js   # a failed test that prints the skip marker is still a failure
 node test/reports-season.test.js <export.csv> <calendar.csv> <season.json>
 NODE_PATH=<dir with playwright> node test/browser.test.js <export.csv> <calendar.csv> <season.json> <old-master.csv>   # real Chromium, optional
+node test/jewel-wing-hold.test.js                                     # Green, Red and Blue jewels wait for the book's Pilot Wing (N28)
+node test/bluejewel-earned-look-browser.test.js                       # earned Blue Jewels look different on Person (N101)  [browser]
+node test/date-clear-keys-browser.test.js                             # Delete and Backspace clear a whole date box (N100)  [browser]
+node test/location-views-browser.test.js                              # location codes open each screen's shared filters (N97)  [browser]
+node test/location-privacy-browser.test.js                            # location codes carry no names or typed text (N97)  [browser]
+node test/location-occurrence-subject-browser.test.js                 # location codes name the chosen person by UUID (N97)  [browser]
+node test/person-clubbers-bluejewel-order-browser.test.js             # Person opens on clubbers; Sparks Blue Jewels under the Wings (N103, N104)  [browser]
+node test/person-name-sticky-browser.test.js                          # the child's name stays on the progress sheet while it scrolls (N102)  [browser]
+node test/tnt-silver-whole-unit-browser.test.js                       # a T&T Silver or Gold check waits for the whole unit (N105)  [browser]
 # (the one-time migration tools and tests, migrate.test.js and migrate-db.test.js, are retired: see dev/retired/migration/README.md)
 ```
 

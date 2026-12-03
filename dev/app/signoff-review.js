@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['signoff-review.js'] = '1.2.0';
+(this.AwanaVersions = this.AwanaVersions || {})['signoff-review.js'] = '1.2.1';
 // N72: classify original sign-off dates against a committed season and its attendance.
 (function (root) {
   const S = root.Season || require('./season.js'), Calendar = root.Calendar || require('./calendar.js');

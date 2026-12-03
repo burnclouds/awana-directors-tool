@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-pc-roster.js'] = '1.0.0';
+(this.AwanaVersions = this.AwanaVersions || {})['app-pc-roster.js'] = '1.0.1';
 // N71 roster review: read one Planning Center signup, show what it would change, let the leader confirm which
 // attendee is which person on this roster (stored on the person, undoable), and Apply the matched proposals as
 // pending Planning Center changes. Needs App.pcClient (set by app-pc-connect.js) and the file's organization (App.pcOrg, from Options).

@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['planning-center.js'] = '1.0.0';
+(this.AwanaVersions = this.AwanaVersions || {})['planning-center.js'] = '1.0.1';
 // Planning Center public OAuth and paginated API reads. Callers choose the product scope and project each page.
 (function (root) {
   const ORIGIN = 'https://api.planningcenteronline.com';
