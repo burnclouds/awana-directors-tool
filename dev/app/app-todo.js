@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-todo.js'] = '1.24.4';
+(this.AwanaVersions = this.AwanaVersions || {})['app-todo.js'] = '1.24.5';
 // To do tab: opens when a Planning Center export has been imported. Shows the file check for that export, what the import did,
 // and everything that still needs doing (todo.js computes it from the roster, so it stays right as you fix things).
 // An item can be ignored (accepted as it is): it is hidden and not counted until you bring it back. Ignored items are kept in the data file (config.todoIgnored), so they stay ignored next week; without a data file they last for the session.
@@ -160,7 +160,8 @@
     const li = App.lastImport, res = compute(), only = ui.onlyNew && li && li.newIds.size, all = open(res.groups);
     const keep = x => !only ? x : x.filter(i => li.newIds.has(i.id));
     const view = all.map(g => Object.assign({}, g, { items: keep(g.items), ignored: keep(g.ignored) })).filter(g => g.items.length || g.ignored.length);
-    const shown = view.filter(g => g.items.length || ui.showIgnored), total = view.filter(g => g.level !== 'note').reduce((n, g) => n + g.items.length, 0), notes = view.filter(g => g.level === 'note').reduce((n, g) => n + g.items.length, 0), actions = openActions(view), nIgnored = view.reduce((n, g) => n + g.ignored.length, 0), matchedIgn = all.reduce((n, g) => n + g.ignored.length, 0);
+    const shown = view.filter(g => g.items.length || ui.showIgnored), total = view.filter(g => g.level !== 'note').reduce((n, g) => n + g.items.length, 0), notes = view.filter(g => g.level === 'note').reduce((n, g) => n + g.items.length, 0), actions = openActions(view), nIgnored = view.reduce((n, g) => n + g.ignored.length, 0);
+    const matchedIgn = nIgnored;      // the ignored items on this view (after the new-people filter)
     if (!matchedIgn) ui.showIgnored = false;       // stored keys that match no item on the page (an item was removed or changed): no box, no button
     setBadge(all);
     if (!App.myClass?.get()) changingClass = false;
