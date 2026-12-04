@@ -115,7 +115,7 @@ A header, then dated checkpoint entries appended at the bottom. Earlier entries 
 Stage: 3. Checkpoint commit: none (or the short SHA).
 Changes: ...
 Tests run: ... Skipped: ...
-Open decisions: none (or [Mike] ...).
+Open decisions: none (or [burnclouds] ...).
 Next step: ...
 Files to resume from: ...
 Model change: none.
@@ -280,13 +280,13 @@ Never run `sh make-deploy.sh` in the worktree for N90. Negative checks at review
 
 ---
 
-## (i) Decisions for Mike
+## (i) Decisions for burnclouds
 
-- **D1 [Mike]. Where the index lives.** (a) **Recommended:** `docs/handoff.md` becomes the index and keeps the builder's `## Detached builds` section last. No change to `make-deploy.sh`, its recovery journal or its tests in the release window; every existing reference to the path stays valid. (b) Index at `docs/handoff/README.md`, builder record moved to `docs/handoff/detached-builds.md`: tidier, but it changes the journalled swap and rollback code N80 just hardened, needs a journal format bump, and touches four test sites. If chosen, it needs its own Astra plan and Opus review, and probably belongs after 1.51.22.
-- **D2 [Mike]. Migration.** **Recommended:** freeze the current note verbatim in `docs/retired/handoff-full-2026-11-27.md` and seed files only for confirmed open tasks, as in (d). Alternatives: split every section now, or start fresh on git history.
-- **D3 [Mike]. Codex usage.** **Recommended:** in each checkpoint entry, on the fixed `Codex usage, ...` line, with the newest line across open files as the reading. Alternative: one shared "latest usage" line in the index (easier to find, but it is the one shared edit this item removes).
-- **D4 [Mike]. Closed tasks.** **Recommended:** the index line moves to `## Closed`; release paperwork moves closed files to `docs/retired/handoff/` and drops their lines. Alternative: delete the line at close and leave the file (the completeness test then cannot catch a missing line).
-- **D5 [Mike]. Consistency test.** **Recommended:** add `handoff-dir.test.js` and the one builder test case, so the layout cannot drift and the builder's "last section" rule is pinned. Alternative: no test; check by hand at release.
-- **D6 [Mike]. Old plans.** **Recommended:** leave the N74, N75 and N80 plans and the names-check master plan as written (historical records); update only AGENTS.md, BACKLOG workflow, README and the live finish plan. The backlog entry's "update the N74 records" is satisfied because under D1(a) N74's record path is unchanged.
-- **D7 [Mike]. When to cut over.** **Recommended:** after T1 and the N80 one-liners, before Commit A, with open sessions paused for the cutover. Implementation is documentation work for Haiku with Sonnet verifying; the test file is a small Sol task.
-- **D8 [Mike]. AGENTS.md rule text in (f).** Approve, amend or reject. Nothing in (f) is applied before this answer.
+- **D1 [burnclouds]. Where the index lives.** (a) **Recommended:** `docs/handoff.md` becomes the index and keeps the builder's `## Detached builds` section last. No change to `make-deploy.sh`, its recovery journal or its tests in the release window; every existing reference to the path stays valid. (b) Index at `docs/handoff/README.md`, builder record moved to `docs/handoff/detached-builds.md`: tidier, but it changes the journalled swap and rollback code N80 just hardened, needs a journal format bump, and touches four test sites. If chosen, it needs its own Astra plan and Opus review, and probably belongs after 1.51.22.
+- **D2 [burnclouds]. Migration.** **Recommended:** freeze the current note verbatim in `docs/retired/handoff-full-2026-11-27.md` and seed files only for confirmed open tasks, as in (d). Alternatives: split every section now, or start fresh on git history.
+- **D3 [burnclouds]. Codex usage.** **Recommended:** in each checkpoint entry, on the fixed `Codex usage, ...` line, with the newest line across open files as the reading. Alternative: one shared "latest usage" line in the index (easier to find, but it is the one shared edit this item removes).
+- **D4 [burnclouds]. Closed tasks.** **Recommended:** the index line moves to `## Closed`; release paperwork moves closed files to `docs/retired/handoff/` and drops their lines. Alternative: delete the line at close and leave the file (the completeness test then cannot catch a missing line).
+- **D5 [burnclouds]. Consistency test.** **Recommended:** add `handoff-dir.test.js` and the one builder test case, so the layout cannot drift and the builder's "last section" rule is pinned. Alternative: no test; check by hand at release.
+- **D6 [burnclouds]. Old plans.** **Recommended:** leave the N74, N75 and N80 plans and the names-check master plan as written (historical records); update only AGENTS.md, BACKLOG workflow, README and the live finish plan. The backlog entry's "update the N74 records" is satisfied because under D1(a) N74's record path is unchanged.
+- **D7 [burnclouds]. When to cut over.** **Recommended:** after T1 and the N80 one-liners, before Commit A, with open sessions paused for the cutover. Implementation is documentation work for Haiku with Sonnet verifying; the test file is a small Sol task.
+- **D8 [burnclouds]. AGENTS.md rule text in (f).** Approve, amend or reject. Nothing in (f) is applied before this answer.

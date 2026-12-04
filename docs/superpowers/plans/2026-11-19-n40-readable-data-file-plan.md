@@ -1,6 +1,6 @@
 # N40: a data file a person can read (plan, 2026-11-19)
 
-Status: **Option A was approved by Mike (2026-11-19) and is built in dev**: the decoder page is DATA-FORMAT.md section 16 and the Readable copy is on the Debug tab (`Season.readableCopy`; tests `readable-copy.test.js` and `debug-readable-browser.test.js`). Option B was not built. The rest of this file is the original plan, kept as written. The stored file format did not change.
+Status: **Option A was approved by burnclouds (2026-11-19) and is built in dev**: the decoder page is DATA-FORMAT.md section 16 and the Readable copy is on the Debug tab (`Season.readableCopy`; tests `readable-copy.test.js` and `debug-readable-browser.test.js`). Option B was not built. The rest of this file is the original plan, kept as written. The stored file format did not change.
 
 Method and limits: read `docs/DATA-FORMAT.md` (all of sections 5 to 9 and 14) and the invented fixture `dev/test-data/awana-2026-27-TEST-20261029-214815.json` (159 KB, 144 invented people). I did NOT open a real save (it lives on Drive and was not available to this session); sizes below are from the fixture. No real name appears in this file.
 
@@ -21,7 +21,7 @@ Size by section in the fixture (compact JSON): roster 102 KB (64%), attendance 1
 
 ## The constraint that decides the approach
 
-Mike's standing rule (2026-11-02): keep the file as small as possible, store only input records, and keep older files opening. Spelling the keys out (`"present": true` for `"a": 1`, a named object for each `pc` list) would roughly double the roster and attendance sections and would change every History path, because History records the key path of each change (`["progress","id","HG","RJ1.2"]`). Renaming a key therefore also breaks the replay of every old History entry unless a translator is kept forever. That is a lot of risk for a file people open rarely.
+the owner's standing rule (2026-11-02): keep the file as small as possible, store only input records, and keep older files opening. Spelling the keys out (`"present": true` for `"a": 1`, a named object for each `pc` list) would roughly double the roster and attendance sections and would change every History path, because History records the key path of each change (`["progress","id","HG","RJ1.2"]`). Renaming a key therefore also breaks the replay of every old History entry unless a translator is kept forever. That is a lot of risk for a file people open rarely.
 
 ## Recommendation: change what a person reads, not what is stored
 
@@ -32,7 +32,7 @@ Mike's standing rule (2026-11-02): keep the file as small as possible, store onl
 
 Cost: small (decoder page: a document edit and one test; Readable copy: one function in `app-tools.js`, one button, two tests). Risk: none to old files, merge or History.
 
-**Option B (only if Mike wants the stored file itself changed): version 7.**
+**Option B (only if burnclouds wants the stored file itself changed): version 7.**
 Candidates, in the order I would take them, with what they would cost:
 
 | Order | Change | Gain | Cost / risk |
@@ -48,6 +48,6 @@ Items 4 to 6 work against the small-file rule and are not recommended. Items 1 t
 
 Leave as they are, with a decoder line each: the handbook string (a person types it; already the most readable form), person keys (already readable), flag and absence ids (opaque on purpose), book and award codes (the club's own words), and the no-date pairs (documented in 7.5).
 
-## What I need from Mike
+## What I need from burnclouds
 
 A yes or no on Option A. If yes: build the decoder page and the Readable copy button, with tests, as a new backlog item. Option B only on a separate yes, one change per release, each with a version step, a loader that reads the older form, and the upgrade tested on invented data.

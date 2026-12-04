@@ -1,4 +1,4 @@
-// N57 (Mike, 2026-11-20): ONE report, Progress sheets, with a Books choice: the child's current book (what goes in the class binder), every book the child has started (the records files), or BLANK sheets
+// N57 (burnclouds, 2026-11-20): ONE report, Progress sheets, with a Books choice: the child's current book (what goes in the class binder), every book the child has started (the records files), or BLANK sheets
 // (a few per class, so a new child already has a sheet: usually 3). A blank carries the class and club year, no name, a write-in book ("Book: ________") and no dates or awards. The class binder bundle can add blanks after each
 // class's sheets. The old Achievement record is the same report with "every book" (kept as a hidden alias, so saved bundles and the Person tab's Print record keep working). Invented test club only. Usage: node test/progress-books-blank.test.js
 const assert = require('assert'), fs = require('fs'), path = require('path');

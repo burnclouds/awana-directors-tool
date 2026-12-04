@@ -1,6 +1,6 @@
 # R21: "shown date" is the only way to read a no-date pair (item plan)
 
-> **DECISIONS (Mike, 2026-11-13).** **D1: show "no date"** wherever an earned/finished date would come from a no-date sign-off (option (a): `noDate: true`, `date: ''`; screen says "no date", paper keeps the tick mark). **D2: moot.** The photo/progress-patch import was shelved and Mike considers it dropped, so BUG 5 and rows 24-25 are not fixed: the dead patch import is **removed** in R14 (Task 0 there). **D3: remove `givenOf`** (an exported helper that copies the raw "given" record, including tick days, and is called only by `test/awards-lifecycle.test.js`; nothing in the app uses it): the test switches to `givenShown`, and R14 removes the export. Only BUGs 1-4 and D1 remain to implement here.
+> **DECISIONS (burnclouds, 2026-11-13).** **D1: show "no date"** wherever an earned/finished date would come from a no-date sign-off (option (a): `noDate: true`, `date: ''`; screen says "no date", paper keeps the tick mark). **D2: moot.** The photo/progress-patch import was shelved and burnclouds considers it dropped, so BUG 5 and rows 24-25 are not fixed: the dead patch import is **removed** in R14 (Task 0 there). **D3: remove `givenOf`** (an exported helper that copies the raw "given" record, including tick days, and is called only by `test/awards-lifecycle.test.js`; nothing in the app uses it): the test switches to `givenShown`, and R14 removes the export. Only BUGs 1-4 and D1 remain to implement here.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: superpowers:subagent-driven-development or superpowers:executing-plans. Steps use checkbox (`- [ ]`) syntax.
 
@@ -77,7 +77,7 @@ Command used (from `dev/app`): a node scan of every `*.js` except `sw.js` for `\
 - If D1 = (a): `completedBlocks`/`finishedBooks` rows gain `noDate: true` and `date: ''` when any sign-off they depend on is no-date; consumers print the existing tick text (`&#10003;` on paper, "no date" on screen).
 - If D3 = remove: drop `givenOf` from the exports and change the lifecycle test to `givenShown`; else make it return `givenShown` values.
 
-## Decisions for Mike (ask before Task 2)
+## Decisions for burnclouds (ask before Task 2)
 
 - **D1. What is the "earned/finished" date of a block or book whose sign-offs include a no-date one?** Today it is the tick day, which is the award's given day (or the day "no date" was ticked). Options: (a) **unknown**: blank date with a tick, "earned, no date" (recommended: it is the honest reading of "finished, day unknown"; it does not change which awards are earned); (b) keep the tick day: it is a real upper bound ("by 10/30"), so print it as "by 10/30"; (c) the latest real sign-off date (rejected: earlier than the true finish). Side effects of (a) to check in tests: `suggestedAwards` filters `b.date < cut` (blank sorts before the cut, so the award drops off "Earned, not yet announced"; it is usually already given, but confirm); `pastYearAwards` (already given, skipped); `blueWingPlan` orders finished books by date (a blank date must not move a book's wings); "Use Start Zone finished" button hidden when blank.
 - **D2. Photo import over a no-date sign-off.** Recommended: a photo date replaces the mark (status `add`, reason "replaces a no-date sign-off"), consistent with "a real date typed later removes the mark". Alternative: keep it a conflict but word it "the file has it signed with no date". Either way the tick day is never printed.
@@ -104,7 +104,7 @@ Run: `cd dev/app && node test/nodate-reads.test.js`. Expected: the listed FAILs,
 
 ### Task 2: Fix the five bugs and apply the decisions
 
-- [ ] `season.js`: add `signShown`, `signsShown`; D1 and D2 and D3 per Mike; export.
+- [ ] `season.js`: add `signShown`, `signsShown`; D1 and D2 and D3 per burnclouds; export.
 - [ ] `reports-season.js` `achievement`: build rows from `Season.signsShown`; `blockRow`/`box` print `&#10003;` (no date) where `isSignNoDate`, the same tick the paper uses for received and given.
 - [ ] `pace.js` `signoffs`: read `signsShown`; a no-date item still counts toward `extraTotal` but not as a dated sign-off. (Decision inside Task: does a no-date core sign-off count toward "core sections signed" in the pace strip? Recommended: count it in the total, not on any night.)
 - [ ] `app-season.js` `sameBtn`: walk back over `signsShown` (a no-date box is skipped, not copied); `stored(t)`: `Season.signShown`.
@@ -130,14 +130,14 @@ Run: `cd dev/app && NODE_PATH=/tmp/claude-1000/shim/node_modules node test/nodat
 
 ## Risks
 
-- **D1 moves award logic.** Blank earned dates touch `suggestedAwards`, `blueWingPlan` and the Announce lists. Keep D1 to display only if Mike prefers (add `noDate`, keep `date` for sorting/cut logic, print only through a `shownDate` field); that is the low-risk variant and is what Task 2 should do unless Mike says otherwise.
+- **D1 moves award logic.** Blank earned dates touch `suggestedAwards`, `blueWingPlan` and the Announce lists. Keep D1 to display only if burnclouds prefers (add `noDate`, keep `date` for sorting/cut logic, print only through a `shownDate` field); that is the low-risk variant and is what Task 2 should do unless burnclouds says otherwise.
 - **Allow-list rot.** Keyed on enclosing function plus pattern, so renames trip it; that is intended (a reviewer looks again). Keep reasons to one line.
 - **Regex blind spots.** A read through a new alias (`const g = season.given`) is caught at the alias; reads through ledger objects (`r.given`) are not scanned (already routed). A read in `index.html` inline script is not scanned (none today).
 - **Pace numbers change** for children with no-date sign-offs (fewer sections on the tick night). Expected and correct; mention in CHANGELOG.
 - **TEST data may lack a fully dated block** for one group; the test builds one with `setProgress` on invented dates if so, and says so in a comment.
 - Real data is never opened; tests mutate the TEST file in memory only.
 
-## Open questions for Mike
+## Open questions for burnclouds
 
 1. D1: earned/finished date for a block or book that includes a no-date sign-off: blank with a tick (recommended), "by M/D", or leave as is?
 2. D2: should a photo-import date replace a no-date sign-off (recommended), or stay a conflict?

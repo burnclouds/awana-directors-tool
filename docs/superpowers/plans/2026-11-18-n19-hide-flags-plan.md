@@ -36,13 +36,13 @@ Privacy: no real names, phones or emails below. Tests use invented data only (th
 
 **Recommendation: A, `hidden` on the flag** (what the backlog suggests). Details:
 
-- Value: write the number `1` (the house rule for marks, DATA-FORMAT 7.7); **read any truthy value** so a `true` from a hand edit also works. Unhide **deletes the key** (2.4: no `hidden: 0`). Decision D4 if Mike prefers `true`.
+- Value: write the number `1` (the house rule for marks, DATA-FORMAT 7.7); **read any truthy value** so a `true` from a hand edit also works. Unhide **deletes the key** (2.4: no `hidden: 0`). Decision D4 if burnclouds prefers `true`.
 - New `Season.setFlagHidden(s, id, on)`: throws "No such flag." for a missing id, throws for a bug report (out of scope), sets or deletes `hidden`. `setFlagNote` is not changed, so editing a hidden note keeps it hidden.
 - New read helper `Season.isFlagHidden(f)` so no caller tests `f.hidden` directly.
 - `noteList` is **not** changed (the child's sheet, yellow flags and popups must keep seeing hidden notes). One new helper `Season.todoNotes(s)` returns `{ open: [...], hidden: [...] }` from `noteList`; the To do card uses it.
 - Older copy consequence in one line: an older copy ignores `hidden`, so the note comes back in its heading and list; it never loses the field. Every leader presses Update now (already required for 1.51.16, BACKLOG state line).
 
-## 3. Behaviour (what Mike sees)
+## 3. Behaviour (what burnclouds sees)
 
 1. **Card heading** `Notes and flags (N) to review`: N = notes and flags **not hidden**.
 2. **Each row** gets a **Hide** button after Go/Edit and before Clear (title: "Hide this note from the To do list. It stays on the child's sheet and in History."). Clear stays as it is (it deletes).
@@ -125,12 +125,12 @@ Run targeted tests only (house rule: full sweep only before a commit, and ask fi
 5. `app-todo.js`: heading, Hide/Unhide, toggle, empty states, handlers; check `style.css` for the 4-button cell; bump. Browser tests green.
 6. Docs: `DATA-FORMAT.md` 5.9 and 9.4, `index.html` How it works (516), `CHANGELOG.md`, `README.md` test lines, `playtest-checklist.md` section 6.
 7. Targeted runs listed in section 7; `node dev/tools/check-docs-for-names.js` on the docs touched.
-8. Version and deploy per section 10. Do not commit, copy or push without Mike.
-9. Mike ticks N19 in `BACKLOG.md` (and corrects its badge wording); this plan did not touch that file.
+8. Version and deploy per section 10. Do not commit, copy or push without burnclouds.
+9. burnclouds ticks N19 in `BACKLOG.md` (and corrects its badge wording); this plan did not touch that file.
 
 ## 9. Risks
 
-- **The badge expectation.** If Mike believes notes are in the To do badge he will see no change there. Mitigation: D1, and the help text says plainly that notes are not in the To do number.
+- **The badge expectation.** If burnclouds believes notes are in the To do badge he will see no change there. Mitigation: D1, and the help text says plainly that notes are not in the To do number.
 - **Older copies.** A copy not updated shows every hidden note again and its count includes it. No data loss. Covered by the "Update now" step already required for 1.51.16.
 - **Two copies, one hides and one clears the same note:** the existing delete-vs-edit conflict path (test 9); expected, not new.
 - **Forgotten notes.** A hidden note can be forgotten, and it never reaches next season (flags are not carried). Mitigation: the `Show hidden (n)` count is always on the card; the sheet line says it is hidden.
@@ -142,9 +142,9 @@ Run targeted tests only (house rule: full sweep only before a commit, and ask fi
 
 Effort: **small to medium (about half a day to one day)**: one small field, one card, node and browser tests, docs. No new data section, no format version.
 
-Version: do not touch the `app-version` meta (1.51.16) while it is unreleased and unpushed; it is the release that will carry N19. `deploy/` holds a built 1.51.16 that does not contain N19, so **rebuild it with `sh make-deploy.sh` after the changes** (the script refuses when files changed but `app-version` and `app-build` did not; if it refuses, bump `app-build`, not `app-version`, since 1.51.16 has not been released; if Mike has pushed 1.51.16 by then, bump to 1.51.17 and use that CHANGELOG heading). Add the CHANGELOG bullet under 1.51.16: "Notes and flags card: Hide a note or flag (kept on the child's sheet and in History, out of the card's count), Show hidden, Unhide. Older copies show hidden notes in their list until updated."
+Version: do not touch the `app-version` meta (1.51.16) while it is unreleased and unpushed; it is the release that will carry N19. `deploy/` holds a built 1.51.16 that does not contain N19, so **rebuild it with `sh make-deploy.sh` after the changes** (the script refuses when files changed but `app-version` and `app-build` did not; if it refuses, bump `app-build`, not `app-version`, since 1.51.16 has not been released; if burnclouds has pushed 1.51.16 by then, bump to 1.51.17 and use that CHANGELOG heading). Add the CHANGELOG bullet under 1.51.16: "Notes and flags card: Hide a note or flag (kept on the child's sheet and in History, out of the card's count), Show hidden, Unhide. Older copies show hidden notes in their list until updated."
 
-## 11. Phone check Mike must do by hand (add to `playtest-checklist.md` section 6)
+## 11. Phone check burnclouds must do by hand (add to `playtest-checklist.md` section 6)
 
 On the phone, with a data file that has at least three notes and flags (one general note, one child flag, one Flag-anything flag):
 1. To do tab: the card heading says `(3)`. Press Hide on the child flag: the row goes, the heading says `(2)`. Check that the number on the To do tab (and on the menu button) did not change (it never counted notes).
@@ -155,7 +155,7 @@ On the phone, with a data file that has at least three notes and flags (one gene
 6. Undo right after a Hide: the note is back.
 7. With an older copy still open on another device: press Update now there before relying on this (an old copy shows the note again).
 
-## 12. Decisions for Mike (each with my recommendation)
+## 12. Decisions for burnclouds (each with my recommendation)
 
 | # | Question | Recommendation |
 |---|---|---|
@@ -256,9 +256,9 @@ A stored flag whose scope is not the current view is simply not drawn and not li
 ## 17. Flags already stored with the loose spot
 
 - A flag with `kid` (Uniforms, Roster rows, made since S14): applies only to that child's row from now on. No migration.
-- A flag with no `kid`, `sub` or other scope field (Mike's Book received flag, others on Person, Attendance, Teams made before this): keeps matching as before (drawn wherever the trail matches), and Go opens the tab only. No automatic guess of the child: the data does not say which child it was (the To do Child column is empty for it), and guessing would hide a flag from the place it was meant for.
-- Recommendation: do **not** migrate. After the build Mike clears the few loose flags on Person and re-makes them (the dialog now ties them). If he wants to keep one: a small **Tie to this view** button in the popup, shown only for a flag with no scope while the leader is looking at it, which stores the current scope. Offered as decision E2; not built unless he says yes.
-- Check the real file first: `node dev/tools/inspect-child.js`-style read (no names printed) or a Node one-liner that counts element flags with and without `kid`, by tab, so Mike knows how many are loose. Not run here; the real file is private.
+- A flag with no `kid`, `sub` or other scope field (the owner's Book received flag, others on Person, Attendance, Teams made before this): keeps matching as before (drawn wherever the trail matches), and Go opens the tab only. No automatic guess of the child: the data does not say which child it was (the To do Child column is empty for it), and guessing would hide a flag from the place it was meant for.
+- Recommendation: do **not** migrate. After the build burnclouds clears the few loose flags on Person and re-makes them (the dialog now ties them). If he wants to keep one: a small **Tie to this view** button in the popup, shown only for a flag with no scope while the leader is looking at it, which stores the current scope. Offered as decision E2; not built unless he says yes.
+- Check the real file first: `node dev/tools/inspect-child.js`-style read (no names printed) or a Node one-liner that counts element flags with and without `kid`, by tab, so burnclouds knows how many are loose. Not run here; the real file is private.
 
 ## 18. Files and version notes (one bump per file for N19 and N20 together)
 
@@ -298,7 +298,7 @@ Existing tests to keep green: `flagtrail.test.js`, `flags.test.js`, `flag-anythi
 3. `season.js` `FLAG_EXTRA` + `validate.js`; node tests green.
 4. `app-season.js`/`app-teamgrid.js` view readers (book, quarter and group); `app-flagmode.js` `flagScope`, `infoOf`, dialog, `locate`, Go restore; `app-flagmarks.js` filter. Browser tests green.
 5. Docs and help text; targeted runs of the existing flag tests listed in section 19.
-6. Phone check (section 22). No commit, copy or push without Mike.
+6. Phone check (section 22). No commit, copy or push without burnclouds.
 
 ## 21. Risks (N20)
 
@@ -310,7 +310,7 @@ Existing tests to keep green: `flagtrail.test.js`, `flags.test.js`, `flag-anythi
 - **Element flags with `kid` now list on the child's sheet:** a visible change; mention in the CHANGELOG.
 - **Go restoring the view changes what the leader is looking at** (child, night): that is the point of Go; it uses the same `places` code as Recent places.
 
-## 22. Phone check Mike must do by hand (add to `playtest-checklist.md` section 6)
+## 22. Phone check burnclouds must do by hand (add to `playtest-checklist.md` section 6)
 
 1. Open child A, Progress, flag the Book received date box with a note. Yellow flag shows on A's box. Open child B: no yellow flag on B's box. Back to A: it shows again.
 2. Switch A to another book tab: no flag; back: flag.
@@ -335,7 +335,7 @@ Interactions:
 - **Both edit the flag record and the same places:** `season.js` header comment and `FLAG_EXTRA`, `validate.js` flags block, `DATA-FORMAT.md` 9.4, `index.html` How it works (515-516), `CHANGELOG.md`, README test lines, `flagpop` (not changed by either), `app-todo.js` card rows. Doing both in one pass bumps each file once.
 - **Hide does not change matching.** `hidden` only affects the To do card; N20's matcher never reads it; hidden flags keep their yellow marks (N19 test 10) and keep their scope.
 - **N20 creates new element flags with `kid`; N19 shows them in the card with a Child name** and (N20) on the child's sheet list where N19 adds `(hidden on To do)`: the line must be built from the same `Season.isFlagHidden`.
-- **A loose legacy flag is the obvious thing to Hide** (Mike's flag drawn on every child). N19 gives him a way to silence it before he re-makes it; N20 alone does not.
+- **A loose legacy flag is the obvious thing to Hide** (the owner's flag drawn on every child). N19 gives him a way to silence it before he re-makes it; N20 alone does not.
 - **Shared tests:** N19 browser tests that create element flags must create them through `App.addFlag` with the current scope (or none, to test the legacy path), so write one small helper `makeFlag(page, spec)` in the new test files, not in `lib/app-page.js` (do not widen the shared lib for two tests).
 - **Undo/History:** unaffected by N20; N19's History wording is separate.
 
@@ -343,7 +343,7 @@ Interactions:
 1. N20 (the bug; it fixes what flags mean and decides the final field set; the data-format and validate edits happen once).
 2. N19 on top (a small UI addition that reads `Season.todoNotes`; its tests then use scoped flags and prove hide leaves marks alone).
 3. One docs pass (DATA-FORMAT, How it works, CHANGELOG, README, playtest-checklist), then targeted test runs, one rebuild of `deploy/`.
-If N20 slips, N19 can ship alone (nothing in N19 depends on N20), but then Mike's loose flag can only be hidden, not fixed.
+If N20 slips, N19 can ship alone (nothing in N19 depends on N20), but then the owner's loose flag can only be hidden, not fixed.
 
 Total effort for both: **about 1.5 to 2.5 days**.
 
@@ -353,7 +353,7 @@ Total effort for both: **about 1.5 to 2.5 days**.
 - **N20 "(Where to look first)":** `app-flagmode.js` 33 to 37 is `infoOf`; the saving of the flag is at 59 and the dialog filter at 50; the matcher is `flagtrail.js` 19-22 plus `app-flagmarks.js` 21-25. Also "(the same fields the older flag levels already keep: `book`, `block`, `key`, `date`, `room`, `quarter`, `group`)": the older levels are not loose; `block` and `key` stay unused for element flags (a box's label is its trail). One new field, `sub`, is needed.
 - **N20 point (4):** "Go still opens the spot" is true only as "opens the tab" today (`goElement` does not set the child or night): Go restoring the view is part of the N20 build (section 16).
 
-## 26. Decisions for Mike for N20 (with recommendations)
+## 26. Decisions for burnclouds for N20 (with recommendations)
 
 | # | Question | Recommendation |
 |---|---|---|
@@ -368,4 +368,4 @@ Total effort for both: **about 1.5 to 2.5 days**.
 
 - Nothing was run. `App.places.person.set` and the exact book-tab and teams-quarter state names were read only in part (the `places` registry at `app-person.js` 317, `app-season.js` 414-420; teamgrid `ui` at `app-teamgrid.js` 8); confirm names when building.
 - Whether TEST data has two same-named children (case 7) was not checked; the test renames one if not.
-- How many loose flags Mike's real file holds is unknown (private file, not opened).
+- How many loose flags the owner's real file holds is unknown (private file, not opened).

@@ -1,8 +1,8 @@
 # Mid-quarter team moves (draft rules, 2026-11-12)
 
-Status: DRAFT for Mike's approval. Written from Mike's rule and from what the app already does (`season.js` teamMoves, teamOn, kidGamePoints; `teammoves.test.js`).
+Status: DRAFT for the owner's approval. Written from the owner's rule and from what the app already does (`season.js` teamMoves, teamOn, kidGamePoints; `teammoves.test.js`).
 
-## Mike's rule (the principle)
+## the owner's rule (the principle)
 A mid-quarter move changes the team a clubber plays on from a date onward. **Progress is untouched.** Game points are tracked **by date**, so a clubber gets the points they received for each date they attended, on whatever team they were on that date.
 
 ## Rules
@@ -33,13 +33,13 @@ A mid-quarter move changes the team a clubber plays on from a date onward. **Pro
 - A report line for a clubber with a move, so a leader printing the standings can see why the individual totals differ from the team's.
 - Tests for the rules as a set (see below).
 
-## Decided by Mike (2026-11-12) and built
+## Decided by burnclouds (2026-11-12) and built
 1. **Both colors count as played** for the no-repeat rule. But a Quarter 1 move can leave no unused color for Quarter 4, so when all four colors are used up the child may have **the color they spent the fewest nights on** (equal time on all four: anything). Built in `teams.js` (`forbidFinal`) and `teamplan.js`, fed by `Season.colorHistory`.
 2. **A move may be dated on any club night in the quarter, absent or not.**
 3. **Team awards:** the club does not give them; the rule below is kept only as a note in case another club wants one.
 Also built: the move date check (a night in that quarter), the readable "Green, then Blue from 11/4" line on the Person tab, the "Changed team this quarter" note on the Game standings report, tests (`mid-quarter-moves.test.js` 21, `mid-quarter-moves-browser.test.js` 5), manual text.
 
-## Decisions for Mike (answered above; kept for the record)
+## Decisions for burnclouds (answered above; kept for the record)
 1. **Does the old color count as "had" for the no-repeat rule in later quarters?** A clubber who played Green for 5 nights and then Blue for 4 nights in Q2 has played two colors this year. Recommended: **both count as played** (so they should not get Green or Blue again in Q3 or Q4), the same as the rest of the year's no-repeat rule. Alternative: only the color they ended the quarter on counts.
 2. **Is the move date the night they first play on the new team, or can it be set on a night they were absent?** Recommended: any club night in the quarter, absent or not (rule 4).
 3. **Team awards at the end of a quarter or year** (if the club gives one to the winning team's members): who gets it? Recommended: a clubber is a member of the winning team if they attended at least half of that team's nights as a member (or whatever the club already uses). Needs your rule; the app does not hand out a team award today.

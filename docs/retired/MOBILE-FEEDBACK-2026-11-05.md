@@ -2,7 +2,7 @@
 
 Source: pasted external reviews (AI-generated, written from source reading, not verified), plus Claude's assessment and a Pixel-4-size (393x851) Playwright check against the anonymized test file (v1.50.35 dev). Related: `UX-REVIEW-2026-11-03.md` already did much of the phone work.
 
-Workflow facts from Mike: he enters data on a phone, at the end of the night, kid by kid (per child, not per section). Pixel 4 and larger can be assumed.
+Workflow facts from burnclouds: he enters data on a phone, at the end of the night, kid by kid (per child, not per section). Pixel 4 and larger can be assumed.
 
 ---
 
@@ -136,28 +136,28 @@ td.chk input[type="checkbox"]:checked + .custom-indicator {
 
 ---
 
-## Decisions so far (Mike, 2026-11-05)
+## Decisions so far (burnclouds, 2026-11-05)
 
 - **Fill-down: dropped.** The existing per-section Today button is enough for end-of-night sign-offs.
 - **Photo-to-progress agent: shelved.** Gemini reading photos worked poorly. The patch import built in 1.50.26 stays (inert unless used).
 - **Service worker goes first.** Needs a short spec before code: read the update-check flow and deploy stamps, versioned caches, "update ready" prompt, rollback path.
 - **Sibling emergency contact (wanted), design proposed, not yet confirmed:**
   - Auto-link only by shared Registration ID (never by last name). Different surnames under one registration still link.
-  - Suggest (never auto-apply) links when Registration Contact phone, email or home address match; Mike confirms.
+  - Suggest (never auto-apply) links when Registration Contact phone, email or home address match; burnclouds confirms.
   - Manual Link / Unlink household on the Person tab, saved in the data file and logged in History.
   - Display only: never written into the child's Planning Center field, so no pending change.
   - Printed reports show the contact on every row, borrowed ones marked "(from sibling NAME)".
   - To do: a child with a family contact is not flagged; a family with no contact anywhere is flagged once.
-- **Color teams: Mike is considering dropping friend placement, guests (Visitor tab, [visitor] bubble)** and handling them manually. Open: whether the one-step mid-quarter move and per-class rules stay. If the Visitor tab goes, guests need a paper sign-in slip for medical and pickup details.
+- **Color teams: burnclouds is considering dropping friend placement, guests (Visitor tab, [visitor] bubble)** and handling them manually. Open: whether the one-step mid-quarter move and per-class rules stay. If the Visitor tab goes, guests need a paper sign-in slip for medical and pickup details.
 - **Still unanswered:** confirm the household-link design; color-teams scope.
 
 Open question for later: is "jump to next unsigned section" still wanted now that fill-down is gone? (Not discussed.)
 
-## Update (Mike, 2026-11-05, later)
+## Update (burnclouds, 2026-11-05, later)
 
 - **Sibling emergency contact / household linking: DROPPED.** Too complex to maintain for one field (e.g. a child like Bernard in a family with a different Registration ID would need manual links). Keep the existing per-child warning (`todo.js` details missing, `validate.js` no emergency contact). Supersedes the household-link design above and the "Family emergency contacts" backlog item: decided, no change.
 
-## Update: "everything saved lives in the file" (Mike, 2026-11-06)
+## Update: "everything saved lives in the file" (burnclouds, 2026-11-06)
 
 Principle: nothing "saved" is kept outside the current data file; defaults live in the file and in code (`Catalog.defaultConfig()`), new files get the defaults, old files missing a key get the default on open. Browser never overrides the file.
 
@@ -174,7 +174,7 @@ Decisions:
 - Stay outside the file: Drive sign-in tokens, the update-reload sessionStorage handoff (removed as read), service-worker app cache (code, not data).
 - Order: do this before the service worker (fixes a real cross-user problem).
 
-## Update (Mike, 2026-11-06, later)
+## Update (burnclouds, 2026-11-06, later)
 
 - **Local save approach: approved.** Download named after the opened file (no timestamp), always a "Save as…", and true overwrite in Chrome/Edge via the File System Access API with download fallback.
 - General To do note: already built (1.50.34) and in the deploy folder (1.50.35).

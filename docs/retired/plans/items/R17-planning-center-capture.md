@@ -1,14 +1,14 @@
 # R17: keep everything Planning Center gives us (and unknown keys) Implementation Plan
 
-> **DECISIONS (Mike, 2026-11-13) override the questions below.** (1) The only Planning Center file ever imported is the registrations export CSV, so Task 8 (other Planning Center files) is **cancelled**; the "other file refused" rule stays. (2) **Every data item from every export is captured in the data file: nothing is only counted.** A registration the leader chooses not to add (cancelled, left, duplicate) is kept whole, like every other row (the "Question 2 recommended" answer); the Validate line may count them but the full rows are always stored. (3) General rule behind this item: **the app never silently drops or empties data it does not understand**: unknown columns, unknown top-level keys and damaged sections are kept (see R16 D5) and reported.
+> **DECISIONS (burnclouds, 2026-11-13) override the questions below.** (1) The only Planning Center file ever imported is the registrations export CSV, so Task 8 (other Planning Center files) is **cancelled**; the "other file refused" rule stays. (2) **Every data item from every export is captured in the data file: nothing is only counted.** A registration the leader chooses not to add (cancelled, left, duplicate) is kept whole, like every other row (the "Question 2 recommended" answer); the Validate line may count them but the full rows are always stored. (3) General rule behind this item: **the app never silently drops or empties data it does not understand**: unknown columns, unknown top-level keys and damaged sections are kept (see R16 D5) and reported.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** complete plan, not started (2026-11-13). Two questions for Mike at "Questions Mike must answer"; Tasks 1 to 7 assume the recommended answers. Supersedes Release 2c (Tasks 11 to 19, "What is kept and what is lost today", "Design", "Open questions") of `2026-11-13-wave2-data-safety.md`. Those sections stay as history; this file is the plan for R17.
+**Status:** complete plan, not started (2026-11-13). Two questions for burnclouds at "Questions burnclouds must answer"; Tasks 1 to 7 assume the recommended answers. Supersedes Release 2c (Tasks 11 to 19, "What is kept and what is lost today", "Design", "Open questions") of `2026-11-13-wave2-data-safety.md`. Those sections stay as history; this file is the plan for R17.
 
 **Goal:** Every column and value of a Planning Center export (columns the app has never heard of, columns Planning Center adds later, columns that disappear or are renamed, blank and odd rows, rows nobody was added for) is kept in the data file, survives open, edit, save, merge, History, undo, restore, a second import and a Drive round trip, and is shown or counted (Validate tab, To do import summary, the Planning Center columns dialog). Unknown top-level keys of the data file (the old R17), and unknown keys inside `roster` and inside a person's entry, are kept too.
 
-**Requirement (Mike, 2026-11-13):** "record any information coming from the Planning Center outputs, even if we don't use it."
+**Requirement (burnclouds, 2026-11-13):** "record any information coming from the Planning Center outputs, even if we don't use it."
 
 **Architecture:** Each person's values stay where they are (`roster.people[id].pc`, by column name). One new object, `roster.pcExport`, records what the per-person values cannot: the header as exported, the storage name of each column, row counts, which people hold a row of this export, the rows that belong to nobody, and a content hash. Format version goes to 6 so an un-updated copy refuses the file instead of silently deleting the record. The anonymizer is taught first and fails closed on anything it does not know. No new top-level section (`Season.SECTIONS` is unchanged: `roster` is already tracked, so History, undo, restore and merge see `pcExport` with no new plumbing).
 
@@ -18,11 +18,11 @@
 
 ## Global Constraints
 - Use the Edit and Write tools to change files; scripted rewrites (`sed -i`, inline `node -e` that writes files) are blocked. Tests may run anything.
-- Never open, read, list or print a real data file (`archive/`, `~/Downloads`, `~/Nextcloud`, `dev/*.json`, `dev/*.csv`, `reports/`, `research_notes/`). Tests use `dev/test-data` and invented ids (`7000001_Test_Kid`, `7999001`). Anything Mike runs on a real file prints counts and kinds only.
+- Never open, read, list or print a real data file (`archive/`, `~/Downloads`, `~/Nextcloud`, `dev/*.json`, `dev/*.csv`, `reports/`, `research_notes/`). Tests use `dev/test-data` and invented ids (`7000001_Test_Kid`, `7999001`). Anything burnclouds runs on a real file prints counts and kinds only.
 - Tests run from `dev/app`: `node test/<name>.test.js`; browser tests: `NODE_PATH=/tmp/claude-1000/shim/node_modules node test/<name>-browser.test.js`. Full sweep from the repo root: `NODE_PATH=/tmp/claude-1000/shim/node_modules sh dev/tools/run-tests.sh`.
 - Each changed `.js` file bumps its **own** line-1 version (`AwanaVersions['x.js']`) in the task that changes it (`make-deploy.sh` refuses otherwise). `app-version` and `app-build` in `dev/app/index.html` are bumped **once**, in the wrap-up task. `style.css` has no version line.
 - Data-format rule: `docs/DATA-FORMAT.md` and `dev/app/test/data-format-doc.test.js` change in the same task as the format; CHANGELOG gets a format line; older files must still open; `dev/tools/make-test-data.js` must handle every new field and stop (exit 1, nothing written) on one it does not know.
-- Project rule: do not deploy, do not run `make-deploy.sh` against production; Mike says "deploy". Commit only when the executing session is told to; commit messages end with the session's attribution lines.
+- Project rule: do not deploy, do not run `make-deploy.sh` against production; burnclouds says "deploy". Commit only when the executing session is told to; commit messages end with the session's attribution lines.
 
 ## Where this sits (dependencies on Wave 2)
 - **Do after Wave 2 releases 2a and 2b if they have landed.** R17 does not need them, but three of their tasks touch the same lines. Each task below says what to do in either case:
@@ -67,7 +67,7 @@
 7. **The same-export check is the hash alone** (plus length), not hash and file name: the same bytes under another name are the same export.
 8. **Stored-name rules are written once** (`Model.readExport`), and `normalizePc` must be idempotent because `planImport` calls it again on already-normalized input (`model.js:201`).
 9. **Unknown top-level keys of any type** stop the anonymizer, not only non-empty objects.
-10. **Open questions cut from seven to two**; the rest have a recommendation and are decided below unless Mike objects.
+10. **Open questions cut from seven to two**; the rest have a recommendation and are decided below unless burnclouds objects.
 
 ---
 
@@ -88,7 +88,7 @@ roster.pcExport = {
 }
 ```
 - **Stored-name rules** (`Model.readExport`, in this order): trim (as today); `HEADER_ALIAS` and the role renames (as today, so existing files' keys do not move); a name for which `Model.isUserCol` is true gets `pc:` in front; a blank header cell, and every cell position past the header, is `(no header N)` (N counted from 1); a repeat gets ` (2)`, ` (3)` (as today). `header[i]` keeps what the export said.
-- **What "nothing lost" means, exactly:** `Model.exportBack(roster) -> { header, rows }` rebuilds the grid: one row per id in `ids` (`names.map(n => pc[n] === undefined ? '' : pc[n])`), then `loose`, then `blankRows` empty rows. For any export, `header` is identical and the rows equal the parsed original's rows **as a multiset, cell for cell**, each padded to `names.length`. Not kept: byte-level text (quoting, line endings, BOM), a short row's missing trailing cells versus empty ones, and row order. Mike keeps the CSV files themselves; the data file keeps what they say.
+- **What "nothing lost" means, exactly:** `Model.exportBack(roster) -> { header, rows }` rebuilds the grid: one row per id in `ids` (`names.map(n => pc[n] === undefined ? '' : pc[n])`), then `loose`, then `blankRows` empty rows. For any export, `header` is identical and the rows equal the parsed original's rows **as a multiset, cell for cell**, each padded to `names.length`. Not kept: byte-level text (quoting, line endings, BOM), a short row's missing trailing cells versus empty ones, and row order. burnclouds keeps the CSV files themselves; the data file keeps what they say.
 - Columns that left the export stay in `pcCols` and in people's `pc` with their last values. They are the `pcCols` not in `names`; Validate counts them as "from an earlier export".
 - Only the latest export's record is kept whole; earlier ones are in History.
 
@@ -127,7 +127,7 @@ Users will notice one change: every import of a new export now marks the file un
 
 ### Merge and Drive
 The Planning Center block (`roster.pcCols`, `pcAsOf`, `pcSource`, `pcExport`, and `pc` of every person both sides have) moves as **one unit** and is never mixed:
-- **File > Merge a data file** (Mike's rule of 2026-11-12: the import owns these fields): this file's block stays whole. When the other file's export is newer, one Review row says so and names its date.
+- **File > Merge a data file** (the owner's rule of 2026-11-12: the import owns these fields): this file's block stays whole. When the other file's export is newer, one Review row says so and names its date.
 - **Drive save** (interactive and automatic): only one side imported since the base: that side's block is carried whole. Both imported different exports: the newer (`pcAsOf`, then `pcExport.at`; a tie keeps what Drive holds) wins whole, with one Review row, and no per-field conflicts under `roster › people › <id> › pc`.
 - Club-owned fields an import also writes (`x_LastSeen`, `x_FirstSeen`, `x_Active`/`x_InactiveBy` from import deactivations, cleared `ov:`, the "Was … until" note) keep merging like any edit (risk 4).
 
@@ -150,18 +150,18 @@ Keeping more means the file holds more about children and families:
 ### Size on a phone
 For the 144-person TEST club (155 KB file): `header` and `names` about 1.6 KB each, `ids` about 3.5 KB, `loose` about 0.45 KB a row: about 7 KB, under 5 percent. History per weekly import: about 150 bytes for the record plus the changed values (which the file already logs for visible changes); `header`/`names` only when the form changes. JSON parsing 200 KB on a phone is a few milliseconds; the update handoff (13.4) carries the same text. Tests pin: first capture adds under 15 KB; a second, different export with the same people adds under 2 KB beyond the changed values.
 
-## Decisions taken here (recommended; Mike may overrule, nothing else needs his answer)
+## Decisions taken here (recommended; burnclouds may overrule, nothing else needs his answer)
 | # | Decision | Why |
 |---|---|---|
 | D1 | Format version 6 (above), downgrade by hand-editing the number | An older copy would otherwise silently delete the record. |
-| D2 | Cell-for-cell fidelity, not byte-for-byte; row order not kept | Byte-for-byte means storing the CSV text (about 60 KB, and the old text in History every week: about 1.8 MB a season). Row order would log the whole id list on every join. The CSV files themselves are Mike's byte-level copy. |
+| D2 | Cell-for-cell fidelity, not byte-for-byte; row order not kept | Byte-for-byte means storing the CSV text (about 60 KB, and the old text in History every week: about 1.8 MB a season). Row order would log the whole id list on every join. The CSV files themselves are the owner's byte-level copy. |
 | D3 | A column Planning Center drops keeps its last values and is counted as "from an earlier export" | "Record everything" rules out clearing; the count keeps it honest. |
 | D4 | Latest export kept whole, earlier ones through History | Keeping every export whole is about 60 KB each. |
 | D5 | Money columns stay kept and hidden; their changes now go into History | They are Planning Center output; hiding is unchanged. |
 | D6 | Unknown keys are kept and written back, listed on Validate | The roadmap's recommendation for the old R17. |
 | D7 | Every import of a different export marks the file unsaved and is one undo step | The content changed; anything else breaks the History replay check. |
 
-## Questions Mike must answer
+## Questions burnclouds must answer
 1. **"Anything else Planning Center produces."** Which other files do you get from Planning Center (a People list, check-ins, payments, a PDF)? Today only the registrations export is read; this plan covers it. If there are others, Task 8 keeps each one whole as a named table (it needs their columns, and a rule to tell each one apart; a file with First Name and Last Name but no Registration ID would otherwise be taken for the roster).
 2. **Rows that belong to nobody.** Keep the whole row of a registration you chose not to add (recommended: it is what "record everything" says; Tasks 4 and 5 assume it), or keep only a count? Keeping them means the file holds the details of families who are not in the club, including medical answers. If "count only", `loose` becomes `looseCount` and nothing else in the plan changes.
 
@@ -174,7 +174,7 @@ Failure modes no single task's test covers; each line names the owner.
 3. **Importing the same export twice makes the file unsaved or grows History.** Owner: Task 5.
 4. **Two leaders import different exports, then merge or save to Drive.** Planning Center data ends as one export's. Owner: Task 6.
 5. **An export column named like a club column** overwrites the club's value. Owner: Task 3.
-6. **A real file that is fine today gets a new error on Validate.** The new checks are `info`/`warn` except shape errors in `pcExport` itself, which no current file has. Owner: Task 4; Mike runs Validate on a copy of his file before release (wrap-up step 5).
+6. **A real file that is fine today gets a new error on Validate.** The new checks are `info`/`warn` except shape errors in `pcExport` itself, which no current file has. Owner: Task 4; burnclouds runs Validate on a copy of his file before release (wrap-up step 5).
 7. **Opening a data file after an export** logs the re-applied import after the open, never with a stale `snap`. Owner: Task 5.
 
 ## File Structure
@@ -230,7 +230,7 @@ Failure modes no single task's test covers; each line names the owner.
 - [ ] **Step 4: Implement in `make-test-data.js`.** Read `rawData` before anything else (it is read at `:259` today; move it up) and stop on `unknownKeys(rawData)` with one line per path. Replace the `HANDLED` check (`:257-260`) with it. Use `ruleOf` in `anonRecord`. Apply `anonCapture` to `out.roster.pcExport` when present. In the History mapper (`:269-273`): a path `['roster', k, ...]` with `k` not `people` and not in `HISTORY_ROSTER_OK` throws (fail closed); `pcSource` values become `csvName0()`-shaped with their own date; `pcExport` values go through `anonCapture` (whole object) or the matching per-key rule (`ids › <id>` key renamed; `loose` through the rows rule; `header`/`names` initials replaced; `hash` emptied).
 - [ ] **Step 5: Run** `node test/anon-pc.test.js && node test/anonymizer-atomic.test.js && node test/fake-data.test.js && node test/no-args.test.js`. Expected: PASS.
 - [ ] **Step 6: `ANONYMIZATION.md`:** the rule table (column, rule, what it becomes) and the sentence "A column this table does not name is emptied (its name is kept): a new Planning Center question could hold anything." **Commit** (no app file changed, so no app version bump; the tool has no version line).
-- [ ] **Step 7 (Mike, by hand, after the release):** regenerate the TEST data from a real file with `anonymized-data.test.js`'s real-file arguments; confirm the leak check passes and the run prints only counts.
+- [ ] **Step 7 (burnclouds, by hand, after the release):** regenerate the TEST data from a real file with `anonymized-data.test.js`'s real-file arguments; confirm the leak check passes and the run prints only counts.
 
 ### Task 2: Unknown keys are kept (top level, roster, person)
 
@@ -385,15 +385,15 @@ Failure modes no single task's test covers; each line names the owner.
 - [ ] **Step 2: Words.** Manual and the Import (i) note: what is kept (every column and row, blank rows counted), where it shows (Roster All fields, Validate, the columns dialog, To do), that importing the same file twice does nothing, and that a phone on an older copy must update before it can open a file saved by this one. README data-file table: `pcExport`, version 6. Run `node dev/tools/sync-guide.js && node test/info.test.js`. Expected: PASS.
 - [ ] **Step 3: Commit.** Bump `info.js`.
 
-### Task 8 (only if Mike's answer to Question 1 names other files): keep other Planning Center files whole
-Outline, written as steps once the files are named: a new tracked section `pcFiles` (`{ "<kind>": { at, hash, name, header: [...], rows: [[...]] } }`), added to `Season.SECTIONS`, `AREA`, `describe`, `categoryOf`, the R16 check table, `KNOWN_TOP`, the spec and the anonymizer's `TOP_HANDLED` (the anonymizer **drops** it); `kindOf`/`detect` recognise each file only by a rule Mike confirms (never by guessing); a file with First Name and Last Name but no `Registration ID` asks before it is taken for the roster.
+### Task 8 (only if the owner's answer to Question 1 names other files): keep other Planning Center files whole
+Outline, written as steps once the files are named: a new tracked section `pcFiles` (`{ "<kind>": { at, hash, name, header: [...], rows: [[...]] } }`), added to `Season.SECTIONS`, `AREA`, `describe`, `categoryOf`, the R16 check table, `KNOWN_TOP`, the spec and the anonymizer's `TOP_HANDLED` (the anonymizer **drops** it); `kindOf`/`detect` recognise each file only by a rule burnclouds confirms (never by guessing); a file with First Name and Last Name but no `Registration ID` asks before it is taken for the roster.
 
 ### Task 9: Release wrap-up
 - [ ] **Step 1:** `app-version` to the next free release after whatever Wave 2 left (expected `1.51.09` if 2a and 2b shipped first), `app-build` to the day. Check each changed `.js` has its own bump: `csv.js`, `model.js`, `season.js`, `validate.js`, `app.js`, `app-season.js`, `app-todo.js`, `datamerge.js`, `app-drive.js`, `info.js`.
 - [ ] **Step 2:** `NODE_PATH=/tmp/claude-1000/shim/node_modules sh dev/tools/run-tests.sh` from the repo root. Expected: no failures.
 - [ ] **Step 3:** `sh make-deploy.sh` on the dev tree only (no rsync to production) runs clean. The try-it data file in `dev/test-data` stays version 5 on purpose (it must keep opening and upgrading); note this in `dev/test-data/TEST-CASES.md`.
 - [ ] **Step 4:** CHANGELOG ("Next release": the capture, version 6, update every copy), README, BACKLOG (R17 with its new meaning, "done in dev"; Question answers recorded).
-- [ ] **Step 5: Report**, and list what Mike runs by hand: (a) import this week's real export into a **copy** of the real file and read the Validate lines (columns, unused columns, rows that belong to nobody; counts only); (b) save, reopen, check the lines are the same; (c) open the saved file on a phone that has **not** updated and confirm it refuses with the newer-version message; (d) regenerate the TEST data (Task 1 step 7); (e) Validate on his current file before release shows no new error.
+- [ ] **Step 5: Report**, and list what burnclouds runs by hand: (a) import this week's real export into a **copy** of the real file and read the Validate lines (columns, unused columns, rows that belong to nobody; counts only); (b) save, reopen, check the lines are the same; (c) open the saved file on a phone that has **not** updated and confirm it refuses with the newer-version message; (d) regenerate the TEST data (Task 1 step 7); (e) Validate on his current file before release shows no new error.
 
 ## Risks
 1. **Every leader must update.** After the first save by the new app, older copies cannot open the file (by design). The update bar does it, but a phone that is offline on club night cannot. Mitigation: CHANGELOG and the manual say so; release on a non-club day; the downgrade note exists.

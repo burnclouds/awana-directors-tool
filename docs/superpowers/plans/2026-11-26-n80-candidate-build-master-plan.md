@@ -4,7 +4,7 @@ Stage 1 (Opus), 2026-11-26. Input for the implementer (stage 2). Untracked; cont
 
 **Branch checked:** `playtest` at `2946cf0` (N73, N74 and N77 committed in `9f454b7`; N79 in `2946cf0`). Line numbers below are for `make-deploy.sh` at that commit (296 lines; the file has no uncommitted changes).
 
-**Source of the item.** The worktree's `BACKLOG.md` has no N80 entry (its working copy carries uncommitted edits that are not ours). The N80 text used here comes from the brief and from the N74 master plan, line 6 ("N80 (build a complete candidate before replacing output) depends on N73 and N74"). **[Mike]** add the N80 line to `BACKLOG.md` when that file's pending edits are committed (Q1).
+**Source of the item.** The worktree's `BACKLOG.md` has no N80 entry (its working copy carries uncommitted edits that are not ours). The N80 text used here comes from the brief and from the N74 master plan, line 6 ("N80 (build a complete candidate before replacing output) depends on N73 and N74"). **[burnclouds]** add the N80 line to `BACKLOG.md` when that file's pending edits are committed (Q1).
 
 **Depends on:** N73 (the `DEPLOY_CONTENTS_ROOT` override in `deploy-contents.test.js`, committed) and N74 (channel argument, scratch, detached, live guard, committed). **Feeds:** N78 (CI record), which owns any `pages.yml` change.
 
@@ -93,7 +93,7 @@ Two directories, two jobs:
 | plain copy (no git; tests, exports) | `$repo/.awana-deploy` | same |
 | scratch | `$(dirname "$target")` (already outside `deploy/` and every checkout, checked at 84-94) | `.<basename of target>.awana-candidate.XXXXXX` |
 
-The candidate parent is created with `mkdir -p`, and the lock lives there too (4.4). **[Mike] D1** chooses between the git-dir location (recommended) and a hidden folder at the repo root plus a `.gitignore` line.
+The candidate parent is created with `mkdir -p`, and the lock lives there too (4.4). **[burnclouds] D1** chooses between the git-dir location (recommended) and a hidden folder at the repo root plus a `.gitignore` line.
 
 Why the git dir is the default:
 - It is never tracked, never staged by a broad `git add`, never uploaded, and needs no `.gitignore` edit. The `.gitignore` edit would land in a file that carries N89's uncommitted hunk.
@@ -154,9 +154,9 @@ These run in this order after 4.2. Each failure prints its existing message, wit
    - Fail closed: if `dev/app/test/deploy-contents.test.js` is missing, refuse with `STOP: the content validator is missing; deploy/ was not touched`.
    - For scratch, `$cand` holds one app at `app/`, so the validator checks it under the live name, and `playtest` is absent (a skip). Today both channels use the same `problems()` rules, so this is complete. If a live-only rule is added to the validator later (N74 D5b, not yet in the file), a scratch playtest build would need a channel hint. That is a follow-up, not N80 (H7).
 3. **N74 live guard:** it stays where it is (150-153, on `$build`). This is the right place: it guards the live build's inputs, and the candidate's live app is a byte copy of `$build/app` plus files that cannot be named `playtest.js`/`build-channel.js` (`index.html`, `drive-config.js`, `try/*`, `sw.js`). If N74 D5b later adds the same rule to the validator, step 2 applies it to the candidate automatically, with no second copy in the script.
-4. **Release checks:** the builder's own release checks (stale version 156-167, release id 179-188) stay before assembly, unchanged. They must compare the new build with the **previous** output, which the candidate replaces. `release-consistency.test.js` (CHANGELOG versus committed `deploy/app`) stays a CI and pre-push check. It has no root override, and in the builder it would fail every development build whose CHANGELOG top entry is not yet the page version. **[Mike] D3:** keep it out of the builder (recommended).
+4. **Release checks:** the builder's own release checks (stale version 156-167, release id 179-188) stay before assembly, unchanged. They must compare the new build with the **previous** output, which the candidate replaces. `release-consistency.test.js` (CHANGELOG versus committed `deploy/app`) stays a CI and pre-push check. It has no root override, and in the builder it would fail every development build whose CHANGELOG top entry is not yet the page version. **[burnclouds] D3:** keep it out of the builder (recommended).
 
-The other channel in the mirror is validated too. A pre-existing problem in `deploy/playtest` therefore stops a live build, and the reverse is also true, with the validator naming the channel. That is intended: `pages.yml` uploads both. **[Mike] D4** (default: yes, block).
+The other channel in the mirror is validated too. A pre-existing problem in `deploy/playtest` therefore stops a live build, and the reverse is also true, with the validator naming the channel. That is intended: `pages.yml` uploads both. **[burnclouds] D4** (default: yes, block).
 
 ### 5.2 CI ("upload")
 
@@ -249,7 +249,7 @@ Shims go in a fresh `mkdtemp` directory, separate from the project copy, and are
 - `node dev/app/test/deploy-stamp.test.js` (stamp-source behavior unchanged)
 - Equivalent: `sh dev/tools/run-tests.sh make-deploy` and `sh dev/tools/run-tests.sh deploy-`
 
-`service-worker-browser.test.js` runs `make-deploy.sh live` on a copy that includes `dev/app/test`, so the validator is present. Run it once if Playwright is available. The full sweep runs only before a commit and only after Mike says so.
+`service-worker-browser.test.js` runs `make-deploy.sh live` on a copy that includes `dev/app/test`, so the validator is present. Run it once if Playwright is available. The full sweep runs only before a commit and only after burnclouds says so.
 
 ### 8.2 Fixture changes (both make-deploy test files share the same template code)
 
@@ -285,9 +285,9 @@ Today this goes red at the `sum` assertion, because line 195 has already replace
 
 Temporarily revert the candidate to writing `$target` directly, by pointing `cand_target` at `$target`, and confirm the F4, F5 and F6 tests go red. Remove the rollback in S2 and confirm F10a with N=2 goes red. Remove the recovery step and confirm F14 goes red. Revert each change.
 
-### 8.6 Before a commit (only when Mike asks for one)
+### 8.6 Before a commit (only when burnclouds asks for one)
 
-`AWANA_STRICT_DEPLOY=1 sh dev/tools/run-tests.sh --node-only` (the CI shape), then the full suite with Mike's go-ahead, then the names check per N75.
+`AWANA_STRICT_DEPLOY=1 sh dev/tools/run-tests.sh --node-only` (the CI shape), then the full suite with the owner's go-ahead, then the names check per N75.
 
 ---
 
@@ -315,18 +315,18 @@ Temporarily revert the candidate to writing `$target` directly, by pointing `can
 
 ---
 
-## 10. (i) Decisions for Mike
+## 10. (i) Decisions for burnclouds
 
-- **D1 [Mike]: where the candidate lives.**
+- **D1 [burnclouds]: where the candidate lives.**
   - (a) Recommended: the per-worktree git dir (`git rev-parse --git-path awana-deploy`), falling back to `$repo/.awana-deploy` in plain copies. It is never tracked or uploaded, needs no `.gitignore` edit, and sits on the same disk here.
   - (b) A hidden folder at the repo root, plus a `.gitignore` line added after N89's `.gitignore` hunk is committed. It is easier to find by hand, but it is a new tracked-file edit and leaves untracked noise until then.
-- **D2 [Mike]: the detached record inside the transaction.**
+- **D2 [burnclouds]: the detached record inside the transaction.**
   - (a) Recommended: the `docs/handoff.md` append happens before commit. If it fails, the swap rolls back and the handoff is truncated back, so a failed record leaves both channels unchanged. This changes one N74 test (`make-deploy-channel.test.js:265-276`): the output listing is no longer printed before the record, and playtest must also be unchanged.
   - (b) Keep N74's behavior (output replaced, then STOP), as a documented exception to N80.
-- **D3 [Mike]: `release-consistency.test.js` in the builder.** Default no. It stays a CI and pre-push check (5.1.4).
-- **D4 [Mike]: a problem in the other channel blocks this channel's build.** Default yes, because Pages uploads both (5.1, F7).
-- **D5 [Mike]: re-validation inside the CI `deploy` job before upload.** Default: defer to N78. No `pages.yml` change in N80.
-- **Q1 [Mike]:** add the N80 entry to `BACKLOG.md` (currently absent), with a `<!-- publish: private -->` note like N74's, when that file's pending edits are committed.
+- **D3 [burnclouds]: `release-consistency.test.js` in the builder.** Default no. It stays a CI and pre-push check (5.1.4).
+- **D4 [burnclouds]: a problem in the other channel blocks this channel's build.** Default yes, because Pages uploads both (5.1, F7).
+- **D5 [burnclouds]: re-validation inside the CI `deploy` job before upload.** Default: defer to N78. No `pages.yml` change in N80.
+- **Q1 [burnclouds]:** add the N80 entry to `BACKLOG.md` (currently absent), with a `<!-- publish: private -->` note like N74's, when that file's pending edits are committed.
 
 ---
 

@@ -5,7 +5,7 @@
 **Priority:** P1 (a live site overwritten).
 **Depends on:** nothing. **Feeds:** N80 (build a complete candidate before replacing output) depends on N73 and N74.
 **This file is an untracked plan.** Run the names check (N75, `--untracked`) before it is ever staged.
-**Revised 2026-11-25 with Mike's decisions:** feature branches (old D-C) build only to a marked scratch folder outside `deploy/`; a detached HEAD (old D-D) builds only with an explicit override flag, which stamps the SHA and records it in the release note. D-A, D-B and D5 are still open.
+**Revised 2026-11-25 with the owner's decisions:** feature branches (old D-C) build only to a marked scratch folder outside `deploy/`; a detached HEAD (old D-D) builds only with an explicit override flag, which stamps the SHA and records it in the release note. D-A, D-B and D5 are still open.
 
 ---
 
@@ -123,7 +123,7 @@ A feature branch is any branch not in the map (`public`, `main`, `playtest`).
 - **Without `--scratch`** it stops before line 17 and writes nothing anywhere.
 - **With `--scratch <dir>`**, `target` is `<dir>`. Everything the build writes (the app, the redirect page, `try/`, the service worker) goes under `<dir>`; nothing is written under `deploy/`.
 - **Folder check, before any write.** `<dir>` is resolved to a real path, following symlinks (if it does not exist yet, resolve its nearest existing parent and append the rest). The build stops if that path is the repository's `deploy/`, anything inside it, or any parent of it (so `--scratch .` stops too). Any symlink inside an existing `<dir>` that leads into `deploy/` also stops it; Astra confirms how `rsync -a --delete` treats symlinks in the target and brings back any doubt.
-- **Inside the working tree but outside `deploy/`?** Open. Default: **the scratch folder must be outside the repository**, so a broad `git add` can never pick the output up. **[Mike]** (D-E).
+- **Inside the working tree but outside `deploy/`?** Open. Default: **the scratch folder must be outside the repository**, so a broad `git add` can never pick the output up. **[burnclouds]** (D-E).
 - **Marking.** The scratch output is marked as a feature-branch build in three ways, and nothing else in the app changes:
   - `index.html` carries `<meta name="app-build-kind" content="feature:<branch>@<short SHA>">`, next to the `app-source` line.
   - The service-worker cache prefix gains a feature part (for example `awana-feature-shell-` for live, `awana-playtest-feature-shell-` for playtest), so a scratch build opened in a browser never shares a cache with the live or playtest site.
@@ -138,9 +138,9 @@ A feature branch is any branch not in the map (`public`, `main`, `playtest`).
 - **With `--allow-detached`**, the channel argument is still required. The target is the channel's normal one (`deploy/` or `deploy/playtest/`).
 - **SHA stamp.** The output `index.html` carries `<meta name="app-detached" content="<full 40-character SHA>">` next to the `app-source` line (which keeps its short form). The builder writes it, not `stamp-source.sh`, so that script and its test stay unchanged.
 - **Release-note line.** Only after the build has passed its final scan (lines 124-126), the builder appends one line to the release note: `<UTC date> detached build: channel=<channel> sha=<full SHA>`. A refused or failed build writes no line. The line holds no names and no paths.
-- **Which file is the release note.** The repo has no fixed release-note file yet (the N73/N75 master plan's D4 calls the deploy record "`docs/handoff.md` plus the release prep note"). Default: append to `docs/handoff.md` under a heading `Detached builds`, created if missing. **[Mike]** confirm, or name the release prep note's path (D-F).
-- **Ancestry check?** Should the flag also require the detached commit to be reachable from the channel's branch (`playtest` for playtest, `public` or `main` for live)? Default: **no**; the stamp and the note are the safeguard Mike chose. **[Mike]** (D-G).
-- The flag does not combine with `--scratch`. A detached commit on a feature line has no branch, so it can build only with `--allow-detached` to a channel's normal target; if Mike wants a detached scratch build instead, that is a change to bring back.
+- **Which file is the release note.** The repo has no fixed release-note file yet (the N73/N75 master plan's D4 calls the deploy record "`docs/handoff.md` plus the release prep note"). Default: append to `docs/handoff.md` under a heading `Detached builds`, created if missing. **[burnclouds]** confirm, or name the release prep note's path (D-F).
+- **Ancestry check?** Should the flag also require the detached commit to be reachable from the channel's branch (`playtest` for playtest, `public` or `main` for live)? Default: **no**; the stamp and the note are the safeguard burnclouds chose. **[burnclouds]** (D-G).
+- The flag does not combine with `--scratch`. A detached commit on a feature line has no branch, so it can build only with `--allow-detached` to a channel's normal target; if burnclouds wants a detached scratch build instead, that is a change to bring back.
 
 ### 3.6 What does not change
 
@@ -175,7 +175,7 @@ Each one is a test, or a step in section 6, that turns red if it fails. "Unchang
 
 ## 5. Edge cases
 
-1. **Missing argument.** AC 1 and 3. Every documented `sh make-deploy.sh` becomes `sh make-deploy.sh live` or `... playtest`. **[Mike]** should know before this lands.
+1. **Missing argument.** AC 1 and 3. Every documented `sh make-deploy.sh` becomes `sh make-deploy.sh live` or `... playtest`. **[burnclouds]** should know before this lands.
 2. **Feature branch (decided).** AC 4-6. No feature branch can write to `deploy/`. Today such a branch silently builds live into its own `deploy/app`, which can then ride a merge into `playtest` or `public`; after N74 that is impossible.
 3. **Scratch folder escapes.** AC 6. Relative paths, `..`, trailing slashes, symlinks and not-yet-existing folders must all be resolved before the check. The test copy's own `deploy/` is the target to protect in the tests; the real repo's `deploy/` is never used.
 4. **Detached HEAD (decided).** AC 7-9. Covers rebase, bisect, `git checkout <sha>`, and the N75 pre-push detached worktree if anyone ever runs the builder there (without the flag it stops).
@@ -184,16 +184,16 @@ Each one is a test, or a step in section 6, that turns red if it fails. "Unchang
 7. **A live build that accidentally gets playtest input.** Two readings, both covered:
    - *Wrong argument for the branch:* `playtest` on `public` or `live` on `playtest` stops (AC 10).
    - *Playtest sources leaking into a live tree* (a hook not stripped by `live_source`, or a stray `playtest.js`): not detectable from the git state. That is D5 (5.8).
-8. **Cross-channel guard D5 (open).** The N73/N75 master plan (`database/docs/superpowers/plans/2026-11-25-names-check-and-playtest-validator-master-plan.md`, 3.2 and section 8) scopes D5 to N74 with "default yes", still open for Mike. This plan's recommendation: **yes, in N74, in two places**:
+8. **Cross-channel guard D5 (open).** The N73/N75 master plan (`database/docs/superpowers/plans/2026-11-25-names-check-and-playtest-validator-master-plan.md`, 3.2 and section 8) scopes D5 to N74 with "default yes", still open for burnclouds. This plan's recommendation: **yes, in N74, in two places**:
    - (a) In `make-deploy.sh`, when `channel = live` (including detached and scratch live builds), a pre-write check in the block at lines 59-78 that `$build/app` has no `playtest.js` and no `build-channel.js`. Today these appear only in the playtest build (verified: `deploy/playtest/app` has both, `deploy/app` has neither).
    - (b) In `deploy-contents.test.js`, a live-only rule. `problems()` is shared by both channels and the playtest tree must keep those files, so the rule goes in `checkDeploy()` for `live` only (or as a parameter of `problems`), with a planted test in the N73 style that plants into `tmp/app` and asserts `live` fails and `playtest` stays clean, plus the reverse (planted in the playtest tree only: both clean). This runs in CI before every publish, the only guard that sees a bad tree arriving by merge.
    - Not included: scanning file contents for `AwanaBuildChannel` or `PLAYTEST:` markers. The filenames are the clear signature; a content scan risks false hits.
-   - **[Mike]** decide D5: (a) and (b), (a) only, or neither.
+   - **[burnclouds]** decide D5: (a) and (b), (a) only, or neither.
 9. **Inherited `GIT_DIR` / `GIT_WORK_TREE`.** Unset at the top (3.2), tested by AC 15.
 10. **Symlinked paths.** `--show-toplevel` returns the real path, so compare with `pwd -P`. The test copies live under `os.tmpdir()`, which can be a symlink on some systems. The same applies to resolving the scratch folder.
 11. **`set -e`.** `git symbolic-ref` fails on a detached HEAD; that must be caught (`if ! branch=$(...)`) so the script prints its own `STOP:` instead of dying silently.
 12. **Exit code for a usage error.** 1, like every other `STOP:`, so the existing `code === 1` pattern holds.
-13. **`deploy/playtest` with an ignored manifest and icons.** Outside N74, noted for Mike: `git status --ignored` shows `deploy/playtest/app/manifest.json`, `icon-192.png`, `icon-512.png` and `try/` as ignored, because `.gitignore` whitelists those only under `deploy/app/`. If that is unintended, the committed playtest tree that Pages publishes lacks them. **[Mike]** decide whether that becomes its own item.
+13. **`deploy/playtest` with an ignored manifest and icons.** Outside N74, noted for burnclouds: `git status --ignored` shows `deploy/playtest/app/manifest.json`, `icon-192.png`, `icon-512.png` and `try/` as ignored, because `.gitignore` whitelists those only under `deploy/app/`. If that is unintended, the committed playtest tree that Pages publishes lacks them. **[burnclouds]** decide whether that becomes its own item.
 
 ---
 
@@ -204,7 +204,7 @@ Each one is a test, or a step in section 6, that turns red if it fails. "Unchang
 The worktree has uncommitted edits in `README.md`, `dev/app/test/deploy-contents.test.js` (N73) and `deploy/playtest/app/*` (including `backlog.html`). A real run of `make-deploy.sh` in the worktree would `rsync --delete` over `deploy/playtest/app` and destroy them.
 
 - **Never run `sh make-deploy.sh` (or `./make-deploy.sh`) in the worktree** during N74, with or without an argument or flag. All builds happen in temp copies made by the tests. A detached-flag build in the worktree would also append to the worktree's `docs/handoff.md`.
-- Do not run the full suite. Do not run `service-worker-browser.test.js` (it builds in a temp copy, but it is a browser test and needs Mike's confirmation like the full sweep).
+- Do not run the full suite. Do not run `service-worker-browser.test.js` (it builds in a temp copy, but it is a browser test and needs the owner's confirmation like the full sweep).
 - Before and after each checkpoint, record a fingerprint in the scratchpad, not in the repo:
   ```sh
   cd <worktree>
@@ -253,7 +253,7 @@ Cost: make-deploy.test.js already takes about 90 s. Refusals exit before the bui
 - A planted test per file (`playtest.js`, `build-channel.js`) that plants into `tmp/app`, asserts `result.live` has the problem and `result.playtest` is empty.
 - A test that plants both into `tmp/playtest/app` and asserts both channels are clean.
 - The committed-tree tests (`liveName`, `playtestName`) keep their exact names and stay green.
-- This file holds the N73 work uncommitted. Edit only by adding; do not reformat or reorder N73's code. **[Mike]** decides whether D5b waits until N73 is committed (recommended, so each item's diff stays separate).
+- This file holds the N73 work uncommitted. Edit only by adding; do not reformat or reorder N73's code. **[burnclouds]** decides whether D5b waits until N73 is committed (recommended, so each item's diff stays separate).
 
 ### 6.4 Closest-test commands (from the worktree; never the full suite)
 
@@ -267,7 +267,7 @@ cd <worktree> && sh dev/tools/run-tests.sh --node-only make-deploy   # both file
 
 The `--node-only deploy-` filter runs `deploy-contents` and `deploy-stamp` together. Do not run `run-tests.sh` without a filter.
 
-`service-worker-browser.test.js` needs its one-line change (`sh make-deploy.sh live`) but cannot run in this sandbox (no Chromium). Sonnet checks the diff only; the browser run waits for the full sweep, which needs Mike's confirmation.
+`service-worker-browser.test.js` needs its one-line change (`sh make-deploy.sh live`) but cannot run in this sandbox (no Chromium). Sonnet checks the diff only; the browser run waits for the full sweep, which needs the owner's confirmation.
 
 ---
 
@@ -277,7 +277,7 @@ The `--node-only deploy-` filter runs `deploy-contents` and `deploy-stamp` toget
 - `make-deploy.sh`: replace lines 5-11 with the argument and flag parsing (3.1), the git classification and channel map (3.2), the scratch-folder check (3.4) and the detached-flag handling (3.5). Add the two markers (`app-build-kind` and the feature cache prefix next to lines 121-123; `app-detached` next to the `stamp-source.sh` call at lines 98/100) and the release-note append after line 126. The comment on line 2 gains the usage lines. If D5a is in, add the live-only filename check inside the pre-write block (lines 59-78). Nothing else.
 - `dev/app/test/make-deploy.test.js`: `run()` with arguments and a clean env, `'live'` on every existing call, `gitCopy()`, the new tests in 6.2. Update the header comment (lines 1-3).
 - `dev/app/test/service-worker-browser.test.js`: line 10, add `live`.
-- `dev/app/test/deploy-contents.test.js`: only if D5b is accepted and only after Mike says whether to wait for N73 (6.3).
+- `dev/app/test/deploy-contents.test.js`: only if D5b is accepted and only after burnclouds says whether to wait for N73 (6.3).
 - Docs (one line each, after the code is green): `AGENTS.md` line 19; `README.md` lines 22, 235 and 391, which should also mention the scratch and detached forms. `README.md` carries an uncommitted N73 edit at line 345: change other lines only, and check that `git diff README.md` still shows that hunk afterwards.
 - `BACKLOG.md` (N74 Stage line and tick) and `docs/handoff.md`: at the checkpoint, per the Workflow section. N74 is not in `OPEN` in `dev/app/test/backlog-open-items.test.js` (verified); do not add it.
 
@@ -295,22 +295,22 @@ The `--node-only deploy-` filter runs `deploy-contents` and `deploy-stamp` toget
 - Any doubt about symlink handling in the scratch check, or about `rsync --delete` following links out of the scratch folder.
 - If the test file's run time grows past about 3 minutes.
 
-**Process:** commit only when Mike asks; no push; names check (N75) on the plan and the diff before any staging; full sweep only before a commit and only after Mike confirms.
+**Process:** commit only when burnclouds asks; no push; names check (N75) on the plan and the diff before any staging; full sweep only before a commit and only after burnclouds confirms.
 
 ---
 
 ## 8. Decisions
 
-**Decided by Mike, 2026-11-25:**
+**Decided by burnclouds, 2026-11-25:**
 - **Feature branches** (replaces old D-C): refused for `deploy/`. They may build only to a scratch folder outside `deploy/`, and the output is marked as a feature-branch build. Nothing on a feature branch can write to `deploy/` or change the live or playtest site (3.4).
 - **Detached HEAD** (replaces old D-D): refused without an explicit override flag. The flag requires the channel argument, stamps the output with the commit SHA, and writes a line naming the SHA and channel to the release note (3.5).
 
 **Still open:**
-- **D-A [Mike].** Argument only (`sh make-deploy.sh live`), or also an environment variable? Default: argument only.
-- **D-B [Mike].** A copy with no git (the test copies) builds with an explicit argument. Default: allowed, with a `NOTE:` line. The alternative (refuse, and make every test `git init` its copy) is stricter but slower and changes the service-worker test too.
-- **D5 [Mike].** "No playtest files in live" guard in N74: (a) in the builder, (b) in the CI validator. Recommendation: both. Also: does (b) wait until N73 is committed? Recommendation: yes.
-- **D-E [Mike].** May a scratch folder sit inside the working tree (outside `deploy/`)? Default: no, it must be outside the repository.
-- **D-F [Mike].** Which file is "the release note" for the detached-build line? Default: `docs/handoff.md`, under `Detached builds`.
-- **D-G [Mike].** Should `--allow-detached` also require the commit to be reachable from the channel's branch? Default: no.
-- **[Mike]**, separate from N74: the playtest manifest, icons and `try/` are git-ignored under `deploy/playtest/app` (5.13). Should that be a new item, or is it intended?
-- **[Mike]**, for awareness: after N74, plain `sh make-deploy.sh` no longer builds anything; the docs and the release steps change to `sh make-deploy.sh live`.
+- **D-A [burnclouds].** Argument only (`sh make-deploy.sh live`), or also an environment variable? Default: argument only.
+- **D-B [burnclouds].** A copy with no git (the test copies) builds with an explicit argument. Default: allowed, with a `NOTE:` line. The alternative (refuse, and make every test `git init` its copy) is stricter but slower and changes the service-worker test too.
+- **D5 [burnclouds].** "No playtest files in live" guard in N74: (a) in the builder, (b) in the CI validator. Recommendation: both. Also: does (b) wait until N73 is committed? Recommendation: yes.
+- **D-E [burnclouds].** May a scratch folder sit inside the working tree (outside `deploy/`)? Default: no, it must be outside the repository.
+- **D-F [burnclouds].** Which file is "the release note" for the detached-build line? Default: `docs/handoff.md`, under `Detached builds`.
+- **D-G [burnclouds].** Should `--allow-detached` also require the commit to be reachable from the channel's branch? Default: no.
+- **[burnclouds]**, separate from N74: the playtest manifest, icons and `try/` are git-ignored under `deploy/playtest/app` (5.13). Should that be a new item, or is it intended?
+- **[burnclouds]**, for awareness: after N74, plain `sh make-deploy.sh` no longer builds anything; the docs and the release steps change to `sh make-deploy.sh live`.

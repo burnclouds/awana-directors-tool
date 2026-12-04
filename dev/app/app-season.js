@@ -1336,7 +1336,7 @@
     let h = paceStrip(Pace.kid({ master: App.master, season, calendar: App.calendar }, p), g);
     // The book tabs: the one the child is in (worked out for Sparks) is marked; under the open tab, the day the child received that book.
     const cur = Season.childBook(season, id), bname = c => (season.config.books[c] || {}).name || c;
-    // Book tab colors (Mike, 2026-11-12): green = finished; inverted green (light, green text and border) = finished and its Book Review done too; red = started, not finished, and not the book they are working on;
+    // Book tab colors (burnclouds, 2026-11-12): green = finished; inverted green (light, green text and border) = finished and its Book Review done too; red = started, not finished, and not the book they are working on;
     // blue = the book they are working on now; plain = not started. A finished book stays green even while it is still the child's current book. The tab being looked at has an outline, so it is never mistaken for blue.
     // A check mark (or two) and the tooltip say the same in words, for anyone who cannot tell red from green.
     const tabState = c => {      // [class, mark, tooltip]

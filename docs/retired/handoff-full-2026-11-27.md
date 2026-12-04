@@ -112,7 +112,7 @@ The five-hour and weekly Codex usage readings and reset times were unavailable a
 
 Implemented the [N85 implementation plan](superpowers/plans/2026-11-26-n85-tonight-class-impl-plan.md) on `playtest` at `48eed0f`. The changes are uncommitted. The Tonight strip opens the kept class on Attendance for a meeting night and on Sign-offs for Cancelled or No club nights. Attendance and Person share page-memory class and night context, and Reports previews the standard Class binder with an ordered list of included sheets. The list includes emergency, medical and photos. An accepted file change, merge or new data file clears the context.
 
-The focused `club-night-rule` filter passed six cases with zero failures. JavaScript syntax and scoped whitespace checks passed. The new `tonight-class-browser.test.js` and the plan's browser regressions await a normal terminal with Playwright. Mike's decisions are reflected in the implementation. The next step is browser verification and Stage 4 review. The five-hour and weekly usage readings and reset times were unavailable at this checkpoint.
+The focused `club-night-rule` filter passed six cases with zero failures. JavaScript syntax and scoped whitespace checks passed. The new `tonight-class-browser.test.js` and the plan's browser regressions await a normal terminal with Playwright. the owner's decisions are reflected in the implementation. The next step is browser verification and Stage 4 review. The five-hour and weekly usage readings and reset times were unavailable at this checkpoint.
 
 ## N87 substitute packet, 2026-11-26
 
@@ -124,7 +124,7 @@ The five-hour and weekly usage readings and reset times were unavailable at this
 
 ### N87 sign-off rule, 2026-11-27
 
-On `playtest` at `eeb9bc7`, the [N87 plan](superpowers/plans/2026-11-26-n87-substitute-packet-impl-plan.md) now records Mike's sign-off rule and the existing empty-roster refresh behavior in `App.loadData`. Packet progress sheets require a dated or no-date sign-off. The focused `cover-packet.test.js` run passed 11 cases with 0 failures. Output is in `/tmp/n87-cover-packet.hsNOho`. The new browser case checks that printing after a same-file refresh to an empty roster yields one blank attendance form and three blank progress forms. Browser execution remains the next verification step. No open behavior decisions or checkpoint commit.
+On `playtest` at `eeb9bc7`, the [N87 plan](superpowers/plans/2026-11-26-n87-substitute-packet-impl-plan.md) now records the owner's sign-off rule and the existing empty-roster refresh behavior in `App.loadData`. Packet progress sheets require a dated or no-date sign-off. The focused `cover-packet.test.js` run passed 11 cases with 0 failures. Output is in `/tmp/n87-cover-packet.hsNOho`. The new browser case checks that printing after a same-file refresh to an empty roster yields one blank attendance form and three blank progress forms. Browser execution remains the next verification step. No open behavior decisions or checkpoint commit.
 
 Five-hour and weekly Codex usage readings and reset times were unavailable at the 2026-11-27 00:04 EST checkpoint.
 

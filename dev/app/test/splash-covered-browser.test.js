@@ -1,5 +1,5 @@
 // On a phone (390px) the opening screen's card is not covered by the sticky tab-menu bar: what is drawn at the title and at the first
-// step is the splash itself. Born from review item R22 (Mike's phone screenshot: the bar sat across the card's title).
+// step is the splash itself. Born from review item R22 (the owner's phone screenshot: the bar sat across the card's title).
 // Usage: NODE_PATH=<dir with playwright> node test/splash-covered-browser.test.js
 const assert = require('assert'), fs = require('fs'), http = require('http'), path = require('path');
 const { chromium } = require('playwright');

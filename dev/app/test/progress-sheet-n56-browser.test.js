@@ -1,4 +1,4 @@
-// N56 (Mike, 2026-11-20): the printed Sparks progress sheet. Left labels are Section 1 to Section 8 (top to bottom) and Review 1 to Review 8; the award cells at the right drop the word "Jewel"; the Pilot Wing and Red Jewel 1 are ONE
+// N56 (burnclouds, 2026-11-20): the printed Sparks progress sheet. Left labels are Section 1 to Section 8 (top to bottom) and Review 1 to Review 8; the award cells at the right drop the word "Jewel"; the Pilot Wing and Red Jewel 1 are ONE
 // cell, "Wings/Red 1", on the Section 1 row; the two bands at the left (Book award, Review emblem) share one column; every box carries 6pt grey "init" and "date" labels; every date prints in full as mm/dd/yy.
 // Invented test club only. Usage: NODE_PATH=<dir with playwright> node test/progress-sheet-n56-browser.test.js
 const { open } = require('./lib/app-page'), assert = require('assert');

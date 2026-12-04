@@ -170,7 +170,7 @@ The fixture pattern, as in `calendar-correction-browser.test.js:114-120`:
 | F21 | Live output changes. | For each changed `dev/app/*.js`, compare `live_source` of the file with `live_source` of `git show HEAD:<file>`, the same check as `make-deploy.sh:85-97`. They must be byte-identical. Run the playtest build only when authorised; do not run the live build. |
 | F22 | Cancelling while an Attendance held-changes draft is open. | Not verified (U3). Expected: the change is held with the draft, and Undo stays disabled until Apply. |
 
-**Test running.** Add node tests for `cancellationSummary` (F2, F4–F10, F12, F15) in a new `dev/app/test/cancellation-summary.test.js` and run that file plus `calendar-maker.test.js`. Browser cases (F1, F3, F11, F13, F14, F16, F19, F20) go in `calendar-correction-browser.test.js`. Run them only targeted and only with Mike's approval. The full sweep runs only before a commit, after asking.
+**Test running.** Add node tests for `cancellationSummary` (F2, F4–F10, F12, F15) in a new `dev/app/test/cancellation-summary.test.js` and run that file plus `calendar-maker.test.js`. Browser cases (F1, F3, F11, F13, F14, F16, F19, F20) go in `calendar-correction-browser.test.js`. Run them only targeted and only with the owner's approval. The full sweep runs only before a commit, after asking.
 
 ## Open question resolved: same as State `cancelled` (recommended)
 

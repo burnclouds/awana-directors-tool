@@ -15,7 +15,7 @@
 - Never read, print or copy a real data file. Tests use `dev/test-data` (invented TEST data) and invented ids (`7000001_Test_Kid`). Diagnostics print counts and kinds only.
 - Each changed `.js` or `.html` file gets its own version line bumped (`make-deploy.sh` refuses otherwise); the release (`app-version`, `app-build` in `index.html`) is bumped once, in the last task.
 - Browser tests run from `dev/app` with `NODE_PATH=/tmp/claude-1000/shim/node_modules` (Playwright 1.64 shim); node tests need nothing.
-- Project rule: do not deploy; the last task ends at a committed, swept dev tree. Mike says "deploy".
+- Project rule: do not deploy; the last task ends at a committed, swept dev tree. burnclouds says "deploy".
 - Commit messages end with the two attribution lines given in the session.
 
 ## Review Focus
@@ -162,9 +162,9 @@ Failure modes the tests below do not cover by themselves; check each deliberatel
 - Create: `dev/tools/check-docs-for-names.js`
 
 **Interfaces:**
-- Produces: `node dev/tools/check-docs-for-names.js <real-data.json>` loads the roster's first and last name words (4 or more letters, not ordinary English if `/usr/share/dict/words` exists) into memory only, scans every file from `git ls-files` with extension `.md`, `.txt`, `.js`, `.html`, `.json`, `.csv` (skipping `dev/test-data` and `deploy/app/try`, which are invented), and prints `file:line` plus the count, **never the word**; exit 1 if any are found. Mike (or the session, with his say-so) runs it with a real file kept outside the repo.
+- Produces: `node dev/tools/check-docs-for-names.js <real-data.json>` loads the roster's first and last name words (4 or more letters, not ordinary English if `/usr/share/dict/words` exists) into memory only, scans every file from `git ls-files` with extension `.md`, `.txt`, `.js`, `.html`, `.json`, `.csv` (skipping `dev/test-data` and `deploy/app/try`, which are invented), and prints `file:line` plus the count, **never the word**; exit 1 if any are found. burnclouds (or the session, with his say-so) runs it with a real file kept outside the repo.
 
-- [ ] **Step 1: Failing check.** Run the tool against the real data file Mike names (a copy kept outside the repo). Expected: exit 1 listing `BACKLOG.md:<line>` (and any others). If it lists other files, each is handled the same way.
+- [ ] **Step 1: Failing check.** Run the tool against the real data file burnclouds names (a copy kept outside the repo). Expected: exit 1 listing `BACKLOG.md:<line>` (and any others). If it lists other files, each is handled the same way.
 - [ ] **Step 2: Remove the names.** Edit the listed lines: replace the list with a one-line summary ("the earlier per-child list was removed 2026-11-12 because it held real names; it is in git history only"). Keep any count or statement that is not a name.
 - [ ] **Step 3: Re-run the tool.** Expected: exit 0.
 - [ ] **Step 4: Add a node test** `check-docs-for-names.test.js` using a tiny invented data file (two invented people) and a temp git repo with one tracked file that contains an invented name: assert exit 1 and that stdout contains the file and line but not the name; remove the name and assert exit 0.

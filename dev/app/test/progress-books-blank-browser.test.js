@@ -1,4 +1,4 @@
-// N57 in the app (Mike, 2026-11-20): Progress sheets has a Books picker: current book (the class binder), every book started (the records files), or blank sheets with a count per class (default 3).
+// N57 in the app (burnclouds, 2026-11-20): Progress sheets has a Books picker: current book (the class binder), every book started (the records files), or blank sheets with a count per class (default 3).
 // The Achievement record is no longer its own report in the list; the Person tab's Print record opens Progress sheets for that child with every book. The Print class binders pop-up can add blanks after each class's sheets.
 // Invented test club only. Usage: NODE_PATH=<dir with playwright> node test/progress-books-blank-browser.test.js
 const { open } = require('./lib/app-page');

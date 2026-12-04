@@ -16,7 +16,7 @@
 - Tests run from `dev/app`: `NODE_PATH=/tmp/claude-1000/shim/node_modules node test/drive-inplace-browser.test.js`. Full sweep from the repo root: `NODE_PATH=/tmp/claude-1000/shim/node_modules sh dev/tools/run-tests.sh`.
 - Each changed `.js` file bumps its own version on line 1 in the task that changes it: `app-drive.js` (now `1.17.0`), `app-season.js` (now `1.87.1`), `app-update.js` (now `1.5.1`). `app-version`/`app-build` in `dev/app/index.html` (now `1.51.06` / `2026-11-13`) are bumped once, in the release wrap-up of whichever release carries this item (Wave 2b). `make-deploy.sh` refuses changed files with an unchanged release.
 - No data-file change: `docs/DATA-FORMAT.md`, `test/data-format-doc.test.js`, `Season.SECTIONS` and `dev/tools/make-test-data.js` are **not** touched. `remerge` lives only in memory and in the update handoff (sessionStorage), never in the data file.
-- Project rule: do not deploy. End at a committed, swept dev tree; Mike says "deploy".
+- Project rule: do not deploy. End at a committed, swept dev tree; burnclouds says "deploy".
 - Commit messages end with the two attribution lines given in the session.
 
 ## What the review and the earlier plan got right and wrong (checked 2026-11-13 against the current code)
@@ -70,7 +70,7 @@ Failure modes to check deliberately; each has a test.
 - [ ] **Step 1: Make the hook awaitable** (the one-line change above). Run the file once: expected unchanged results (all existing tests pass).
 - [ ] **Step 2: Test A, pressed Save.** Name: `leader B saved, leader A's save merged, A edited during that save: A's next save still holds B's changes`. Steps: `d = fresh()`, `prep(d)`, `inplace(p)`, `k = await kids(p)`. B's change straight into Drive: `theirs = JSON.parse(ORIG)`, `theirs.attendance['2026-10-28'][k[2]] = { a: 1 }`, `d.rev('F1', JSON.stringify(theirs))`. A: `mark(p, '2026-10-28', k[0], 'h')` (X). `d.beforePatch = async () => mark(p, '2026-10-28', k[1], 'h')` (Y, made while the upload is in flight). `save(p)`, `applyMerge(p)`, `settle(p)`, wait for the dialog/flash (`p.waitForTimeout(500)`). Assert after save 1: `App.dirty() === true`; Drive head has B and X, not Y. Then `const from = d.calls.length; await save(p);` press through a merge screen only if one opens (see Task 2 decision; for the failing run the screen does not open); `settle`, wait 600 ms. Assert: head text has `attendance['2026-10-28'][k[2]]` deep-equal `{ a: 1 }` (B), `[k[0]].h === 1` (X), `[k[1]].h === 1` (Y); `d.calls.slice(from)` has a `GET .../F1?...alt=media` before the `PATCH .../upload/.../F1`; `App.season.attendance['2026-10-28'][k[2]]` deep-equals `{ a: 1 }` (A's screen shows B); `App.dirty() === false`; `seen.errors` empty. Expected today: FAIL on "B in head" (B is only in `d.files.F1.revs[1]`).
 - [ ] **Step 3: Test B, automatic.** Name: `...and the same when both saves are automatic`. Same data; trigger saves with `p.evaluate(() => App.saveNow({ auto: true }))` (the call `runAuto` makes, `app-update.js:87`) instead of the button, no `applyMerge`. Assert the same four facts, plus `seen.dialogs.length === 0` (no alert from an automatic save once Task 2's flash change lands; while reproducing, assert only the data facts). Expected today: FAIL on "B in head".
-- [ ] **Step 4: Run** `NODE_PATH=/tmp/claude-1000/shim/node_modules node test/drive-inplace-browser.test.js`. Expected: A and B FAIL, every other test passes. If A or B pass, stop: the bug does not reproduce, report to Mike before changing code.
+- [ ] **Step 4: Run** `NODE_PATH=/tmp/claude-1000/shim/node_modules node test/drive-inplace-browser.test.js`. Expected: A and B FAIL, every other test passes. If A or B pass, stop: the bug does not reproduce, report to burnclouds before changing code.
 - [ ] **Step 5: Commit** the failing tests on the work branch only if the branch policy allows red commits; otherwise keep them uncommitted until Task 2 (do not mark anything done).
 
 ### Task 2: The fix in `saveInPlace`
@@ -134,19 +134,19 @@ Failure modes to check deliberately; each has a test.
 - [ ] **Step 5:** CHANGELOG "Next release": one line ("A Drive save that merged in another leader's changes while you kept editing no longer drops their changes on your next save; an automatic save no longer pops up an alert when nothing clashed; Update now waits if you edited during its save"). README Drive paragraph (line 17): add "a save edited over keeps the sent text as the merge base (`remerge`)". BACKLOG R7: "FIXED in dev <date> (`drive-inplace-browser.test.js`), not deployed".
 - [ ] **Step 6: Commit** and report.
 
-## By hand (Mike, two real accounts or two browsers)
+## By hand (burnclouds, two real accounts or two browsers)
 1. Two phones (or a phone and a laptop) on the same Drive file, in place. Phone B marks a child present and saves. Laptop A marks a different child, presses Save, and while "Saving" is still showing (slow network helps: Chrome DevTools "Slow 3G") ticks a third child. Expected: a short note (no alert unless something clashed); the third child stays on screen. A presses Save again: B's mark appears on A's screen and in Drive's newest version. Check Drive's version history: the newest version holds all three.
 2. Same with auto-save on (1 minute) and no button presses. Expected: no pop-up on either device.
 The timing cannot be forced on a real phone; if it does not happen in a few tries, the automated tests are the evidence.
 
-## Open questions for Mike
+## Open questions for burnclouds
 1. When the only reason to merge is your own earlier edits (nobody else saved since), and nothing clashes, should the save skip the merge screen? Default in this plan: **yes, skip it** (you already approved those changes once). With a clash it still asks.
 2. An automatic save that merged and was edited over currently shows a blocking alert. Default: **a flash note instead**, alert only when something clashed and was not kept. OK?
 3. Update now when you edited during its save: refuse with a note (this plan), or save a second time automatically? Refusing is simpler and never loops.
 
 ## Risks
 - **R11 ordering.** If R11 lands after R7 and implements `editSeq` differently (for example reset on save), `edited()` breaks silently. Mitigation: R7 defines the contract (never reset; bumped on logged and held edits) and the R11 plan consumes it; test D pins the held case.
-- **Merge-screen wording.** On a remerge with a clash the screen title says "Someone else saved this file on Google Drive", which is true (B did) but they may have seen it already. Acceptable; revisit if Mike finds it confusing.
+- **Merge-screen wording.** On a remerge with a clash the screen title says "Someone else saved this file on Google Drive", which is true (B did) but they may have seen it already. Acceptable; revisit if burnclouds finds it confusing.
 - **Refresh failing after a merged save** (pre-existing, not fixed here): if the merged body has dates `badDates` flags, `App.openSeason` opens the date-fix dialog asynchronously, `seasonSource` is not set yet, `c.season` is not updated, `lineage()` returns null and the next save makes a **new dated file**. Rare (a merge of two valid files); note in BACKLOG as a follow-up, not part of R7.
 - **History length.** Each remerge adds one "Merged" History entry (`merge3`/`DataMerge.finish`), and A's own entries for Y are not copied (merge3's documented rule). Same as any merge today.
 - **Test timing.** `beforePatch` edits run while the route is held, which is deterministic; avoid `waitForTimeout` as the only sync point where `settle(p)` or a `waitForFunction` on `App.dirty()` can be used.

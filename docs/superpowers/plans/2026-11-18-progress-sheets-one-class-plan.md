@@ -6,7 +6,7 @@ Original status: plan only, nothing built. Every claim marked *(run)* was checke
 
 ## (a) What is true today
 
-BACKLOG N4: the report felt slow on Mike's phone. The goal: the default view draws only one class; **All classes** draws everyone behind a modal "Drawing N progress sheets..." pop-up; printing everyone must still work (Choose pages, class binders, bundles).
+BACKLOG N4: the report felt slow on the owner's phone. The goal: the default view draws only one class; **All classes** draws everyone behind a modal "Drawing N progress sheets..." pop-up; printing everyone must still work (Choose pages, class binders, bundles).
 
 Facts *(read unless marked)*:
 - The report is `progressSheets` (`reports.js` 149-159; one `<div class="onepage">` per Cubbies, Sparks or T&T child, filtered by `opts.room`). It is drawn in `app.js` `renderReport` (829-839) and `renderReportCore` (860-889).
@@ -14,7 +14,7 @@ Facts *(read unless marked)*:
 - The Class picker `#oRoomSel` always starts on **All classes** (`value ''`): `renderReportCore` 877-880 rebuilds it with `<option value="">All classes</option>` and keeps the old choice if it is still listed. So the default view is everyone, which is the slow case. Puggles are already left out (RP3).
 - TEST club *(run)*: 98 progress sheets in total (Cubbies 14, Sparks A 14, B 10, C 5, D 8, T&T Boys A 12, B 7, Girls A 11, B 17). Drawing the HTML string in node takes 38 ms for all 98 *(run, without the browser's layout, which is the real cost: about 51,000 DOM nodes for 100 sheets, memory `awana-pdf-builder-decision`)*. First class in the list is **Cubbies** (14 sheets).
 - Other paths that draw many progress sheets, and the pop-up must cover them too: a **bundle** that holds `progressSheets` with no class (the **Class binder** with **All classes** in the Class picker) and **Print class binders** with several classes ticked. Neither shows any "Drawing" line today *(read: the `n` count is skipped for bundles)*, so on a phone they freeze the page with no message.
-- Memory `awana-pdf-builder-decision` (Mike, 2026-11-17): a PDF builder is **dropped**. Do not plan one. If the page is still slow the next steps are a Debug-tab timing readout, then drawing in batches, then a time-boxed prototype. This plan builds the first (step 7, small) and not the others.
+- Memory `awana-pdf-builder-decision` (burnclouds, 2026-11-17): a PDF builder is **dropped**. Do not plan one. If the page is still slow the next steps are a Debug-tab timing readout, then drawing in batches, then a time-boxed prototype. This plan builds the first (step 7, small) and not the others.
 
 What must not break:
 - **Choose pages**, **Pages to print: all N**, `Select all`, `Select none` (`pagePickPopup`, `app.js` 842-862) work on whatever is drawn: with one class they list that class's children; with All classes they list everyone.
@@ -71,7 +71,7 @@ Run from `dev/app`. Browser tests need the Playwright shim (memory `awana-app-te
 
 ## (d) Phone and print checks
 
-- **Phone (Mike's phone, the real test)**: open Reports > Progress & awards > Progress sheets: one class appears at once. Pick All classes: the pop-up shows while it draws and goes away. Compare with how it felt before. Open the Debug tab and read `Last big draw` (if step 7 is built) and tell me the time.
+- **Phone (the owner's phone, the real test)**: open Reports > Progress & awards > Progress sheets: one class appears at once. Pick All classes: the pop-up shows while it draws and goes away. Compare with how it felt before. Open the Debug tab and read `Last big draw` (if step 7 is built) and tell me the time.
 - **390x844 emulation (in the test)**: the pop-up fits the screen with a 16px gutter; the Class picker is at least 44px tall (check the existing `touch-targets-browser` rule includes `#oRoomSel`; if it does not, N4-9 measures it).
 - **Print**: print one class and then All classes to PDF; page counts equal the sheet counts (the existing `progress-pdf-browser` rule), and the pop-up does not appear in the PDF (`dialog` is `display:none` in print; N4-8 prints with the dialog open to prove it).
 

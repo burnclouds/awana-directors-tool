@@ -4,7 +4,7 @@ Stage 1 · 2026-11-27 · `playtest` at `eeb9bc7` **plus the uncommitted working 
 
 **Item (P3), from BACKLOG.md lines 58–60:** move the report rendering path (`renderBundle`, `renderReport`) behind the existing `App` entry points, keeping IDs and selected filters. Acceptance requires the report and print checks to pass with the existing buttons and IDs. Approved for 1.51.22 on 2026-11-27 (backlog-finish plan D5).
 
-**Ground rules:** a pure move. No new button, ID, class, report, option, text or stored field. Nothing is written to the data file, settings or browser storage. Tests use only the invented TEST fixtures in `dev/test-data/`. No real data folder is opened. `deploy/` is not regenerated. Nothing is committed or pushed by the implementer without Mike.
+**Ground rules:** a pure move. No new button, ID, class, report, option, text or stored field. Nothing is written to the data file, settings or browser storage. Tests use only the invented TEST fixtures in `dev/test-data/`. No real data folder is opened. `deploy/` is not regenerated. Nothing is committed or pushed by the implementer without burnclouds.
 
 ## (a) The current code
 
@@ -130,7 +130,7 @@ Everything outside `app.js` already goes through `App` (`app-season.js` 30, 117,
 
 `renderReport` and `renderBundle` cannot move in separate steps across files. They share about twenty `let` variables (`binderSel`, `bundleQ`, `bundleKey`, `rsub`, `classPrint`, `coverPacket`, `coverDraw`, `drawingBig`, `printAfterLock`, `psAll`, `psAuto`, `lockQ` and others), and the Binders dialog writes three of them. Splitting them would need temporary cross-file setters. Instead, step 2 makes the region independent of `app.js` while it is still in `app.js`, which is fully testable. Step 4 is then a verbatim cut and paste.
 
-0. **Precondition.** The uncommitted N85/N87 and integration work in this worktree is committed by Mike first (backlog-finish plan: "N85 + N87 committed ─> N84"). Record baseline results (above, plus the browser list in (g) run in a normal terminal).
+0. **Precondition.** The uncommitted N85/N87 and integration work in this worktree is committed by burnclouds first (backlog-finish plan: "N85 + N87 committed ─> N84"). Record baseline results (above, plus the browser list in (g) run in a normal terminal).
 1. **Host object (app.js only).** Add `App.reportHost` (b). Nothing uses it yet. Test: versions, playtest-channel, one browser smoke test (`reports-subtabs-browser`).
 2. **Seam in place (app.js only).** Inside the region only:
    - replace `master`, `calendar`, `rotation`, `settings` with `App.master`, `App.calendar`, `App.rotation`, `App.settings`, including the object shorthands `{ master, settings, calendar, rotation, … }` at 999, 1111, 1176, 1234 and 1396, which become `master: App.master` and so on;
@@ -144,9 +144,9 @@ Everything outside `app.js` already goes through `App` (`app-season.js` 30, 117,
    - the scope scan (g.1) on both files;
    - `node dev/tools/minify.js dev/app/app-reports.js <scratchpad>/app-reports.min.js && node --check <scratchpad>/app-reports.min.js` (output to the scratchpad only, never `deploy/`), and the same for `app.js`;
    - all Node tests, then the browser set.
-5. **B3 source path (D1).** Only if Mike approves: change `backlog-open-items.test.js` line 23 so `app` is the controller text followed by `app.js` text. All the assertions stay byte for byte. Test: backlog-open-items 7/0/0 open.
+5. **B3 source path (D1).** Only if burnclouds approves: change `backlog-open-items.test.js` line 23 so `app` is the controller text followed by `app.js` text. All the assertions stay byte for byte. Test: backlog-open-items 7/0/0 open.
 6. **Version lines.** Bump `app.js` (`1.77.18` to the next patch). `app-reports.js` stays `1.0.0`. Bump `index.html` `app-version` per the release rule (D4). Add a CHANGELOG line under `1.51.22 (unreleased)`: "Internal: the Reports tab's drawing and printing code moved from `app.js` to `app-reports.js`; nothing on screen changed (N84)."
-7. **Docs and backlog.** Tick N84 in BACKLOG.md with a Stage line. Update the backlog-finish plan D5 row and the sequence line to "in 1.51.22 (Mike, 2026-11-27)". Run `node dev/tools/check-docs-for-names.js` before any push. Ask Mike before the full sweep (`sh dev/tools/run-tests.sh`), and run it only before the commit.
+7. **Docs and backlog.** Tick N84 in BACKLOG.md with a Stage line. Update the backlog-finish plan D5 row and the sequence line to "in 1.51.22 (burnclouds, 2026-11-27)". Run `node dev/tools/check-docs-for-names.js` before any push. Ask burnclouds before the full sweep (`sh dev/tools/run-tests.sh`), and run it only before the commit.
 
 ## (e) Risks
 
@@ -216,14 +216,14 @@ or `sh dev/tools/run-tests.sh --node-only` from the worktree root. `reports-seas
 - Print: `print-layout-browser`, `print-clean-browser`, `print-rows-browser`, `print-pdf-n1-browser`, `print-blank-dates-browser`, `punch-margin-browser`, `progress-pdf-browser`, `progress-onepage-browser`, `progress-sheet-n56-browser`, `attendance-landscape-browser`
 - General: `a11y-browser`, `hidden-attr-browser`
 
-A shortcut is `sh dev/tools/run-tests.sh --changed` from the worktree root, in a normal terminal. Run the full sweep (`sh dev/tools/run-tests.sh`) only before the commit, and only after asking Mike.
+A shortcut is `sh dev/tools/run-tests.sh --changed` from the worktree root, in a normal terminal. Run the full sweep (`sh dev/tools/run-tests.sh`) only before the commit, and only after asking burnclouds.
 
-## (h) Decisions for Mike
+## (h) Decisions for burnclouds
 
-- **D1 [Mike] The B3 source check.** `backlog-open-items.test.js` reads only `app.js`, so "every report and print test passes unchanged" cannot hold literally once the code moves. **Recommended:** a one-line change to line 23 so it reads `app-reports.js` then `app.js`, with every assertion byte for byte the same. The alternative, leaving `bindGo`, `renderReport`, `renderBundle` and `setPageStyle` in `app.js`, defeats N84.
-- **D2 [Mike] File name.** **Recommended:** `app-reports.js`. Alternatives: `app-report.js`, `report-controller.js`.
-- **D3 [Mike] Load-order guard pairs in `versions.test.js`.** An additive change (not a report or print test). **Recommended:** add `['app-reports.js', 'app.js']`, `['app-stats.js', 'app-reports.js']` and `['app-flagpop.js', 'app-reports.js']`.
-- **D4 [Mike] Release number.** **Recommended:** ship inside 1.51.22 under the existing unreleased heading, with the `index.html` `app-version` letter bumped as the release rule requires at build time. No separate release.
-- **D5 [Mike] Captured `today`/`showTab`.** **Recommended:** keep today's mixed behaviour exactly (no user-visible change) and open a small follow-up item to decide later whether the report code should always use `App.today`/`App.showTab`.
-- **D6 [Mike] Baseline docs-in-step failures.** The README script-order sentence already misses `save-receipt`, and the README test list misses 7 tests. N84 must edit that sentence anyway. **Recommended:** add both `save-receipt` and `app-reports` to the sentence in step 3, so that check passes, and leave the test-list gap to the item that owns those tests.
-- **D7 [Mike] Precondition.** **Recommended:** start N84 only after the current uncommitted worktree changes are committed, then re-check the line numbers in this plan against that commit.
+- **D1 [burnclouds] The B3 source check.** `backlog-open-items.test.js` reads only `app.js`, so "every report and print test passes unchanged" cannot hold literally once the code moves. **Recommended:** a one-line change to line 23 so it reads `app-reports.js` then `app.js`, with every assertion byte for byte the same. The alternative, leaving `bindGo`, `renderReport`, `renderBundle` and `setPageStyle` in `app.js`, defeats N84.
+- **D2 [burnclouds] File name.** **Recommended:** `app-reports.js`. Alternatives: `app-report.js`, `report-controller.js`.
+- **D3 [burnclouds] Load-order guard pairs in `versions.test.js`.** An additive change (not a report or print test). **Recommended:** add `['app-reports.js', 'app.js']`, `['app-stats.js', 'app-reports.js']` and `['app-flagpop.js', 'app-reports.js']`.
+- **D4 [burnclouds] Release number.** **Recommended:** ship inside 1.51.22 under the existing unreleased heading, with the `index.html` `app-version` letter bumped as the release rule requires at build time. No separate release.
+- **D5 [burnclouds] Captured `today`/`showTab`.** **Recommended:** keep today's mixed behaviour exactly (no user-visible change) and open a small follow-up item to decide later whether the report code should always use `App.today`/`App.showTab`.
+- **D6 [burnclouds] Baseline docs-in-step failures.** The README script-order sentence already misses `save-receipt`, and the README test list misses 7 tests. N84 must edit that sentence anyway. **Recommended:** add both `save-receipt` and `app-reports` to the sentence in step 3, so that check passes, and leave the test-list gap to the item that owns those tests.
+- **D7 [burnclouds] Precondition.** **Recommended:** start N84 only after the current uncommitted worktree changes are committed, then re-check the line numbers in this plan against that commit.

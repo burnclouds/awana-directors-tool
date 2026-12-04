@@ -1,4 +1,4 @@
-// Color teams year grid, Mike's flags of 2026-11-13: the cell shows the EFFECTIVE color with "moved from <date>" (flags 5, 6), the grid keeps its scroll position after a color is chosen (flag 4), scrolls in a
+// Color teams year grid, the owner's flags of 2026-11-13: the cell shows the EFFECTIVE color with "moved from <date>" (flags 5, 6), the grid keeps its scroll position after a color is chosen (flag 4), scrolls in a
 // height-capped box so its horizontal scroll bar is in view with a sticky header row (flag 7), and the Name and Class columns stay put while scrolling sideways (flag 8). The Roster tab shows the same color.
 // Invented test club only. Usage: NODE_PATH=<dir with playwright> node test/teamgrid-effective-browser.test.js
 const assert = require('assert'), fs = require('fs'), http = require('http'), path = require('path');

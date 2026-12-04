@@ -1,4 +1,4 @@
-// N58 (Mike, 2026-11-20): a completed section on the Progress sheet is visibly shaded in LIGHT mode as well as in dark mode, and its date boxes (the cells) are shaded too.
+// N58 (burnclouds, 2026-11-20): a completed section on the Progress sheet is visibly shaded in LIGHT mode as well as in dark mode, and its date boxes (the cells) are shaded too.
 // Measured as the contrast between a completed section's background and the page behind it, in both colour schemes. Invented test club only.
 // Usage: NODE_PATH=<dir with playwright> node test/progress-done-shading-browser.test.js
 const { open } = require('./lib/app-page'), assert = require('assert');

@@ -1,4 +1,4 @@
-// Effective color (flags 5, 6, 9 of Mike's 2026-11-13 file): a child moved to Green from the first club night of Q2 never played the roster's Red in Q2, so the year grid, the "Repeated colors" check,
+// Effective color (flags 5, 6, 9 of the owner's 2026-11-13 file): a child moved to Green from the first club night of Q2 never played the roster's Red in Q2, so the year grid, the "Repeated colors" check,
 // the team planner and the Roster column must use the EFFECTIVE color (the latest move), not the roster default alone. A mid-quarter move keeps the roster color for the nights before it.
 // Invented people only. Usage: node test/team-effective.test.js
 const assert = require('assert');

@@ -1,6 +1,6 @@
 # N37: print review of every printed page, findings (2026-11-19)
 
-Status (2026-11-19, later the same day): **F1 to F7 and F9 to F13 are fixed** in dev (commits 4b84774, 9977831, 17c4888, 8eeecab), each held by a check in `test/print-clean-browser.test.js` that reads the printed text of a real PDF (17 checks). **F8 decided by Mike (2026-11-19): keep "none reported" on the class binder; no change.** **Not fixed, by decision or because they need an answer:** F14 and F15 (data-dependent: an empty lesson column and an empty Rank column; wait for real data), F16 (check on paper), F17 **answered by Mike (2026-11-19):** only attendance sheets, progress reports and blank incident reports (not in the app yet) are hole-punched; everything else goes in a page protector, so no other report needs a punch margin. Whether to take the margin off the five reports that carry it today but go in page protectors is a separate question put to Mike. Checked again after the fixes with the same PDF measurement: no page of any report ends on a heading; `booksYear` is grouped by class and no longer strands one row; the empty-state pages are not printed and Print is off for them. Row splitting, measured later the same day with `test/print-rows-browser.test.js`: no row of any multi-page table is cut by a page break at eight row heights, and with the CSS rule switched off Chromium here still keeps rows whole, so the rule is a safeguard. `handOut` still could not be rendered from the TEST data. The text below is the original findings pass and is kept as written.
+Status (2026-11-19, later the same day): **F1 to F7 and F9 to F13 are fixed** in dev (commits 4b84774, 9977831, 17c4888, 8eeecab), each held by a check in `test/print-clean-browser.test.js` that reads the printed text of a real PDF (17 checks). **F8 decided by burnclouds (2026-11-19): keep "none reported" on the class binder; no change.** **Not fixed, by decision or because they need an answer:** F14 and F15 (data-dependent: an empty lesson column and an empty Rank column; wait for real data), F16 (check on paper), F17 **answered by burnclouds (2026-11-19):** only attendance sheets, progress reports and blank incident reports (not in the app yet) are hole-punched; everything else goes in a page protector, so no other report needs a punch margin. Whether to take the margin off the five reports that carry it today but go in page protectors is a separate question put to burnclouds. Checked again after the fixes with the same PDF measurement: no page of any report ends on a heading; `booksYear` is grouped by class and no longer strands one row; the empty-state pages are not printed and Print is off for them. Row splitting, measured later the same day with `test/print-rows-browser.test.js`: no row of any multi-page table is cut by a page break at eight row heights, and with the CSS rule switched off Chromium here still keeps rows whole, so the rule is a safeguard. `handOut` still could not be rendered from the TEST data. The text below is the original findings pass and is kept as written.
 
 ## How this was done, and its limits
 
@@ -31,7 +31,7 @@ Severity: **A** wrong or wasteful on paper, **B** noise worth removing, **C** mi
 | F5 | noteSheets | The theme text in the narrow Night column breaks mid-word ("Backward / s Night", "Lottie Moon Collection / Team Color" one word per line) | looks | A | Widen the theme cell or lower its font; allow a break only between words |
 | F6 | teams, binderAll | The subtitle "Q2 teams. * = changes team during the quarter." prints even when no name carries a "*" | looks | B | Print the note only when at least one "*" is printed |
 | F7 | binderClass | Phone numbers print in three styles in one list (`5675550185`, `513-555-0174`, `(440) 555-0145`) | looks | B | Show every number in one style (display only; the stored value is unchanged) |
-| F8 | binderClass | "none reported" in grey italics fills the medical column for most children; two grey lines (Planning Center date, Printed date) sit under the title | looks | C | Decision for Mike: the explicit "none reported" may be wanted (it says someone checked). Otherwise leave the cell blank |
+| F8 | binderClass | "none reported" in grey italics fills the medical column for most children; two grey lines (Planning Center date, Printed date) sit under the title | looks | C | Decision for burnclouds: the explicit "none reported" may be wanted (it says someone checked). Otherwise leave the cell blank |
 | F9 | photos | A screen instruction prints: "Flag is set automatically from parent notes on first import and can be edited on the Roster tab." First and Last name are two columns while the other lists use one Name column | looks | B | Hide the sentence in print; one Name column |
 | F10 | booksYear | A two-line grey subtitle explains where the books come from ("... from Progress (every section dated) or the 'finished before' tick"); screen help on paper | looks | B | Hide in print |
 | F11 | statistics | Three grey explanation paragraphs on paper (adults not counted; population vs sample standard deviation; "Share = ..."). "Statistics for:" prints with nothing after it (the screen picker is not printed). The subtitle shows the year twice ("AWANA Club 26-27 · 2026-27") | looks | A | Hide the explanations and the empty "Statistics for:" label in print; show the year once |
@@ -40,7 +40,7 @@ Severity: **A** wrong or wasteful on paper, **B** noise worth removing, **C** mi
 | F14 | lessons | The Puggles column is empty for every row (data: the TEST calendar has no Puggles lesson text) | looks; data | C | Hide a lesson column that has no text in the printed range |
 | F15 | standings | The Rank column is empty and every figure is 0 (data: no games entered) | looks; data | C | Show Rank only once points exist |
 | F16 | attendDates, uniforms | Small type: the dates list is about 7 pt; on Uniform tracking the Size, Ordered, Received, Given and Notes columns are narrow for handwriting | looks | C | Check on paper; widen Notes by narrowing Item |
-| F17 | all non-binder reports | Reports without the `punch` class print at 0.5 in left (0.4 in landscape): teams, photos, uniforms, lessons, pcChanges, booksYear, announceList, ceremony, awardsByChild, standings, attendDates, handbooks, paceWatch, statistics | measured | ? | **Question for Mike:** which of these go in a binder? Any that do need the 0.85 in margin like the others |
+| F17 | all non-binder reports | Reports without the `punch` class print at 0.5 in left (0.4 in landscape): teams, photos, uniforms, lessons, pcChanges, booksYear, announceList, ceremony, awardsByChild, standings, attendDates, handbooks, paceWatch, statistics | measured | ? | **Question for burnclouds:** which of these go in a binder? Any that do need the 0.85 in margin like the others |
 
 ## One line per report id (N37 "done when")
 
@@ -48,7 +48,7 @@ Severity: **A** wrong or wasteful on paper, **B** noise worth removing, **C** mi
 |---|---|---|---|---|
 | attendance | 10 (landscape, 1 per class) | top 61.6 pt, no overflow | none | keep |
 | teams | 2 | left 36 pt | F6, F17 | change |
-| binderClass | 10 (1 per class) | left 61 pt | F7, F8 | change (F7); F8 is Mike's call |
+| binderClass | 10 (1 per class) | left 61 pt | F7, F8 | change (F7); F8 is the owner's call |
 | binderAll | 5 | left 61 pt; header repeats | F3, F6 | change |
 | binderTeams | 2 | left 61 pt | none (class column far right, wide gap: keep) | keep |
 | noteSheets | 1 | left 65 pt | F5 | change |
@@ -75,6 +75,6 @@ Severity: **A** wrong or wasteful on paper, **B** noise worth removing, **C** mi
 1. **F1** (two CSS rules; covers every report). Then F6, F9, F10, F11 (hide screen-only text in print, or print a note only when it applies): small, one print-CSS or one render change each.
 2. **F12, F13, F7** (small render changes). **F3, F4, F5** (column widths and a short class name; check the T&T class names appear elsewhere).
 3. **F2** (group by class in booksYear): the largest of the set, because the sort and grouping change.
-4. **F14, F15** only if the same thing shows on real data. **F8, F16, F17** need Mike's answer or a paper check first.
+4. **F14, F15** only if the same thing shows on real data. **F8, F16, F17** need the owner's answer or a paper check first.
 
 A browser test per fix, in the pattern of `print-pdf-n1-browser.test.js`, would hold each in place (no heading alone at a page foot; no lone row; no wrapped class name; the screen-only sentences absent from the print).

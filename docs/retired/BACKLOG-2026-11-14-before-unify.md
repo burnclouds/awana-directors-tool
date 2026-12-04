@@ -11,7 +11,7 @@ Only what is still open. Everything built, fixed or closed was moved, word for w
 ## After the 1.51.10 deploy
 
 1. Hard-refresh the live page; the splash and header should say 1.51.10, and the Debug tab shows every file's version.
-2. By hand: Options › Color team balancing (set the history option); run `dev/tools/check-file.js` count-only on the real file (R16). (History › Reconcile History on the working file: already done, per Mike 2026-11-14.)
+2. By hand: Options › Color team balancing (set the history option); run `dev/tools/check-file.js` count-only on the real file (R16). (History › Reconcile History on the working file: already done, per burnclouds 2026-11-14.)
 3. Before the next club night, replace the calendar after New season (it still carries last year's), and check a returning child's store points after the first import.
 4. Real-device checks that cannot be tested here: phone check R12 (`docs/playtest-checklist.md`, "Phone: R12"); a real Google sign-in for R11 (after an hour, on a phone, after Update now); PWA install prompt in Chrome; the Debug panel's "S old or not registered" row on the live page (see which script it names).
 
@@ -31,7 +31,7 @@ Findings were confirmed by the reviewer (node, browser, real PDFs on TEST data) 
 
 1. **DONE in dev 2026-11-14 (A1, A3, A4, A5; `teams-effective-fixes.test.js`).** Printed color lists, the coaches list, binders printed in the quarter, To do, the Lock count, Assign blanks and the grid counts now use the color each child plays now. Left: the attendance sheet with a night from another quarter, and a one-night fill-in on a quarter-long binder sheet (the reviewer's A1 side note) are unchanged.
 2. **DONE in dev 2026-11-14 (A2).** Assign blanks, Re-draw and the To do dry run leave No team children alone.
-3. **New printed progress sheet (B1; design in section 5 of the review).** Today's print is the entry form with empty boxes hidden: nothing to write in, no initials, no tie from sections to awards. Needs Mike's five decisions below. Medium.
+3. **New printed progress sheet (B1; design in section 5 of the review).** Today's print is the entry form with empty boxes hidden: nothing to write in, no initials, no tie from sections to awards. Needs the owner's five decisions below. Medium.
 4. **Binders button prints attendance on portrait paper (B3).** Small.
 5. **Puggles attendance sheet has no boxes (B2).** Small.
 6. **No Photos list prints medical notes (B5).** Privacy; small.
@@ -42,12 +42,12 @@ Color team "later" items DONE in dev 2026-11-14: deterministic shuffle; the cale
 
 Print (not color teams), still open: no-date day printed as Earned date on three award lists (B6); Statistics print cut off at the right (B4); the Binders button on portrait paper (B3); the Puggles sheet (B2); No Photos prints medical notes (B5); emergency pages at 12px, names left-aligned, a "Printed" date on binder pages.
 
-**New printed progress sheet: TABLED 2026-11-14 (Mike).** Decisions already made, for when it resumes: (1) initials on paper only, not a field in the app; (2) a held award prints as plain earned, no `HOLD`; (3) announced dates are not on the sheet; (4) add the T&T Discovery Award emblems (Blue, Red, Green, Yellow) and the Extra Credit Silver and Gold emblems to the T&T template; (5) Cubbies stay one box per unit. Still open before building: which sections earn those T&T emblems (the project does not say; they are in the award list and in no template, so adding blocks also needs an upgrade path for older files), and whether the new sheet replaces the Achievement Record body. The internet awards guide Mike uploaded was cross-checked against awana.org and the Awana store on 2026-11-14 (memory `awana-awards-guide-validation`): it is wrong on Pilot Wings, Blue Jewels and the Cubbies lesson count, and does not settle the Discovery emblems, which the store describes only as "earned for finishing handbook sections". Ask the T&T director or check the current T&T leader guide.
+**New printed progress sheet: TABLED 2026-11-14 (burnclouds).** Decisions already made, for when it resumes: (1) initials on paper only, not a field in the app; (2) a held award prints as plain earned, no `HOLD`; (3) announced dates are not on the sheet; (4) add the T&T Discovery Award emblems (Blue, Red, Green, Yellow) and the Extra Credit Silver and Gold emblems to the T&T template; (5) Cubbies stay one box per unit. Still open before building: which sections earn those T&T emblems (the project does not say; they are in the award list and in no template, so adding blocks also needs an upgrade path for older files), and whether the new sheet replaces the Achievement Record body. The internet awards guide burnclouds uploaded was cross-checked against awana.org and the Awana store on 2026-11-14 (memory `awana-awards-guide-validation`): it is wrong on Pilot Wings, Blue Jewels and the Cubbies lesson count, and does not settle the Discovery emblems, which the store describes only as "earned for finishing handbook sections". Ask the T&T director or check the current T&T leader guide.
 
 ## Waiting on a date or an answer
 
 - Pace thresholds: on hold until about 2026-11-25.
-- Cubbies record layout and pace windows (needs Mike).
+- Cubbies record layout and pace windows (needs burnclouds).
 - Reopen with a screenshot or sketch if wanted: flag 2 (cell borders), flag 14 (handwriting layout), flags 12 and 13 (PDF to Drive).
 
 ## Decided not to build

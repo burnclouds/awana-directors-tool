@@ -134,7 +134,7 @@ const server = http.createServer((req, res) => {
     assert.strictEqual(await page.$eval('#optionsWrap [data-k="min"]', e => e.value), '20');
     await page.close();
   });
-  await test('Options lists the balancing priorities: three fixed ones, then three Mike can reorder and switch; changes persist and Reset restores the defaults', async () => {
+  await test('Options lists the balancing priorities: three fixed ones, then three burnclouds can reorder and switch; changes persist and Reset restores the defaults', async () => {
     const { page, msgs } = await open(); await tab(page, 'options'); await page.waitForTimeout(150);
     const names = () => page.$$eval('#optionsWrap .prio li', e => e.map(x => x.dataset.prio));
     assert.deepStrictEqual(await names(), ['norepeat', 'friend', 'headcount', 'apart', 'turnout', 'grade']);

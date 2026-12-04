@@ -1,6 +1,6 @@
 # R16: the file check covers every section and every config area (item plan)
 
-> **DECISION (Mike, 2026-11-13) on D5 (a section that is not an object):** the app must never silently empty or drop data. **If a file's section is damaged (for example a list where a map belongs), opening it must warn, and saving must not erase the damaged value:** the raw value is kept untouched in the unknown-data bag that R17 builds (written back as it was), the working section starts empty, and a visible notice on open plus a Validate error name the section and say the saved file still holds the original. Until R17 lands, the minimum is the warning on open (a notice naming the section and saying the next save would erase it) and the Validate error; do the keep-and-write-back with R17. What this means in plain words: today a file with, say, a Blue Jewel section stored as a list instead of a map opens fine, the section silently becomes empty, and the next Save writes the empty one over it. Nothing in your normal use does this; it can only come from a damaged or hand-edited file or a bug in a future version.
+> **DECISION (burnclouds, 2026-11-13) on D5 (a section that is not an object):** the app must never silently empty or drop data. **If a file's section is damaged (for example a list where a map belongs), opening it must warn, and saving must not erase the damaged value:** the raw value is kept untouched in the unknown-data bag that R17 builds (written back as it was), the working section starts empty, and a visible notice on open plus a Validate error name the section and say the saved file still holds the original. Until R17 lands, the minimum is the warning on open (a notice naming the section and saying the next save would erase it) and the Validate error; do the keep-and-write-back with R17. What this means in plain words: today a file with, say, a Blue Jewel section stored as a list instead of a map opens fine, the section silently becomes empty, and the next Save writes the empty one over it. Nothing in your normal use does this; it can only come from a damaged or hand-edited file or a bug in a future version.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -8,7 +8,7 @@ STATUS: COMPLETE (planning only; nothing built). Refines Tasks 1 to 3 of `docs/s
 
 **Goal:** A damaged section or setting in a data file is reported on the Validate tab with a named check, without new alarms on any file the app wrote itself, and a new `Season.SECTIONS` entry or config key cannot be added without a check.
 
-**Architecture:** All checks stay in `dev/app/validate.js` (`validateData`), which stays a pure function (text in, findings out). The inline blocks become two tables, `SECTION_CHECKS` and `CONFIG_CHECKS`, run in a fixed order; every finding gains a `check` name. Coverage is enforced by `test/season-sections.test.js`. A count-only tool `dev/tools/check-file.js` lets Mike run the new checks on his real file without anything personal being printed. No data-format change (format version stays 5).
+**Architecture:** All checks stay in `dev/app/validate.js` (`validateData`), which stays a pure function (text in, findings out). The inline blocks become two tables, `SECTION_CHECKS` and `CONFIG_CHECKS`, run in a fixed order; every finding gains a `check` name. Coverage is enforced by `test/season-sections.test.js`. A count-only tool `dev/tools/check-file.js` lets burnclouds run the new checks on his real file without anything personal being printed. No data-format change (format version stays 5).
 
 **Tech Stack:** Vanilla JS (no bundler), Node 24 (node tests), POSIX `sh`. No new dependencies. No browser test is needed (the Validate tab renders `msg` and `level` only; `check` is ignored by `app-tools.js:79` `renderResult`).
 
@@ -67,8 +67,8 @@ From the raw parsed object `o`, as the existing checks do (not from `s = Season.
 One new rule ahead of the section table: for each of the 19 object sections in `season.js:140` (`handbooks` ... `blueDrops`), if `o[k] !== undefined && !isObj(o[k])`: `error` `The <words> section is <type> (it must be an object); opening the file empties it, so its records are lost at the next save.` with `check: k`. (Today this is silent data loss.) The section's own checks then skip it.
 
 ## Review Focus
-1. **A real file that is fine today gets an `error`.** Owner: Task 4 step 4 (Mike runs the count-only checker first; loosen to `warn` or repair, Mike decides).
-2. **The anonymizer stops on a warning it did not cause** (D2). Owner: Task 1 test `aggregated warnings keep ids inside the parentheses`, and Task 4 step 4 (Mike re-runs `make-test-data.js` on his file before release).
+1. **A real file that is fine today gets an `error`.** Owner: Task 4 step 4 (burnclouds runs the count-only checker first; loosen to `warn` or repair, burnclouds decides).
+2. **The anonymizer stops on a warning it did not cause** (D2). Owner: Task 1 test `aggregated warnings keep ids inside the parentheses`, and Task 4 step 4 (burnclouds re-runs `make-test-data.js` on his file before release).
 3. **A file written by this build fails its own check.** Owner: Task 1 test `a rich valid file, made only through the setters, has no errors or warnings`, which writes every one of the eleven sections and the rarer config keys.
 4. **An older-format file gets errors it cannot help** (version 1 to 4, legacy `driveDirs`, `tntBook`, names without book codes, `x_ClubberID`). Owner: Task 2 test `older files: only info lines for what the app still reads`, and the existing `an older format opens with an info line` test in `validate.test.js` (line ~92).
 5. **The checks are slow on a full file** (the existing replay is the slow part; new checks are linear). No test; the implementer times `node -e` validate on the TEST file before and after and reports it.
@@ -80,7 +80,7 @@ One new rule ahead of the section table: for each of the 19 object sections in `
 | `dev/app/season.js` | modify (one line) | Export `FLAG_LEVELS` and `FLAG_NO_KID` (no other change). |
 | `dev/app/test/validate.test.js` | modify | `testFile()`, `richValid()`, one test per check (below). |
 | `dev/app/test/season-sections.test.js` | modify | Coverage rule for sections and config keys. |
-| `dev/tools/check-file.js` | create | Count-only checker Mike runs on a real file. |
+| `dev/tools/check-file.js` | create | Count-only checker burnclouds runs on a real file. |
 | `dev/app/test/check-file.test.js` | create | The tool prints no id, name or message text; exit codes. |
 | `dev/tools/make-test-data.js` | modify (one regex) | `x_noteam:` passes through `anonV` (`make-test-data.js:220`). |
 | `docs/DATA-FORMAT.md` | modify | 5.2 (`x_noteam:Qn` row), 12 (checked / not checked, with reasons), 15 item 1 marked fixed. |
@@ -181,13 +181,13 @@ The eleven existing checks move in unchanged (messages and levels). New:
 - [ ] **Step 3: Run** `node test/validate.test.js && node test/season-sections.test.js && node test/data-format-doc.test.js && node test/anonymizer-atomic.test.js`. Expected: PASS.
 - [ ] **Step 4: Commit.**
 
-### Task 4: The count-only checker, and Mike's check of his real file
+### Task 4: The count-only checker, and the owner's check of his real file
 **Files:** create `dev/tools/check-file.js`, `dev/app/test/check-file.test.js`; README tools list.
 **Interfaces:** `node dev/tools/check-file.js <data.json>` prints one line per `(level, check)` pair, `<level> <check> <count>`, sorted, then `total: <e> errors, <w> warnings, <i> info`. Nothing else: no file name, no message text, no id. Exit 1 when any error, 2 on a usage error or unreadable file (message without the path), else 0. Read-only.
 - [ ] **Step 1: Failing test** (`check-file.test.js`): write `testFile()` with `held[kid] = []` and `doneBooks[GHOST] = ['ZZ']` to a temp dir under `os.tmpdir()`; run the tool with `child_process.spawnSync`; assert exit 1; stdout has `error held 1` and `warn ghosts 1`; stdout contains neither `kid`, `GHOST`, any roster key of the TEST file, any `First Name` value of the TEST roster, nor the temp file's name. Second case: the unmodified TEST file gives exit 0 and only `info` lines. Third: no argument gives exit 2.
 - [ ] **Step 2: Implement.** Run `node test/check-file.test.js`: PASS.
 - [ ] **Step 3: Commit.**
-- [ ] **Step 4 (Mike, by hand, before release 2a):** `node dev/tools/check-file.js <his current data file>`; he pastes the output (counts only). Any `error` line: we decide together whether the check loosens to `warn` or the file is repaired in the app. Then he runs `node dev/tools/make-test-data.js` as usual and confirms it ends without "file check" problems (Review Focus 2).
+- [ ] **Step 4 (burnclouds, by hand, before release 2a):** `node dev/tools/check-file.js <his current data file>`; he pastes the output (counts only). Any `error` line: we decide together whether the check loosens to `warn` or the file is repaired in the app. Then he runs `node dev/tools/make-test-data.js` as usual and confirms it ends without "file check" problems (Review Focus 2).
 
 ### Task 5: Docs and wrap-up for this item
 - [ ] **Step 1:** `docs/DATA-FORMAT.md` 15 item 1 marked fixed (one line: "fixed in validate.js 1.9.0; R16"). `node test/data-format-doc.test.js`: PASS.
@@ -205,7 +205,7 @@ The eleven existing checks move in unchanged (messages and levels). New:
 7. `check` names fixed (`'ghosts'`, `'nights'`, `'replay'`, `'file'` added) so the count-only tool groups sensibly.
 8. `FLAG_LEVELS` / `FLAG_NO_KID` exported (confirmed not exported today).
 
-## Open questions for Mike
+## Open questions for burnclouds
 1. **`held` marks of `true`** (or other non-`1` truthy values): warn, or say nothing? The app reads them correctly. Proposed: warn.
 2. **Award names not in the award lists:** keep unchecked (proposed), or an `info` count? A real file likely has many older names without the book code.
 3. **A section that is not an object:** error (proposed) even though the app opens the file? It loses that section at the next save.
@@ -217,6 +217,6 @@ The eleven existing checks move in unchanged (messages and levels). New:
 - **False alarms on a real file:** the checks come from the spec, which was written from the code, not from real files. Mitigation: Task 4 step 4 before release; levels for anything readable are `warn` at most.
 - **Anonymizer gate breaks:** a new warning with an id before the parenthesis would stop `make-test-data.js` on a real file. Mitigation: D2 and its test.
 - **Moving existing checks changes a message** and silently breaks `make-test-data.js`'s carried-over matching or an existing test. Mitigation: Task 2 step 1 pins the eleven config messages; existing section tests pin the rest.
-- **Order dependence:** `clubDay` feeds the calendar off-day warning; the replay runs only when no `error` exists, so a new error (for example D5) now also suppresses the replay warning on that file. That is intended (replaying a broken file is meaningless) but changes what Mike sees; say so in CHANGELOG.
+- **Order dependence:** `clubDay` feeds the calendar off-day warning; the replay runs only when no `error` exists, so a new error (for example D5) now also suppresses the replay warning on that file. That is intended (replaying a broken file is meaningless) but changes what burnclouds sees; say so in CHANGELOG.
 - **Coverage test too strict:** the source scan could pick up `config.<word>` from a comment. `data-format-doc.test.js` already lives with this (removes `js`); add any such word to a short, commented ignore list rather than a fake check.
 - **R17/R18 overlap:** R18 will migrate `driveDirs` and `x_ClubberID`; then the two info lines become dead. R17 (unknown top-level keys) may add an info line for them; it should reuse the same `check` and aggregation pattern.

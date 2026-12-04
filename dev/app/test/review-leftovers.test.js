@@ -25,7 +25,7 @@ test('new year: with the test club\'s real structure nothing year-bound is left,
 });
 
 // ---------- report sheets: the quarter comes from the night ----------
-// Flags 1 and 3 (Mike, 2026-11-13): the attendance sheet's title, dates and Color Team column are all the quarter picked with the Quarter pills; the Night picker (which defaults to the latest night, usually in a
+// Flags 1 and 3 (burnclouds, 2026-11-13): the attendance sheet's title, dates and Color Team column are all the quarter picked with the Quarter pills; the Night picker (which defaults to the latest night, usually in a
 // later quarter) must not switch the team column to its own quarter. A night inside the picked quarter still gives "teams as of that night" (moves).
 test('attendance sheet: the Color Team column and heading follow the Quarter pills for every quarter and both classes, not the Night picker', () => {
   const c = load(), byGroup = g => c.master.people.find(x => M.isClubber(x) && M.isActive(x) && M.groupOf(M.room(x)) === g);

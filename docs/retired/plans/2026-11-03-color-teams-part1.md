@@ -10,7 +10,7 @@
 
 **Tech Stack:** Vanilla JS (UMD-style modules like `teams.js`), Node assert tests under `dev/app/test/`, Playwright browser tests (NODE_PATH to a playwright 1.63.0 install outside the project).
 
-**Spec:** `database/docs/superpowers/specs/2026-11-03-color-teams-design.md` (approved 2026-11-03). Read it first; sections "What Mike decided" and "My calls" are the requirements. This plan is **part 1 of 3**: parts 2 (mid-quarter move flow, friend placement) and 3 (class rules, Visitor tab) get their own plans.
+**Spec:** `database/docs/superpowers/specs/2026-11-03-color-teams-design.md` (approved 2026-11-03). Read it first; sections "What burnclouds decided" and "My calls" are the requirements. This plan is **part 1 of 3**: parts 2 (mid-quarter move flow, friend placement) and 3 (class rules, Visitor tab) get their own plans.
 
 ## Decisions this plan makes (the spec left them to the builder)
 
@@ -18,7 +18,7 @@
 - **Pin detection without instrumenting write paths.** A child's color in an unlocked quarter is a **pin** when `team:Qn` is non-blank and differs from `proj[id][n]`. Person tab, Roster column, CSV import and the grid all keep writing `team:Qn` as they do now; no write path changes. A locked quarter's `proj` characters are set to `-`.
 - **First-night rule.** A quarter is auto-locked once its first club night (`Calendar.nights(calendar, q)` sorted by `Date`, first one) is on or before today. A quarter with no calendar nights is never auto-locked and reads as Projected.
 - **Existing data.** An older file has no `teamPlan`: every non-blank color in an unlocked quarter is then a pin, so nothing already entered is ever moved. Quarters already started read as Locked.
-- Part 1 ships as **1.50.2**; every changed `.js` file's line-1 version is bumped (the deploy script refuses otherwise). Do not deploy; Mike asks for deploys.
+- Part 1 ships as **1.50.2**; every changed `.js` file's line-1 version is bumped (the deploy script refuses otherwise). Do not deploy; burnclouds asks for deploys.
 
 ## Global Constraints
 
@@ -142,7 +142,7 @@
 
 **Files:** Modify `dev/tools/make-test-data.js` (and regenerate `dev/test-data/*` and `deploy/app/try/*` only through the script's documented flow, keeping `fake: true`), `dev/app/index.html` (manual text for the Color teams tab, Options guide), `README.md` (Tests list: add `teamplan.test.js`, `teamgrid-browser.test.js`), every changed `.js` line-1 version, `app-version` to 1.50.2.
 
-- [ ] **Step 1:** make the demo show one locked, one ready and two projected quarters with one pin (dates are moved forward by `Season.freshenFake`, so check the states hold on any day; add the assertion to `test/fake-data.test.js`). **Step 2:** run the whole suite: every `node test/*.test.js` that needs no arguments (see README "Tests"), plus the browser tests with NODE_PATH; expected 0 failures. Tests that take real files stay as they are and need not run here. **Step 3:** run the real-data safety check from the README: `node test/anonymized-data.test.js <real-data.json> <export.csv>` against the demo files (it fails if any real name, phone, email or ID is left), and confirm every new fixture uses invented names only. **Step 4:** run `./make-deploy.sh` to confirm it passes its checks, and do **not** rsync; report to Mike that 1.50.2 is built and waiting for his "deploy".
+- [ ] **Step 1:** make the demo show one locked, one ready and two projected quarters with one pin (dates are moved forward by `Season.freshenFake`, so check the states hold on any day; add the assertion to `test/fake-data.test.js`). **Step 2:** run the whole suite: every `node test/*.test.js` that needs no arguments (see README "Tests"), plus the browser tests with NODE_PATH; expected 0 failures. Tests that take real files stay as they are and need not run here. **Step 3:** run the real-data safety check from the README: `node test/anonymized-data.test.js <real-data.json> <export.csv>` against the demo files (it fails if any real name, phone, email or ID is left), and confirm every new fixture uses invented names only. **Step 4:** run `./make-deploy.sh` to confirm it passes its checks, and do **not** rsync; report to burnclouds that 1.50.2 is built and waiting for his "deploy".
 
 ## Self-review notes (spec coverage)
 

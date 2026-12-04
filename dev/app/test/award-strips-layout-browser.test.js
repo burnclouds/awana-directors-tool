@@ -1,4 +1,4 @@
-// Award slips (Awards to hand out), the paper layout, from Chromium's own print engine on invented TEST data (Mike, 2026-11-20): as much of the page as possible is used.
+// Award slips (Awards to hand out), the paper layout, from Chromium's own print engine on invented TEST data (burnclouds, 2026-11-20): as much of the page as possible is used.
 //  - the strips sit 3px apart, across and down (the dashed border is the cut line);
 //  - every piece of text on a strip is between 8pt and 10pt;
 //  - no page overflows: one PDF page per sheet, for strips with short, long and many awards;

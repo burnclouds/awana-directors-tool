@@ -783,7 +783,7 @@
       });
     }
     ['roster', 'calendar', 'rotation'].forEach(k => { n[k] = clone(s[k]); });
-    // Progress and awards come forward ONCE, here (Mike, 2026-11-13): every sign-off (finished or not), the handbooks, books finished before, dates received, and the awards told to the group, handed out, held back or marked no date.
+    // Progress and awards come forward ONCE, here (burnclouds, 2026-11-13): every sign-off (finished or not), the handbooks, books finished before, dates received, and the awards told to the group, handed out, held back or marked no date.
     // They are last year's record: config.carriedThrough (the closed year's last night) marks the boundary, and every earlier-years rule (seasonStart, awardLedger, suggestedAwards) treats anything dated on or before it as earlier-year,
     // so nothing carried is announced again or counted as this season's work. What stays with the closed year: attendance, games, adult awards, flags, team moves, Blue Jewels given by hand or dropped (placements already carry above).
     CARRIED.forEach(k => { if (isObj(s[k]) && Object.keys(s[k]).length) n[k] = clone(s[k]); });
@@ -1541,7 +1541,7 @@
     });
     return out;
   }
-  // How far a child is in one book, for the colored book tabs (Mike, 2026-11-12):
+  // How far a child is in one book, for the colored book tabs (burnclouds, 2026-11-12):
   //   'review'  finished, and its Book Review is earned too (every section dated and every review dated or marked finished before; Sparks only)
   //   'done'    finished (every core section dated, or ticked "finished before")
   //   'started' some date entered or a date received, not finished

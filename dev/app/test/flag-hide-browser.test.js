@@ -1,4 +1,4 @@
-// N19 (1.51.16): Hide / Unhide a note or flag. On To do (the card number counts the notes not hidden; Show hidden is remembered in the file), on the child's sheet and in the yellow-flag popup (Mike's D5: yes).
+// N19 (1.51.16): Hide / Unhide a note or flag. On To do (the card number counts the notes not hidden; Show hidden is remembered in the file), on the child's sheet and in the yellow-flag popup (the owner's D5: yes).
 // Invented test club only. Usage: NODE_PATH=<dir with playwright> node test/flag-hide-browser.test.js
 const { open } = require('./lib/app-page'), assert = require('assert');
 (async () => {

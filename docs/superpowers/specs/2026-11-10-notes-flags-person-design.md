@@ -1,6 +1,6 @@
 # Notes flags on Person tab fields (plan item 4, stage a)
 
-Status: draft for Mike's review, 2026-11-10. Nothing built.
+Status: draft for the owner's review, 2026-11-10. Nothing built.
 
 ## What exists
 
@@ -43,7 +43,7 @@ Not in scope: the Attendance tab (stage b), and the awards and uniforms tabs bey
 4. Planning Center flags (1.50.36) still work.
 5. Files with no flags open unchanged; the flags section is still left out while empty.
 
-## Decisions (Mike, 2026-11-10)
+## Decisions (burnclouds, 2026-11-10)
 
 1. **Awards:** a flag on each award chip.
 2. **Uniform:** a flag per box (size, ordered, received, given out).

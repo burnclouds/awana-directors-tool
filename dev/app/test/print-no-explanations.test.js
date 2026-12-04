@@ -1,4 +1,4 @@
-// N51 (Mike, 2026-11-20): "These kinds of headers are not necessary on any printable". What may print under a report's title is a FACT (the printed date, when the Planning Center data is from, a tally, the club year,
+// N51 (burnclouds, 2026-11-20): "These kinds of headers are not necessary on any printable". What may print under a report's title is a FACT (the printed date, when the Planning Center data is from, a tally, the club year,
 // a caution, the legend for a symbol that is on the page); an explanation of the report or of how to read it stays on the screen only (a <span class="noprint">). Reads every report's HTML on the invented TEST club.
 // Usage: node test/print-no-explanations.test.js
 const assert = require('assert'), fs = require('fs'), path = require('path');

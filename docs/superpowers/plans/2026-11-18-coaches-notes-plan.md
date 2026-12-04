@@ -1,6 +1,6 @@
 # Plan: N1, coaches binder note sheets, printable by quarter (2026-11-18)
 
-**Status update, 2026-11-18: built (1.51.15f), and the design changed from this plan after Mike's review.** This file is the original plan and is kept for the reasoning (the wiring, the quarter-from-settings rule, the tests). It is NOT the final layout: the plan's three separate blocks per page became ONE table for the whole quarter on one letter or A4 page (column titles once, a group of write-in rows per night, three framed column groups with 3px gaps, Item and Size merged into "Item / Size", M/D date, 0.25in margins, no title in print, Notes about 39% wide). Sections (b), (e) and (i) below describe the old layout; the CHANGELOG entry for 1.51.15f and `dev/app/test/coaches-notes*.test.js` describe and pin the final one.
+**Status update, 2026-11-18: built (1.51.15f), and the design changed from this plan after the owner's review.** This file is the original plan and is kept for the reasoning (the wiring, the quarter-from-settings rule, the tests). It is NOT the final layout: the plan's three separate blocks per page became ONE table for the whole quarter on one letter or A4 page (column titles once, a group of write-in rows per night, three framed column groups with 3px gaps, Item and Size merged into "Item / Size", M/D date, 0.25in margins, no title in print, Notes about 39% wide). Sections (b), (e) and (i) below describe the old layout; the CHANGELOG entry for 1.51.15f and `dev/app/test/coaches-notes*.test.js` describe and pin the final one.
 
 Original status: plan only, nothing built. Every claim marked *(run)* was checked against the invented TEST club (`dev/test-data/awana-2026-27-TEST-20261029-214815.json`) in node on 2026-11-18. Every claim marked *(read)* was read in the code. No real names, phones or screenshots are used or needed: the Excel "Notes" sheet is described in BACKLOG N1 only, and this plan builds from that description.
 
@@ -134,7 +134,7 @@ Run from `dev/app` (`node test/<name>.test.js`; browser tests need `NODE_PATH` s
 - `index.html` How it works, Reports section (line 583 area): one sentence, "**Coaches binder notes** print a block for each club night of the quarter (date and theme, workers not available, supply orders, notes) to write on during club." In the Binders paragraph, mention the new page in the pop-up. `info.js` `reports.print`: add the same sentence; run `node dev/tools/sync-guide.js`.
 - CHANGELOG, under 1.51.15f: "**Coaches binder notes sheets.** A new Binders report with a block for each club night of the quarter: date and theme, Workers not available, Supply orders (Item, Group, Name, Size, Paid) and Notes, three blocks to a page. It is the last page of the standard Coaches binder and a tick in the Print class binders pop-up. A club that saved its own Coaches binder on Options adds the page there."
 - README: the two new test lines. BACKLOG: tick N1 (date, version, tests), move to the Done log. No DATA-FORMAT change (nothing stored).
-- Print and phone check by hand (Mike): print one Q on real paper and write on it (the rows must be tall enough for handwriting); look at Q on the phone.
+- Print and phone check by hand (burnclouds): print one Q on real paper and write on it (the rows must be tall enough for handwriting); look at Q on the phone.
 
 ## (h) Risks
 

@@ -18,7 +18,7 @@
 - Browser tests run from `dev/app` with `NODE_PATH=/tmp/claude-1000/shim/node_modules`; the sweep is `NODE_PATH=/tmp/claude-1000/shim/node_modules sh dev/tools/run-tests.sh`.
 - Each changed `.js` or `.html` file bumps its own version line; `app-version`/`app-build` are bumped once, in the last task. `style.css` has no version line, so a CSS-only change still needs the release bump before `make-deploy.sh` will build.
 - Print layouts must not change: every rule added here sits inside `@media (max-width: 760px)` or `@media (pointer: coarse)`.
-- Do not deploy; Mike says "deploy". Commit messages end with the two attribution lines given in the session.
+- Do not deploy; burnclouds says "deploy". Commit messages end with the two attribution lines given in the session.
 
 ## What the review got right and wrong
 - The four size findings are the reviewer's measurements; Task 1 step 1 measures them again before anything changes (they may have moved since 1.51.05).
@@ -26,10 +26,10 @@
 - `test/mobile-audit.js` is **not** the place for these checks: it already fails on 12 print-layout report screens by design and is not in the sweep (BACKLOG R4 note). The checks go in `touch-targets-browser.test.js`, which is.
 
 ## Review Focus
-1. **Attendance at the door gets slower.** Taller name links make taller rows, so fewer children fit on one screen. Owner: Task 1 measures rows per screen before and after; Mike decides on the phone (Task 4).
-2. **A 44px link next to a 44px checkbox causes mis-taps**, the opposite of the aim. Owner: Task 1's test for a gap between tap areas; Mike on the phone.
+1. **Attendance at the door gets slower.** Taller name links make taller rows, so fewer children fit on one screen. Owner: Task 1 measures rows per screen before and after; burnclouds decides on the phone (Task 4).
+2. **A 44px link next to a 44px checkbox causes mis-taps**, the opposite of the aim. Owner: Task 1's test for a gap between tap areas; burnclouds on the phone.
 3. **The bottom Save bar covers something**: the phone's Previous / child / Next bar (`#prPin`), the Attendance foot (`.attfoot`), or an open dialog. Owner: Task 3's overlap test.
-4. **iOS Safari draws date inputs at its own height.** Chromium cannot show this. Owner: Task 4 (Mike, real phone).
+4. **iOS Safari draws date inputs at its own height.** Chromium cannot show this. Owner: Task 4 (burnclouds, real phone).
 5. **A tablet with a mouse** (wide screen, fine pointer) must look as it does now. Owner: Task 1's desktop assertion.
 
 ## File Structure
@@ -66,7 +66,7 @@
   - `a[data-person]`: `display:inline-flex; align-items:center; min-height:44px;` (the link keeps its text size; only its tap area grows).
   - `input[data-udate]`, `label.uov`: `min-height:44px`; the tick inside `label.uov` at least 22px.
   - `table.att td.mvcell .movebtn`: `min-width:44px; min-height:44px;` (replace the phone rule at `style.css:445` that sets `padding:4px 6px`).
-- [ ] **Step 4: Run** the file again, and the layout tests the change can disturb: `phone-attendance.test.js`, `attendance-landscape-browser`, `attend-steps-browser`, `uniform-order-browser`, `uniform-given-browser`, `todo-date-entry-browser`, `todo-book-medical-browser`, `table-wrap-browser`, `no-nested-scroll-browser`, `print-layout-browser`. Expected: PASS. Log rows per screen after; put both numbers in the commit message for Mike.
+- [ ] **Step 4: Run** the file again, and the layout tests the change can disturb: `phone-attendance.test.js`, `attendance-landscape-browser`, `attend-steps-browser`, `uniform-order-browser`, `uniform-given-browser`, `todo-date-entry-browser`, `todo-book-medical-browser`, `table-wrap-browser`, `no-nested-scroll-browser`, `print-layout-browser`. Expected: PASS. Log rows per screen after; put both numbers in the commit message for burnclouds.
 - [ ] **Step 5: Commit.**
 
 ### Task 2: Unsaved work is said in words on a phone
@@ -119,7 +119,7 @@
 - [ ] **Step 3:** `sh make-deploy.sh` runs clean. Do not rsync.
 - [ ] **Step 4:** `docs/playtest-checklist.md` gains "Phone, Wave 3" (below). CHANGELOG, README (the phone paragraph: sizes and the Save bar), BACKLOG R12 "done in dev, phone check open"; R9 "skipped by decision: unsaved state made louder under R12".
 - [ ] **Step 5: Commit** and report, with rows per screen before and after.
-- [ ] **Step 6 (Mike, on his own phone, with the TEST club from Try it out; nothing here can be tested by a script):**
+- [ ] **Step 6 (burnclouds, on his own phone, with the TEST club from Try it out; nothing here can be tested by a script):**
   1. Attendance for one class: tick ten children with your thumb. Any mis-taps on the name or the move button? Are enough children on one screen?
   2. To do: type a handbook code and pick a color team without zooming. Does the page zoom when a box is tapped (iPhone)?
   3. Uniforms: tap a date box and the "no date" tick.

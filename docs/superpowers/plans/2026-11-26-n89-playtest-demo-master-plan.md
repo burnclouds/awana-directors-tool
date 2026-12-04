@@ -4,7 +4,7 @@ Stage 1 (Opus), 2026-11-26. Input for stages 2 to 4. Written on branch `playtest
 
 **Source of the item.** The N89 entry is in the main checkout's `BACKLOG.md` (P2, "Restore the playtest demo folder, manifest and icons in the published site", `<!-- publish: private -->`). It is **not** in this worktree's `BACKLOG.md` (the worktree copy has uncommitted edits and no N89 line). Stage 2 adds the entry here, word for word from the main checkout, before closing it.
 
-**Hard limits for every stage.** No real data is opened, copied or named. The only demo data that may be tracked are the invented TEST fixtures that already come from `dev/test-data/`. No commit, no push, no `make-deploy.sh` run and no rewrite of any file under `deploy/` in stages 2 to 4 unless **[Mike]** says so. Nothing in this plan changes the live channel (`deploy/app`, the live branch of `make-deploy.sh`, the live allowlist); 1.51.21b is still being built and N89 reaches `public` only after it ships.
+**Hard limits for every stage.** No real data is opened, copied or named. The only demo data that may be tracked are the invented TEST fixtures that already come from `dev/test-data/`. No commit, no push, no `make-deploy.sh` run and no rewrite of any file under `deploy/` in stages 2 to 4 unless **[burnclouds]** says so. Nothing in this plan changes the live channel (`deploy/app`, the live branch of `make-deploy.sh`, the live allowlist); 1.51.21b is still being built and N89 reaches `public` only after it ships.
 
 ---
 
@@ -60,7 +60,7 @@ git show origin/main:deploy/playtest/app/sw.js | grep -o '"manifest.json"\|"icon
 2. The web app manifest and the apple-touch-icon are 404s (no install icon).
 3. **More serious than the backlog line says:** `dev/app/sw.js:14` installs the release with `cache.addAll(SHELL)`, and `addAll` rejects if any one file fails. Three `SHELL` entries are 404s, so the playtest service worker can never install. Playtest therefore has no offline copy, and whatever the Update-now flow does with a waiting worker cannot happen there. This is the main reason to do N89 now and not later.
 
-**Optional live check (any machine, no browser), [Mike] or an agent with the Pages base URL from the repository settings:** `curl -s -o /dev/null -w '%{http_code}\n' <pages-base>/playtest/app/try/manifest.json` and the same for `manifest.json` and `icon-192.png` under `<pages-base>/playtest/app/`. Expected today: `404` for each; the same three under `<pages-base>/app/` return `200`. The URL is not written into any tracked file.
+**Optional live check (any machine, no browser), [burnclouds] or an agent with the Pages base URL from the repository settings:** `curl -s -o /dev/null -w '%{http_code}\n' <pages-base>/playtest/app/try/manifest.json` and the same for `manifest.json` and `icon-192.png` under `<pages-base>/playtest/app/`. Expected today: `404` for each; the same three under `<pages-base>/app/` return `200`. The URL is not written into any tracked file.
 
 Also confirmed locally: the ignored copies in this worktree (built 2026-11-25) are byte-identical to the tracked live copies (`cmp` against `deploy/app/...` for all seven), and `deploy/playtest/app/manifest.json` is byte-identical to `dev/app/manifest.json`.
 
@@ -129,7 +129,7 @@ Stage 2 reruns the `cmp` and the counts before staging and stops if any number c
 - The playtest suffix (`-playtest.3`): no app code changes, so no version bump and no rebuild are needed. Tracking the files changes nothing in the built output.
 - The final scans on lines 256-258 (they already allow exactly these names).
 
-**Optional hardening, not in scope unless [Mike] asks:** make a playtest build stop if `try/manifest.json` was not written. That line is shared with live, so it is left out of N89.
+**Optional hardening, not in scope unless [burnclouds] asks:** make a playtest build stop if `try/manifest.json` was not written. That line is shared with live, so it is left out of N89.
 
 ---
 
@@ -138,13 +138,13 @@ Stage 2 reruns the `cmp` and the counts before staging and stops if any number c
 1. `git check-ignore -q --no-index <path>` exits 1 (not ignored) for each of the seven paths in section 4.
 2. `git check-ignore -q --no-index` exits 0 (ignored) for `deploy/playtest/app/try/real.json`, `deploy/playtest/app/try/club.csv`, `deploy/playtest/app/notes.json`, `deploy/playtest/app/photo.png` and `deploy/playtest/real.csv`.
 3. `git status --short --untracked-files=all deploy/playtest` after the `.gitignore` edit lists exactly the seven files of section 4 as new, and nothing else under `deploy/`.
-4. `git diff --stat` for the change touches only `.gitignore`, `dev/app/test/gitignore.test.js`, `dev/app/test/deploy-contents.test.js`, `BACKLOG.md`, `README.md` (test list line), and, if [Mike] approves D-A, adds the seven files. No file under `deploy/app` and no byte of an existing tracked file under `deploy/playtest` changes.
+4. `git diff --stat` for the change touches only `.gitignore`, `dev/app/test/gitignore.test.js`, `dev/app/test/deploy-contents.test.js`, `BACKLOG.md`, `README.md` (test list line), and, if [burnclouds] approves D-A, adds the seven files. No file under `deploy/app` and no byte of an existing tracked file under `deploy/playtest` changes.
 5. `node dev/app/test/deploy-contents.test.js` exits 0 on the committed-shape playtest tree (section 7, step 4) and has a passing test named for the playtest demo and icons.
 6. The same test fails (exit 1, a message naming the playtest channel and the missing path) when any one of `manifest.json`, `icon-192.png`, `icon-512.png`, `try/manifest.json` or a file named in `try/manifest.json` is removed from a temporary copy of the playtest tree.
 7. It also fails when the playtest `sw.js` `SHELL` lists a file that is not in the tree, or the playtest `index.html` links a manifest or icon that is not in the tree.
 8. The existing rules still hold on the playtest tree: a planted non-TEST file, a TEST JSON without `fake: true`, an e-mail outside the invented domains or a phone number outside 555-01xx in `try/` makes the test fail (today's planted cases, unchanged).
 9. An absent `deploy/playtest` folder is still a skip, not a failure (today's behaviour, unchanged).
-10. A committed-shape export of the tree (section 7, step 4) builds no differently: running `make-deploy.sh playtest --scratch` on it **[Mike approves the run]** produces the seven files byte-identical to the tracked ones.
+10. A committed-shape export of the tree (section 7, step 4) builds no differently: running `make-deploy.sh playtest --scratch` on it **[burnclouds approves the run]** produces the seven files byte-identical to the tracked ones.
 11. `node dev/app/test/gitignore.test.js` exits 0 and its "files a fresh clone needs" list includes the seven playtest paths.
 
 ---
@@ -165,7 +165,7 @@ Stage 2 reruns the `cmp` and the counts before staging and stops if any number c
 - Add planted cases for the playtest channel only, each on a temporary copy: delete `manifest.json`; delete `icon-192.png`; delete `try/manifest.json`; delete the file `try/manifest.json` names as `import`; append a nonexistent name to `SHELL` in `sw.js`. Each must fail with `missing`.
 - Keep every planted case for the existing rules as it is (criterion 8).
 
-**Commands (closest test files; targeted only, no full sweep without asking Mike):**
+**Commands (closest test files; targeted only, no full sweep without asking burnclouds):**
 
 ```sh
 node dev/app/test/gitignore.test.js
@@ -191,7 +191,7 @@ rm -f "$idx"
 
 **Before the change, as a red baseline:** run the new `deploy-contents` test against a `git archive HEAD` export of today's `playtest` commit. It must fail with `playtest: missing manifest.json` (and the others). This shows the test catches the real gap and not only planted ones.
 
-**Full sweep:** only before the commit, and only after asking Mike (standing rule).
+**Full sweep:** only before the commit, and only after asking burnclouds (standing rule).
 
 ---
 
@@ -208,20 +208,20 @@ rm -f "$idx"
 - **A TEST CSV with a real-looking e-mail or phone.** Caught by the existing `try/` rules (CSV has no `fake` flag; the TEST name plus the domain and 555-01xx rules are its guard).
 - **Playtest absent** (a checkout with no `deploy/playtest`): still a skip (criterion 9).
 - **Live tree.** Unchanged. If D-B is "no", `missing()` is not run on live; if "yes", live already holds all files and passes.
-- **The names check (N75).** Seven new tracked files fall under N75's scan of tracked files. They hold only invented names, but **[Mike]** runs `check-docs-for-names.js` before the push as always.
+- **The names check (N75).** Seven new tracked files fall under N75's scan of tracked files. They hold only invented names, but **[burnclouds]** runs `check-docs-for-names.js` before the push as always.
 
 ---
 
 ## 9. Stage plan
 
-- **Stage 2 (implementer).** Add the N89 entry to this worktree's `BACKLOG.md` (copied from the main checkout) and an `OPEN` check only if the backlog rules call for one. Rerun section 2 and section 4 checks. Write the failing tests first (red baseline), then the five `.gitignore` lines, then confirm green with the committed-shape check. Update the README test-list line for `deploy-contents.test.js` and the `.gitignore` exceptions sentence. Do not stage or commit; leave the seven files untracked-but-not-ignored for [Mike] (D-A).
+- **Stage 2 (implementer).** Add the N89 entry to this worktree's `BACKLOG.md` (copied from the main checkout) and an `OPEN` check only if the backlog rules call for one. Rerun section 2 and section 4 checks. Write the failing tests first (red baseline), then the five `.gitignore` lines, then confirm green with the committed-shape check. Update the README test-list line for `deploy-contents.test.js` and the `.gitignore` exceptions sentence. Do not stage or commit; leave the seven files untracked-but-not-ignored for [burnclouds] (D-A).
 - **Stage 3 (review).** Check the diff against criteria 1-11, confirm no `deploy/app` byte changed, confirm the plan's counts still hold.
-- **Stage 4 ([Mike]).** Approve the full sweep, commit on `playtest` (`.gitignore`, tests, docs, the seven files), and merge to `public` with the next release **after** 1.51.21b is live. Run the names check before the push. After Pages deploys, the optional `curl` check of section 2 should return `200` for the three playtest paths, and a phone visit to playtest should install the service worker.
+- **Stage 4 ([burnclouds]).** Approve the full sweep, commit on `playtest` (`.gitignore`, tests, docs, the seven files), and merge to `public` with the next release **after** 1.51.21b is live. Run the names check before the push. After Pages deploys, the optional `curl` check of section 2 should return `200` for the three playtest paths, and a phone visit to playtest should install the service worker.
 
 ---
 
-## 10. Decisions for Mike
+## 10. Decisions for burnclouds
 
-- **[Mike] D-A. Track the already-built files now, or wait for the next playtest build.** The seven files already sit in `deploy/playtest/app` from the 2026-11-25 build and are byte-identical to the public live copies. Default: track them as they are in the N89 commit (no rebuild, no `deploy/` rewrite). The alternative is to add them when the next playtest build is committed; then the test and the `.gitignore` lines must wait for that same commit (section 8, order of landing).
-- **[Mike] D-B. Run the new presence check on live too?** Default: yes, as a guard only. Live already passes, the built output does not change, and it would catch the same class of bug on live. It costs a rewrite of three synthetic test fixtures (section 7). Say no to keep N89 strictly playtest-only.
-- **[Mike] D-C (small).** Treat a TEST file in `try/` that `try/manifest.json` does not name as a failure? Default: no (allowed today, harmless, not fetched).
+- **[burnclouds] D-A. Track the already-built files now, or wait for the next playtest build.** The seven files already sit in `deploy/playtest/app` from the 2026-11-25 build and are byte-identical to the public live copies. Default: track them as they are in the N89 commit (no rebuild, no `deploy/` rewrite). The alternative is to add them when the next playtest build is committed; then the test and the `.gitignore` lines must wait for that same commit (section 8, order of landing).
+- **[burnclouds] D-B. Run the new presence check on live too?** Default: yes, as a guard only. Live already passes, the built output does not change, and it would catch the same class of bug on live. It costs a rewrite of three synthetic test fixtures (section 7). Say no to keep N89 strictly playtest-only.
+- **[burnclouds] D-C (small).** Treat a TEST file in `try/` that `try/manifest.json` does not name as a failure? Default: no (allowed today, harmless, not fetched).

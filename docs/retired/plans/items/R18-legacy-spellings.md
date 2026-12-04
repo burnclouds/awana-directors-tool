@@ -15,7 +15,7 @@
 - Never open real data (`archive/`, `~/Downloads`, `~/Nextcloud`, `dev/*.json`, `dev/*.csv`, `reports/`, `research_notes/`). Tests use `dev/test-data` and invented ids (`7000001_Test_Kid`). Diagnostics print counts and kinds only.
 - Each changed `.js` bumps its own line-1 version (`make-deploy.sh` refuses otherwise). `app-version`/`app-build` in `index.html` bump **once** for the release (if R18 ships inside Wave 2a, the 2a wrap-up task does it, not this item).
 - CHANGELOG notes the format change (project rule: any change to what the file holds). `docs/DATA-FORMAT.md` and `test/data-format-doc.test.js` change in the same commit.
-- Do not deploy. Mike says "deploy".
+- Do not deploy. burnclouds says "deploy".
 
 ## What the code does today (verified 2026-11-13)
 
@@ -48,7 +48,7 @@
 7. **Readers and writers:** `app-drive.js` `dirOf`, `sharedOf` read `club`/`slides` only; `setShared` writes `Object.assign({ club: null, slides: null }, { club: cur.club, slides: cur.slides }, { [kind]: entry })` (no `open`/`data`). Fix the stale comment at `app-drive.js:9-13` (the browser no longer remembers folders; `KEY 'awana-drive-dirs'` is unused: remove it if nothing references it). `catalog.js:86` default `{ club: null, slides: null }`.
 8. **Anonymizer:** no logic change needed (its input is `Season.fromJson`, line 38). Keep `delete out.config.driveDirs` and the History filter (privacy). The `x_ClubberID` branch in `anonV` (`make-test-data.js:224`) becomes dead: keep it with a one-line comment ("fromJson strips it since R18; kept for a hand-built input"), no behaviour change. No version line in that file to bump.
 9. **Older installed releases** reading a new file: any release with the one-folder change (`club` first) reads it fully; a release older than that would show "not chosen" for the folder (no data lost; the leader picks it again). Older releases never relied on `v.x_ClubberID` (`fromRoster` overwrote it). Format `VERSION` stays 5. If an older release saves again it may write `open: null, data: null` back; the next open strips them silently.
-10. **TEST fixtures:** not regenerated (regeneration needs a real file and Mike). The committed TEST file is the old-spelling fixture for `driveDirs` (null case); tests build the other variants in memory.
+10. **TEST fixtures:** not regenerated (regeneration needs a real file and burnclouds). The committed TEST file is the old-spelling fixture for `driveDirs` (null case); tests build the other variants in memory.
 
 ## File Structure
 | File | Change |
@@ -113,7 +113,7 @@
 4. An emptied History entry renders in the History tab and in Compare without errors.
 5. Nothing outside `season.js` still names `driveDirs.open`/`.data` (`grep -n "driveDirs" dev/app/*.js`).
 
-## Open questions for Mike
+## Open questions for burnclouds
 1. **Silent or visible?** Recommended: silent (respelling only, no meaning change). Alternative: one visible `File upgrade` entry, as wave 2 Task 6 planned; costs a History line on nearly every existing file and conflicts with Task 5's "current file gains no entry" test.
 2. **Restore and old folder choices:** after R18, restoring to a version before a folder was chosen by an old release keeps the current folder. OK?
 3. **Order in Wave 2a:** this plan no longer depends on Task 5 (R20). Ship R18 before it (smaller, removes one R20 Cause C shape) or keep the roadmap order?

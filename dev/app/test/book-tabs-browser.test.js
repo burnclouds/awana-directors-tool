@@ -1,4 +1,4 @@
-// The book tabs on a child's Progress sheet are colored (Mike, 2026-11-12): blue = the book in work, red = started, not finished and not the current book, green = finished, inverted green = finished
+// The book tabs on a child's Progress sheet are colored (burnclouds, 2026-11-12): blue = the book in work, red = started, not finished and not the current book, green = finished, inverted green = finished
 // with the Book Review. The tab being looked at is outlined, never filled blue. Invented test club only. Usage: NODE_PATH=<dir with playwright> node test/book-tabs-browser.test.js
 const { chromium } = require('playwright');
 const assert = require('assert'), fs = require('fs'), http = require('http'), path = require('path');

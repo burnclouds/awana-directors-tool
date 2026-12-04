@@ -1,6 +1,6 @@
 # Service worker: offline shell and safe updates
 
-Status: draft for Mike's review, 2026-11-10. Nothing built. Depends on the "everything saved lives in the file" work (plan item 1 in `BACKLOG.md`) only where noted under Dependencies.
+Status: draft for the owner's review, 2026-11-10. Nothing built. Depends on the "everything saved lives in the file" work (plan item 1 in `BACKLOG.md`) only where noted under Dependencies.
 
 ## Why
 
@@ -121,7 +121,7 @@ Manual, on a real phone, before deploy:
 - **Plan item 1 (settings in the file):** should land first, per the 11-06 decision, so the SW does not need to know about browser settings that are about to move.
 - **`make-deploy.sh`:** the version-bump and minify checks apply to `sw.js` too.
 
-## Open questions for Mike
+## Open questions for burnclouds
 
 1. ~~Update timing~~ **Decided 2026-11-10:** a new version takes over when "Update now" is pressed or at any new visit to the app.
 2. ~~First visit requirement~~ **Accepted 2026-11-10:** the app must be opened online once before it works offline.
@@ -134,4 +134,4 @@ Manual, on a real phone, before deploy:
 1. Plan item 1 (settings in the file) lands first.
 2. Implement behind the existing update bar, with the tests in section 8.
 3. Deploy to `playtest/` and test on a phone.
-4. Deploy to production only when Mike says, per the usual rule.
+4. Deploy to production only when burnclouds says, per the usual rule.

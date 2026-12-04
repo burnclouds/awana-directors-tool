@@ -2,9 +2,9 @@
 
 Stage 1 · 2026-11-26 · `playtest` at `eeb9bc7`. Line numbers refer to that commit. Builds on N85 (Open my class, kept class context, Class binder preview with its page list). The N87 entry is not in this worktree's `BACKLOG.md` yet; the wording below comes from the item as assigned. Stage 4 adds or ticks it.
 
-**Revision 1, 2026-11-26, after Mike's answers:** the class choice offers one class or all classes; an empty class prints blank attendance and progress forms; coach notes default to the whole quarter; the volunteer list sorted by assignment or group is a separate proposed item (last section); the quarter-lock prompt stays, unchanged (decided).
+**Revision 1, 2026-11-26, after the owner's answers:** the class choice offers one class or all classes; an empty class prints blank attendance and progress forms; coach notes default to the whole quarter; the volunteer list sorted by assignment or group is a separate proposed item (last section); the quarter-lock prompt stays, unchanged (decided).
 
-**Revision 2, 2026-11-26:** when several classes print, each class is a separate packet and a separate print job, not one combined packet (decided by Mike). The coaches notes stay one quarter set, printed once, unless the leader chooses otherwise.
+**Revision 2, 2026-11-26:** when several classes print, each class is a separate packet and a separate print job, not one combined packet (decided by burnclouds). The coaches notes stay one quarter set, printed once, unless the leader chooses otherwise.
 
 **Item (P2):** a "Cover this class tonight" preset that resolves the chosen night, class, attendance sheet, coach notes and that class's progress page, and lists the included pages before printing. Emergency and medical information stay out unless selected. Acceptance: printed-page checks for a full class, an empty class and a substitute covering two classes; existing binder IDs and saved bundles unchanged. Estimate 2 to 4 days. Privacy moderate: paper leaves the device.
 
@@ -82,7 +82,7 @@ coverPacket = {            // app.js closure; never serialised
 
 The classes printed are `rooms` for scope `one`, or `classRooms()` at draw time in class order for scope `all`.
 
-**One packet per class (decided, Mike, 2026-11-26).** When more than one class prints, each class is its own packet. The preview shows one class's packet at a time (`current`), and Print prints only that packet, so each class comes out as a separate print job (a separate PDF when saving as PDF). The coaches notes are one quarter set, printed once, in the first class's packet. A **Coaches notes in every packet** checkbox (off by default) is the leader's way to choose otherwise.
+**One packet per class (decided, burnclouds, 2026-11-26).** When more than one class prints, each class is its own packet. The preview shows one class's packet at a time (`current`), and Print prints only that packet, so each class comes out as a separate print job (a separate PDF when saving as PDF). The coaches notes are one quarter set, printed once, in the first class's packet. A **Coaches notes in every packet** checkbox (off by default) is the leader's way to choose otherwise.
 
 `Reports.coverItems({ master, room, include, first })` (pure, node-testable) returns one class packet's bundle items in print order, plus a note when the class prints blank forms or has no progress sheets. `first` is true for the first class's packet:
 
@@ -104,11 +104,11 @@ An empty class is a chosen class with no active clubbers at draw time. It still 
 
 | Page | Default | Reason |
 |---|---|---|
-| Coaches notes (`noteSheets`) | **Included, once, for the whole quarter of the chosen night** | Mike prints a quarter's worth of coach notes sheets, so the quarter is the default scope: every club night of that quarter, 14 nights a page, as the existing report prints them. Write-in only, no personal data. Club-wide, so one copy in the first class's packet even for two classes or all classes, unless the leader ticks **Coaches notes in every packet**. |
+| Coaches notes (`noteSheets`) | **Included, once, for the whole quarter of the chosen night** | burnclouds prints a quarter's worth of coach notes sheets, so the quarter is the default scope: every club night of that quarter, 14 nights a page, as the existing report prints them. Write-in only, no personal data. Club-wide, so one copy in the first class's packet even for two classes or all classes, unless the leader ticks **Coaches notes in every packet**. |
 | Attendance sheet for each class (`attendance`, quarter of the chosen night) | Included | The substitute marks attendance on paper. Child names and team colors only; blank form for an empty class. |
 | Progress sheets for each class (`progressSheets`, current book, one page per child) | Included | "That class's progress page": the substitute signs off on paper. Puggles excluded as today; three blank forms for an empty class. |
 | Emergency, medical and photos for a class (`binderClass`) | **Left out; a per-class checkbox, unticked** | Contact phones and medical notes are the most sensitive content in the app and leave the device on paper. The leader must tick each class separately; ticking shows "Contact and medical details for <class> will print." Not offered for an empty class. |
-| Volunteer contact list (`volunteers`) | Not offered | Club-wide phones and emails of adults. Mike's request for a list sorted by assignment or group is a separate proposed item (last section), not part of this packet. |
+| Volunteer contact list (`volunteers`) | Not offered | Club-wide phones and emails of adults. the owner's request for a list sorted by assignment or group is a separate proposed item (last section), not part of this packet. |
 | No photos list (`photos`) | Not offered | Club-wide and prints the medical field (B5). The class's No photos marks are already on the emergency page when that is ticked. |
 | Blank incident report, color teams, lessons | Not offered | Outside the item; the leader can still print them from Reports as today. |
 
@@ -207,14 +207,14 @@ The browser tests need Chromium through Playwright. If the sandbox cannot launch
 
 ## (h) Decisions
 
-Answered by Mike on 2026-11-26 and written into this plan: the class choice offers One class and All classes; an empty class prints blank attendance and progress forms; coach notes default to the whole quarter; several classes print as one packet per class (1 below); the quarter-lock prompt stays unchanged (2 below); the volunteer list by assignment or group is a separate proposed item (next section).
+Answered by burnclouds on 2026-11-26 and written into this plan: the class choice offers One class and All classes; an empty class prints blank attendance and progress forms; coach notes default to the whole quarter; several classes print as one packet per class (1 below); the quarter-lock prompt stays unchanged (2 below); the volunteer list by assignment or group is a separate proposed item (next section).
 
-1. **Several classes: decided, a separate packet for each class (Mike, 2026-11-26).** Two classes or All classes print as one packet per class, each a separate print job, never one combined packet. The coaches notes stay one quarter set, printed once in the first class's packet. The leader can choose otherwise with **Coaches notes in every packet**.
-2. **Quarter-lock prompt: decided, keep it (Mike, 2026-11-26).** The packet uses the existing prompt with no change in behaviour. Mike's reason: it is a warning, and the reason for it is sound. The attendance sheet prints each child's color team for the quarter. While the quarter is unlocked those colors can still be redrawn, so a sheet printed now may no longer match the record it came from once the colors change. A printed sheet must match the record it came from. The prompt is the existing guard for that: it never locks silently, it offers Cancel, Print without locking and Lock and print, and it is the same rule every binder follows today, so the packet adds no new exception. Mid-quarter, when substitutes usually print, the quarter is normally locked already and the prompt does not appear.
+1. **Several classes: decided, a separate packet for each class (burnclouds, 2026-11-26).** Two classes or All classes print as one packet per class, each a separate print job, never one combined packet. The coaches notes stay one quarter set, printed once in the first class's packet. The leader can choose otherwise with **Coaches notes in every packet**.
+2. **Quarter-lock prompt: decided, keep it (burnclouds, 2026-11-26).** The packet uses the existing prompt with no change in behaviour. the owner's reason: it is a warning, and the reason for it is sound. The attendance sheet prints each child's color team for the quarter. While the quarter is unlocked those colors can still be redrawn, so a sheet printed now may no longer match the record it came from once the colors change. A printed sheet must match the record it came from. The prompt is the existing guard for that: it never locks silently, it offers Cancel, Print without locking and Lock and print, and it is the same rule every binder follows today, so the packet adds no new exception. Mid-quarter, when substitutes usually print, the quarter is normally locked already and the prompt does not appear.
 
 ## Proposed separate backlog item (N-ID to be assigned): volunteer contact list sorted by assignment or group
 
-**Not part of N87.** Mike asked for this; it is outside the N87 entry, its acceptance criteria are not in (f), and the packet never includes the volunteer list. It needs its own backlog entry, ID and estimate.
+**Not part of N87.** burnclouds asked for this; it is outside the N87 entry, its acceptance criteria are not in (f), and the packet never includes the volunteer list. It needs its own backlog entry, ID and estimate.
 
 - **What:** a sort choice on the existing Volunteer contact list report (`reports.js:290–300`). **By assignment** prints one block per class assignment in class order, with volunteers with no class last; this is close to the current order. **By group** prints one block per club group (Puggles, Cubbies, Sparks, T&T, then other assignments), with a heading for each group and the classes inside it. Names stay in last-name order within a block. Optionally the report could be filtered to one group.
 - **Where the choice lives:** the report's options in page memory (like the List order picker), not the data file. The existing default order, the `volunteers` report ID and every saved bundle that includes it (the standard Class binder, the Coaches binder) stay unchanged unless the leader picks the new order.
@@ -223,5 +223,5 @@ Answered by Mike on 2026-11-26 and written into this plan: the class choice offe
   - *Exposure:* grouping does not add data, but a per-group page is easy to hand out or post on a door. The report should keep its printed date and "Planning Center data as of" line so an old sheet is recognisable. Printing for one group only would reduce what each sheet exposes, which argues for the group filter.
   - *Who it is for:* directors and leaders who coordinate volunteers. A substitute covering a class does not need it, which is why it stays out of the N87 packet.
   - *Storage and transmission:* none beyond today's report; the sort choice is not saved and nothing is sent.
-  - *Questions for Mike when the item is planned:* should the group filter be the default, so the club-wide list is never printed by accident? Should email addresses be optional on a per-group print?
+  - *Questions for burnclouds when the item is planned:* should the group filter be the default, so the club-wide list is never printed by accident? Should email addresses be optional on a per-group print?
 - **Tests when built:** extend `coaches-binder.test.js` (TEST volunteers only) for both orders, the group headings, an unchanged default order and an unchanged Coaches binder bundle.

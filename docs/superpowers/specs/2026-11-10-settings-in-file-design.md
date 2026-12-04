@@ -1,12 +1,12 @@
 # Settings live in the data file
 
-Status: draft for Mike's review, 2026-11-10. Nothing built. This is plan item 1 in `BACKLOG.md`, and it lands before the service worker (`2026-11-10-service-worker-design.md`).
+Status: draft for the owner's review, 2026-11-10. Nothing built. This is plan item 1 in `BACKLOG.md`, and it lands before the service worker (`2026-11-10-service-worker-design.md`).
 
 ## Why
 
 The data file is shared. Several volunteers open the same file, and today some of its settings live only in one person's browser. The result, seen 2026-11-06: another volunteer's Drive saves came out as timestamped files instead of `mike_working_file.json`, because the save style was a per-browser setting.
 
-Principle (Mike, 2026-11-06): **nothing "saved" is kept outside the current data file.** Defaults live in the file and in code (`Catalog.defaultConfig()`). A new file gets the defaults. An old file missing a key gets the default on open. **The browser never overrides the file.** Settings follow the file to every browser that opens it, and that is intended.
+Principle (burnclouds, 2026-11-06): **nothing "saved" is kept outside the current data file.** Defaults live in the file and in code (`Catalog.defaultConfig()`). A new file gets the defaults. An old file missing a key gets the default on open. **The browser never overrides the file.** Settings follow the file to every browser that opens it, and that is intended.
 
 ## What is stored today
 
@@ -39,7 +39,7 @@ Each lives in `config` with a default in `Catalog.defaultConfig()`:
 
 | Config key | Default | Notes |
 |---|---|---|
-| `config.saveStyleDrive` | `inplace` | `inplace` = keep one Drive file up to date; `dated` = a new dated Drive file per save. Mike's 11-06 decision: one file is the Drive default. |
+| `config.saveStyleDrive` | `inplace` | `inplace` = keep one Drive file up to date; `dated` = a new dated Drive file per save. the owner's 11-06 decision: one file is the Drive default. |
 | `config.saveStyleLocal` | `single` | `single` = one file, saved over where the browser allows; `dated` = a new file each time. Always offers "Save as…". |
 | `config.driveKeepName` | *(unset: keep the Drive file's name)* | Moved from the browser (decision 3). Written only when set. |
 | `config.clubTitle` | *(unset: derived)* | Only written when someone types a title. Otherwise derived from the season year ("AWANA Club 26-27"). |
@@ -116,7 +116,7 @@ Existing tests that will need updating: `drive-inplace-browser`, `update-autosav
 
 Manual, on a phone, against `playtest/` before production: open a file on one device, change the save style, open it on a second device, confirm the second device uses it.
 
-## Decisions (Mike, 2026-11-10)
+## Decisions (burnclouds, 2026-11-10)
 
 1. **Drive folders:** the file's `config.driveDirs` is the source. The browser's `awana-drive-dirs` copy is removed. Only if a folder cannot be reached does the app ask the user to choose it again; otherwise there is no prompt.
 2. **Carry-over:** nothing is copied from a browser into a file. Browser-only values are simply dropped.
@@ -125,7 +125,7 @@ Manual, on a phone, against `playtest/` before production: open a file on one de
 
 ## Plan of record
 
-1. Mike answers the open questions (or accepts the proposals).
+1. burnclouds answers the open questions (or accepts the proposals).
 2. Implement, with the tests above, in the usual version and commit steps.
-3. Deploy to `playtest/` and check on two phones, then production when Mike says.
+3. Deploy to `playtest/` and check on two phones, then production when burnclouds says.
 4. Then the service worker spec.

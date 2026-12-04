@@ -14,7 +14,7 @@
 - Use the Edit and Write tools to change files. Tests may run anything.
 - No real data, no real names; the new text uses none.
 - Tests run from `dev/app`: `node test/data-format-doc.test.js`.
-- Do not deploy; Mike says "deploy". Commit messages end with the two attribution lines given in the session.
+- Do not deploy; burnclouds says "deploy". Commit messages end with the two attribution lines given in the session.
 
 ## The claim, checked (2026-11-13, `season.js` 1.59.1)
 | Claim (BACKLOG R19) | Verdict |

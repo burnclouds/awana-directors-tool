@@ -17,7 +17,7 @@ const server = http.createServer((req, res) => { const f = path.join(app, decode
     await page.evaluate(r => App.showReport(r), report); await page.waitForTimeout(700);
     return page.evaluate(() => { const s = document.getElementById('pageStyle'); return s ? s.textContent : ''; });
   };
-  // N47 (Mike, 2026-11-19): only attendance sheets, progress reports and blank incident reports are hole-punched; everything else goes in a page protector and uses the whole page.
+  // N47 (burnclouds, 2026-11-19): only attendance sheets, progress reports and blank incident reports are hole-punched; everything else goes in a page protector and uses the whole page.
   await test('the pages that go in page protectors have no punch margin: emergency pages (by class and everyone by name), coaches color teams, volunteer list', async () => {
     for (const r of ['binderClass', 'binderAll', 'binderTeams', 'volunteers']) { const css = await marginFor(r); assert(!/0\.85in/.test(css), r + ' still leaves 0.85in: ' + css.slice(0, 160)); assert(/margin: 0\.5in\b/.test(css), r + ' is not the normal 0.5in margin: ' + css.slice(0, 160)); }
   });

@@ -1,4 +1,4 @@
-// N53 (Mike, 2026-11-20): the coaches color teams report (Color teams by group and color). Both groups use the same layout (the Sparks name column was wider than T&T's), each group fits one page (T&T flowed to a blank page),
+// N53 (burnclouds, 2026-11-20): the coaches color teams report (Color teams by group and color). Both groups use the same layout (the Sparks name column was wider than T&T's), each group fits one page (T&T flowed to a blank page),
 // the printed date is on the title line (right-justified), the column headers are gone (they are obvious), and the list follows the List order picker (first name or last name first). Invented test club only.
 // Usage: NODE_PATH=<dir with playwright> node test/coaches-teams-layout-browser.test.js
 const { open } = require('./lib/app-page'), assert = require('assert');

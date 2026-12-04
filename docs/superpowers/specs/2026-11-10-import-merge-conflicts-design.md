@@ -2,7 +2,7 @@
 
 Status: DECIDED (2026-11-10), not yet built. The answers are in "Decisions" below; the rest of the draft still describes the plan.
 
-## Decisions (Mike, 2026-11-10)
+## Decisions (burnclouds, 2026-11-10)
 
 1. **"Keep mine" exists.** Planning Center does not always win. A pending change of yours that Planning Center contradicts is shown in the decision section with a choice: Use Planning Center, or Keep mine.
 2. **Rename with mismatched birthdates defaults to unticked** (the child is added as a new person and the old record is marked inactive), as the draft proposed.
@@ -49,7 +49,7 @@ Conflict types that go in this section:
 | Inactive by you, back in PC | Marked inactive, export still lists them | Stays inactive (as now) |
 | Important field changed in PC while a pending change of yours exists on another field | You changed phone; PC changed room | Both apply: PC's room, your phone |
 
-The last row is new. Today it is not a conflict, because the superseded rule works per field. Keep it that way unless Mike decides otherwise; it is listed here so the screen can show that the two changes do not clash.
+The last row is new. Today it is not a conflict, because the superseded rule works per field. Keep it that way unless burnclouds decides otherwise; it is listed here so the screen can show that the two changes do not clash.
 
 Everything else stays in its current section, collapsed by default when it has no decision in it.
 
@@ -69,7 +69,7 @@ Everything else stays in its current section, collapsed by default when it has n
 5. Cancel leaves the data file byte-for-byte unchanged.
 6. Two changes to different fields of one child (one yours, one PC's) produce no decision row and both apply.
 
-## Open questions for Mike
+## Open questions for burnclouds
 
 1. Should "Keep mine" exist at all? If PC always wins, the pending change should just be shown in the decision section as dropped, with no choice.
 2. For a rename with mismatched birthdates, is the default right (not ticked, so the child is added as new and the old one is inactive)? That means a duplicate record for the same child if the rename was real.

@@ -5,7 +5,7 @@ Status: BUILT in dev 2026-11-12 (see BACKLOG item K). Not deployed. Updated 2026
 ## Goal
 Any element on any tab can be flagged as a reference for a note. The Debug, Statistics and Uniforms tabs get the same flags as everywhere else. The per-tab "Note" buttons added on 11-10 are replaced by this and removed with it.
 
-## Decisions (from Mike, 11-10)
+## Decisions (from burnclouds, 11-10)
 - The flag button sits in the **top bar**, on every tab.
 - Click it to enter **flag mode**. Click any element to flag it. Press Esc or the flag button again to leave flag mode.
 - Anything can be a reference. The label is the identifier (not screen position).

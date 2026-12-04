@@ -66,10 +66,10 @@ test('a club year that ends with gems still held drops them; they never carry ac
 
 test('an override counts as placed: it fills a slot in its book and is never dropped', () => {
   const s = S.blank('2026-27'); attend(s, 'k1', 6);                  // gem 1 earned, HG has room
-  s.blueOverrides = { k1: [{ book: 'HG', n: 2, date: day(2), note: 'Given by hand, Mike' }] };
+  s.blueOverrides = { k1: [{ book: 'HG', n: 2, date: day(2), note: 'Given by hand, burnclouds' }] };
   const p = S.blueWingPlan(s, 'k1', calRows(6));
   const ov = p.placed.filter(x => x.override);
-  assert.strictEqual(ov.length, 1); assert.strictEqual(ov[0].note, 'Given by hand, Mike');
+  assert.strictEqual(ov.length, 1); assert.strictEqual(ov[0].note, 'Given by hand, burnclouds');
   assert.deepStrictEqual(p.placed.filter(x => x.override).map(x => x.slot), [2], 'the grant keeps the slot it names (2)');
   assert.deepStrictEqual(p.placed.filter(x => !x.override).map(x => x.slot), [1], 'the earned gem takes the lowest free slot (1)');
 });

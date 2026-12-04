@@ -53,17 +53,17 @@ The 2026-11-21 screenshot references are filenames in the local, Git-ignored `ba
 
 ## W: waiting on a date or an answer
 
-- **Mike:** a path to the real data file so the names check can be run (or his word that it is not needed); whether the version history should keep being republished to the private artifact link; a phone look at the new Debug sections (Records that look wrong, Readable copy) and at the greyed-out Print button on a report with nothing to print.
+- **burnclouds:** a path to the real data file so the names check can be run (or his word that it is not needed); whether the version history should keep being republished to the private artifact link; a phone look at the new Debug sections (Records that look wrong, Readable copy) and at the greyed-out Print button on a report with nothing to print.
 - **Quarter-end:** recheck N68 pace thresholds at the quarter end (owner request, 2026-12-01). The thresholds were kept.
 
 ## Decided not to build / by design
 
 - **Planning Center Calendar integration.** Skip for now. Revisit only if verifying definite no-club dates becomes worth the integration work.
 
-- **N9 roadmap closed 2026-12-03 (Mike).** Built or dropped: points 1, 4, 5, 6 (no module split), 7, 8 (offline chip), 9, 10, 13; 12, 14 and 15 dropped. Parked: N9.8's protection of unsaved in-memory work when offline (R9, not built). Nothing else in N9 is open.
+- **N9 roadmap closed 2026-12-03 (burnclouds).** Built or dropped: points 1, 4, 5, 6 (no module split), 7, 8 (offline chip), 9, 10, 13; 12, 14 and 15 dropped. Parked: N9.8's protection of unsaved in-memory work when offline (R9, not built). Nothing else in N9 is open.
 
-- Taller attendance rows (Mike: not needed).
-- **B5. No Photos list prints the Medical Notes field as "Parent note": by design (Mike, 2026-11-14).** Whoever holds the list is cleared for the full PII/PHI set. Pinned by `backlog-open-items` B5-by-design so it is not "fixed" later.
+- Taller attendance rows (burnclouds: not needed).
+- **B5. No Photos list prints the Medical Notes field as "Parent note": by design (burnclouds, 2026-11-14).** Whoever holds the list is cleared for the full PII/PHI set. Pinned by `backlog-open-items` B5-by-design so it is not "fixed" later.
 
 Photo-to-progress agent and the patch import; sibling / household emergency contacts; fill-down; GitHub setup; friend placement and the Visitor tab; the combined Person/Progress view; color-team per-class rules and a separate mid-quarter move; a browser draft for crash safety (R9, covered by the unsaved-edits words and Save bar); splitting `app-season.js` (R14 part B); rewriting git history while there is no remote (rule, updated 2026-11-16: every push comes with the documentation for that release brought up to date (CHANGELOG entry, the How it works text in `dev/app/index.html`, `docs/DATA-FORMAT.md` for any data change, the README test list and this backlog), and `dev/tools/check-docs-for-names.js <real-data.json>` is run first. The public repo holds one snapshot (branch `public`, pushed as `main`); the private history on local `main` is never pushed).
 

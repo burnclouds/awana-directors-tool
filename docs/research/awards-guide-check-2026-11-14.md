@@ -1,6 +1,6 @@
 # An internet awards guide, checked against Awana's own pages (2026-11-14)
 
-Mike supplied a "Complete Guide to Awana Curriculum Awards (Cubbies through Citation)" found on the Internet. It is not authoritative, so its main claims were checked against awana.org and the Awana store (the 2019 catalog, the 2021 Sparks progression chart, the 2018 curriculum guides and store product pages; some of these are dated, and the current leader guide should have the last word). The guide itself is not kept in the repository.
+burnclouds supplied a "Complete Guide to Awana Curriculum Awards (Cubbies through Citation)" found on the Internet. It is not authoritative, so its main claims were checked against awana.org and the Awana store (the 2019 catalog, the 2021 Sparks progression chart, the 2018 curriculum guides and store product pages; some of these are dated, and the current leader guide should have the last word). The guide itself is not kept in the repository.
 
 ## The guide is wrong or unsupported
 

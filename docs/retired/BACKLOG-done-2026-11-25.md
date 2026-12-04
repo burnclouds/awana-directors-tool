@@ -1,6 +1,6 @@
 # Backlog items closed or answered 2026-11-25
 
-Moved from `BACKLOG.md` during the 2026-11-25 cleanup. Closed items are listed first. The answers Mike gave on 2026-11-20 were recorded in the Waiting section until now; they are kept here verbatim.
+Moved from `BACKLOG.md` during the 2026-11-25 cleanup. Closed items are listed first. The answers burnclouds gave on 2026-11-20 were recorded in the Waiting section until now; they are kept here verbatim.
 
 ## Closed
 
@@ -8,7 +8,7 @@ Moved from `BACKLOG.md` during the 2026-11-25 cleanup. Closed items are listed f
 
 ## Answers recorded 2026-11-20 (from the Waiting section)
 
-- **Mike (open from the 2026-11-20 list):** N62 (where the coloring sheet PDFs are and how a night's sheet is picked). Answered 2026-11-20: N50, N55/N61, N56 (all three), N57 (merge confirmed, blanks wanted), N59, N60.
+- **burnclouds (open from the 2026-11-20 list):** N62 (where the coloring sheet PDFs are and how a night's sheet is picked). Answered 2026-11-20: N50, N55/N61, N56 (all three), N57 (merge confirmed, blanks wanted), N59, N60.
 
 ## State block replaced
 

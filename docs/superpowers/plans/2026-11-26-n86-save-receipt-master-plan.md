@@ -258,7 +258,7 @@ Repeat steps 3 to 5 with an invented unreadable file and with a Readable copy (b
 - Phone: the receipt layout; the check from the phone's Downloads.
 - Playtest: save, and see that the original file's modified time is unchanged.
 
-Full sweep only before a commit, and only after Mike confirms (AGENTS.md).
+Full sweep only before a commit, and only after burnclouds confirms (AGENTS.md).
 
 ---
 
@@ -274,9 +274,9 @@ Files expected to change: `dev/app/save-receipt.js` (new), `app.js`, `app-season
 
 ---
 
-## 10. Decisions for Mike
+## 10. Decisions for burnclouds
 
-- **D1 [Mike]: what a failed check does.** Recommended: it only reports, and offers **Download again**. It never puts edits back to unsaved, because `markSaved` has already dropped them and rebuilding them would be a riskier change to save state. The alternative is to treat a download as unsaved until a check matches. That is safer in principle, but it would show "unsaved" after every phone download that the leader never checks, and it changes the R12 Save bar.
-- **D2 [Mike]: how long the receipt stays.** Recommended: download receipts stay until closed or checked, confirmed ones fold into the (i) after 60 s, and there is no receipt for automatic saves. The alternative is the same timeout for all.
-- D3 [Mike], minor: confirm that the receipt shows no file name. Recommended: no name, because a leader-chosen name could contain a family name.
-- D4 [Mike], minor: the "Download now" copy while Drive is on currently marks the Drive edits saved (`app-season.js:361-363`). N86 only says so on the receipt. Should it become a separate backlog item?
+- **D1 [burnclouds]: what a failed check does.** Recommended: it only reports, and offers **Download again**. It never puts edits back to unsaved, because `markSaved` has already dropped them and rebuilding them would be a riskier change to save state. The alternative is to treat a download as unsaved until a check matches. That is safer in principle, but it would show "unsaved" after every phone download that the leader never checks, and it changes the R12 Save bar.
+- **D2 [burnclouds]: how long the receipt stays.** Recommended: download receipts stay until closed or checked, confirmed ones fold into the (i) after 60 s, and there is no receipt for automatic saves. The alternative is the same timeout for all.
+- D3 [burnclouds], minor: confirm that the receipt shows no file name. Recommended: no name, because a leader-chosen name could contain a family name.
+- D4 [burnclouds], minor: the "Download now" copy while Drive is on currently marks the Drive edits saved (`app-season.js:361-363`). N86 only says so on the receipt. Should it become a separate backlog item?

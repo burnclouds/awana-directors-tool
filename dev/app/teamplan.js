@@ -86,7 +86,7 @@
   // them), up to today. Under MIN_NIGHTS counted nights there is too little to go on, so the group average stands in (and the Why panel says so).
   // A child who never came has no first night to count from and is treated the same way. Where nobody has enough nights, everyone counts as 1.
   const MIN_NIGHTS = 3;
-  // HOW HISTORY BLENDS IN (Mike, 2026-11-13: expected attendance must not put all the regulars on one team). Two rates exist for a child:
+  // HOW HISTORY BLENDS IN (burnclouds, 2026-11-13: expected attendance must not put all the regulars on one team). Two rates exist for a child:
   //   this season's rate = nights present / nights counted, from their first attended night (Season.turnoutCounts), and
   //   the history rate   = nights present / nights counted over every earlier year kept in season.pastTurnout (all years pooled, so a long record outweighs a short one), used only when those years hold at least MIN_NIGHTS nights.
   // With n nights counted this season and FULL = the "blend nights" knob (default 20, config.teamPlan.blendNights):
@@ -198,7 +198,7 @@
   }
 
   // ---------- priorities ----------
-  // Never repeat a color, a friend placement and even team sizes are built into the solver and always come first. Mike orders and switches
+  // Never repeat a color, a friend placement and even team sizes are built into the solver and always come first. burnclouds orders and switches
   // the other three (keep teammates apart, even expected turnout, spread each grade); the first of them in his order weighs most.
   const PRIORITIES = [
     { id: 'norepeat', label: 'Never repeat a color in the year', fixed: true },
@@ -208,7 +208,7 @@
     { id: 'turnout', label: 'Even expected turnout (from past attendance)' },
     { id: 'grade', label: 'Spread each grade across the teams' }];
   const TUNABLE = PRIORITIES.filter(x => !x.fixed).map(x => x.id), W_BY_RANK = [0.3, 0.2, 0.05], STAB = 1;
-  // order: all six ids, the three fixed ones first then the tunable ones in Mike's order; off: only a tunable id can be switched off.
+  // order: all six ids, the three fixed ones first then the tunable ones in the owner's order; off: only a tunable id can be switched off.
   // Stored (config.teamPlan.prio) are only the tunable order and the off list, and only when they differ from the defaults.
   const uniq = (list, allowed) => (Array.isArray(list) ? list : []).filter((id, i, a) => allowed.includes(id) && a.indexOf(id) === i);
   function priorities(season) {

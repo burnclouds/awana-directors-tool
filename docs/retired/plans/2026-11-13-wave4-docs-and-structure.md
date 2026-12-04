@@ -14,11 +14,11 @@
 
 ## Global Constraints
 - Use the Edit and Write tools to change files. Tests may run anything.
-- Never open a real data file; no real name in any document. After editing documents by hand, Mike runs `node dev/tools/check-docs-for-names.js <real data file kept outside the repo>` (BACKLOG R5 rule).
+- Never open a real data file; no real name in any document. After editing documents by hand, burnclouds runs `node dev/tools/check-docs-for-names.js <real data file kept outside the repo>` (BACKLOG R5 rule).
 - Tests run from `dev/app`; browser tests need `NODE_PATH=/tmp/claude-1000/shim/node_modules`; the sweep is `NODE_PATH=/tmp/claude-1000/shim/node_modules sh dev/tools/run-tests.sh`.
 - Every changed `.js` or `.html` file bumps its own version line, **including a comment-only change** (`make-deploy.sh` compares the files). `app-version`/`app-build` are bumped once per release.
 - The manual's "Which option when" part of `index.html` (between `guide:start` and `guide:end`) is generated: edit `info.js`, then run `node dev/tools/sync-guide.js`; `test/info.test.js` fails when they differ.
-- Do not deploy; Mike says "deploy". Commit messages end with the two attribution lines given in the session.
+- Do not deploy; burnclouds says "deploy". Commit messages end with the two attribution lines given in the session.
 
 ## What the review got right and wrong (checked 2026-11-13)
 | Claim | Verdict |
@@ -36,7 +36,7 @@
 | Found while planning (not in the review) | `docs/DATA-FORMAT.md` section 12 says the packed `pc` length is not checked (it is, `validate.js:65`); section 2.5 does not say that unknown keys inside `roster` are dropped; 7.5 lists the uniform pair as a tick-day pair (it is not). Wave 2 rewrites all three (its Tasks 3, 11 and 7); if Wave 4 Part A ships first, fix them here. |
 
 ## Review Focus
-1. **A document edit puts a real name back.** Owner: Task 1's last step (the name check, by Mike).
+1. **A document edit puts a real name back.** Owner: Task 1's last step (the name check, by burnclouds).
 2. **The split changes the order things run at page load** (listeners attached in a different order, a function used before its file has loaded). Owner: Task 5's load-order test and the whole browser sweep.
 3. **A test or another file reaches into something the split renames.** Owner: Task 4's inventory, before any code moves.
 4. **A phone holds old scripts and a new page during the release that adds files.** Fixed by Wave 1 (R2); Task 6 re-runs `service-worker-browser.test.js` with the new file list.
@@ -73,7 +73,7 @@
 - [ ] **Step 5: BACKLOG.** Header line: the current release and date. In "Known baseline failures" strike the `versions.test.js` line (it passes) with the date. Do not touch any entry that describes people.
 - [ ] **Step 6: Run** `node test/readme-tests-listed.test.js && node test/info.test.js && node test/versions.test.js && node test/doc-examples.test.js && node test/check-docs-for-names.test.js`, and the browser files that read these texts: `fresh-start-browser`, `info-browser`, `todo-book-medical-browser`. Expected: PASS.
 - [ ] **Step 7: Commit.** Bump `todo.js`, `index.html` (its own version line), `info.js` if touched.
-- [ ] **Step 8 (Mike, by hand):** `node dev/tools/check-docs-for-names.js <real data file>`. Expected: exit 0.
+- [ ] **Step 8 (burnclouds, by hand):** `node dev/tools/check-docs-for-names.js <real data file>`. Expected: exit 0.
 
 ### Task 2: The `season.js` header points at the spec (R19)
 
@@ -107,7 +107,7 @@ Bump `app-version`/`app-build`, run the sweep, `sh make-deploy.sh` clean, CHANGE
 
 ## Part C: save, undo and History out of `app-season.js` (R14, second half)
 
-**Gate:** start only when Wave 2 (all three releases) is deployed and Mike has said to go ahead (roadmap decision 4). Line numbers below are from 2026-11-13 and **will have moved**; Task 4 finds them again.
+**Gate:** start only when Wave 2 (all three releases) is deployed and burnclouds has said to go ahead (roadmap decision 4). Line numbers below are from 2026-11-13 and **will have moved**; Task 4 finds them again.
 
 **Target shape.**
 - `app-save.js` (loads right after `app.js`, before `app-season.js`): what is now `app-season.js` lines 16 to 253 ("data file state", "drafts", `touchSeason`, undo and redo, the status line and nudge, `markEdit`/`markSaved`, the date-fix dialog, `App.openSeason`, `openParsed`, `App.saveNow`, `App.snapshotJson`, `App.draftPending`) plus the year rollover handler near `:384` and everything Wave 2 added beside them (`App.editSeq`, `App.pendingDiff`).
@@ -132,7 +132,7 @@ Bump `app-version`/`app-build`, run the sweep, `sh make-deploy.sh` clean, CHANGE
 - [ ] **Step 2: List outside users.** `grep -n "App\.\(season\|dirty\|changed\|rebase\|saveNow\|openSeason\|mergeIn\|commitScope\|resolveDraft\|snapshotJson\|draftPending\|canUndo\)" dev/app/*.js dev/app/test/*.js | wc -l` and the same per name; record the counts (they must be the same after the split).
 - [ ] **Step 3: Write and run `app-surface.test.js`.** Expected: PASS (it records today's surface).
 - [ ] **Step 4: Baseline.** Run the sweep and save its summary lines in the note. Expected: no failures.
-- [ ] **Step 5: Commit** the note and the test. **Stop and show Mike the seam list if it has more than 15 names**: that means the parts are more tangled than this plan assumes, and the split should be narrowed to History only (Task 5b alone).
+- [ ] **Step 5: Commit** the note and the test. **Stop and show burnclouds the seam list if it has more than 15 names**: that means the parts are more tangled than this plan assumes, and the split should be narrowed to History only (Task 5b alone).
 
 ### Task 5: Move save and undo to `app-save.js`
 
@@ -168,9 +168,9 @@ Bump `app-version`/`app-build`, run the sweep, `sh make-deploy.sh` clean, CHANGE
 - [ ] **Step 3:** `sh make-deploy.sh` runs clean; check `deploy/app/sw.js` lists `app-save.js` and `app-history.js`.
 - [ ] **Step 4:** CHANGELOG ("no behavior change: save, undo and History moved to their own files"), README file list, BACKLOG R14 done.
 - [ ] **Step 5: Commit** and report line counts before and after.
-- [ ] **Step 6 (Mike, by hand, before saying "deploy"):** one club night's worth on the TEST club in a real browser: open, take attendance, undo and redo, hold and apply a draft on Roster, save, restore a version from History, start a new season. Then update a phone that has the previous release open and confirm the update bar brings it to the new one.
+- [ ] **Step 6 (burnclouds, by hand, before saying "deploy"):** one club night's worth on the TEST club in a real browser: open, take attendance, undo and redo, hold and apply a draft on Roster, save, restore a version from History, start a new season. Then update a phone that has the previous release open and confirm the update bar brings it to the new one.
 
 ## Self-review
-- **Spec coverage:** R13 Task 1 (each sub-claim checked in the table; the README version claim needs no work); R19 Task 2; R14 dead code Task 3; R14 split Tasks 4 to 6 (gated on Wave 2 and on Mike); R9 skipped, stated at the top.
+- **Spec coverage:** R13 Task 1 (each sub-claim checked in the table; the README version claim needs no work); R19 Task 2; R14 dead code Task 3; R14 split Tasks 4 to 6 (gated on Wave 2 and on burnclouds); R9 skipped, stated at the top.
 - **Names:** `App.file` and its members, `App.holdAttendance`, `onSaved` are defined in "The seam" and used in Tasks 5 and 5b; `app-surface.test.js` (Task 4) is updated in Task 5.
 - **Known limit:** Part C's line ranges and seam list are from today's file. Wave 2 changes that file, so Task 4 re-derives both; if its list differs from "The seam", the note wins and this plan is amended before Task 5.

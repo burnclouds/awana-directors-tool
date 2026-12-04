@@ -8,15 +8,15 @@
 
 **Tech Stack:** Vanilla JS IIFE modules on `App`, Playwright browser tests (`NODE_PATH=/tmp/claude-1000/shim/node_modules node test/<name>.test.js` from `dev/app`), node unit tests, `make-deploy.sh`.
 
-**Spec:** BACKLOG.md "Little flag buttons: show only when flagged (added 2026-11-12, Mike)" and the Design section below; `docs/superpowers/specs/2026-11-10-flag-anything-design.md` for the flag model.
+**Spec:** BACKLOG.md "Little flag buttons: show only when flagged (added 2026-11-12, burnclouds)" and the Design section below; `docs/superpowers/specs/2026-11-10-flag-anything-design.md` for the flag model.
 
-## Design (decisions this plan makes; the first four are Mike's words)
+## Design (decisions this plan makes; the first four are the owner's words)
 
 1. The little flag does not appear generally.
 2. A flagged element shows a yellow flag (`#e0a030`, the colour the `.on` flag and `.pcell.flagged` outline already use).
 3. Clicking a yellow flag opens a popup with the note: editable, with the flag clearable.
 4. New flags are made with Flag anything; the little button is no longer how a flag is started.
-5. **Mike's decision (2026-11-12): a flag or note is created only two ways: the top-bar Flag button (flag mode) and the generic "Add a note" box on the To do tab.** The labelled "Flag this sheet" (Progress), "Note" (Attendance, Color teams) buttons and every other add-a-flag control are removed; the add-a-flag dialogs (`flagDialog`, `placeDialog`) go with them. Flags already in a file at the `sheet`, `child`, `attend` and `team` levels still exist, so each is drawn as a yellow flag (same popup) in the place its old button stood: the sheet's `flagrow`, `#attFlagWrap`, the Color teams header. Nothing is drawn there when there is no flag. The release is **1.51.04**.
+5. **the owner's decision (2026-11-12): a flag or note is created only two ways: the top-bar Flag button (flag mode) and the generic "Add a note" box on the To do tab.** The labelled "Flag this sheet" (Progress), "Note" (Attendance, Color teams) buttons and every other add-a-flag control are removed; the add-a-flag dialogs (`flagDialog`, `placeDialog`) go with them. Flags already in a file at the `sheet`, `child`, `attend` and `team` levels still exist, so each is drawn as a yellow flag (same popup) in the place its old button stood: the sheet's `flagrow`, `#attFlagWrap`, the Color teams header. Nothing is drawn there when there is no flag. The release is **1.51.04**.
 6. Several flags on one place: the popup lists each with its own textarea, Save and Clear.
 7. Saving an empty note is refused with the existing message ("Write a note for the flag."); clearing is the way to remove one.
 8. The popup follows `app-info.js`: a fixed `.infobox`-style box appended to `body`, clamped inside the window, closed by x, Esc, a click elsewhere, a tab change or a redraw, one at a time. It never prints.
@@ -110,7 +110,7 @@
 
 - [ ] **Step 1: Edit the files above**; keep the manual and (i) wording in the style of the neighbouring flag text.
 - [ ] **Step 2: Run the guide/manual tests and the full sweep** `for f in test/*.test.js; do timeout 150 node $f >/dev/null 2>&1 || echo "FAIL $f"; done` from `dev/app` — Expected: only the six file-argument tests (`anonymized-data`, `browser`, `import-test-file`, `migrate-db`, `reports-season`, `roster`) listed.
-- [ ] **Step 3: Commit** `git commit -am "1.51.04: manual, notes and release notes for flag markers"`; deploy only when Mike says "deploy" with a version.
+- [ ] **Step 3: Commit** `git commit -am "1.51.04: manual, notes and release notes for flag markers"`; deploy only when burnclouds says "deploy" with a version.
 
 ---
 
@@ -122,7 +122,7 @@
 - **Review Focus:** each of the eight lines has a named test: removed block / spot-not-found (T3), two flags and last-flag clearing (T2), window edge (T1), unsaved edit (T1), overlay after scroll/resize/redraw (T3), print (T3), markup as text (T1).
 - **Proportion:** the plan is about the size of the spec it implements; code is described by signatures and assertions.
 
-## Decisions (Mike, 2026-11-12)
+## Decisions (burnclouds, 2026-11-12)
 
 1. Flags and notes are created only with the top-bar Flag button and the To do "Add note" box; no "Flag this sheet" or other buttons.
 2. The release is 1.51.04.

@@ -1,7 +1,7 @@
 (this.AwanaVersions = this.AwanaVersions || {})['datamerge.js'] = '1.1.11';
 // Merging another leader's data file into the one that is open (BACKLOG item J). Nothing here touches the screen or the open file: plan() works out what a merge would do,
 // summary() lists it as a categorized diff, and finish() builds the merged season once the leader has decided the real conflicts.
-// Rules (Mike, 2026-11-12):
+// Rules (burnclouds, 2026-11-12):
 //   - The open file is "mine", the file being merged in is "other". Both carry their History, so the newest entry they share gives a real common starting point (the base).
 //     Files that never met use an empty base.
 //   - A value only one side changed is taken. The same value on both sides is "agreed". Dates, marks and scores over a blank merge without a question (two leaders, two classes, one night).

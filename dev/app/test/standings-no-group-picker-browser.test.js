@@ -1,4 +1,4 @@
-// N54 (Mike, 2026-11-20): Game standings has no Group picker. Standings exist only for Sparks and T&T, so the report prints both (one page each) and Choose pages picks between them; a group chosen on another report
+// N54 (burnclouds, 2026-11-20): Game standings has no Group picker. Standings exist only for Sparks and T&T, so the report prints both (one page each) and Choose pages picks between them; a group chosen on another report
 // (Cubbies, Puggles) no longer leaks into it. Invented test club only. Usage: NODE_PATH=<dir with playwright> node test/standings-no-group-picker-browser.test.js
 const { open } = require('./lib/app-page'), assert = require('assert');
 (async () => {

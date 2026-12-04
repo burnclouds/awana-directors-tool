@@ -8,15 +8,15 @@
 
 **Tech Stack:** Vanilla JS (no bundler), Node 24 for unit tests, Playwright 1.64 (Chromium) for browser tests, POSIX `sh`. No new dependencies.
 
-**Spec:** `docs/DATA-FORMAT.md` (the data-file spec; section 15 lists the gaps), `dev/REVIEW-2026-11-12-whole-project.md`, BACKLOG "Review 2026-11-12" (R7, R10, R11, R16 to R21), the roadmap `2026-11-12-review-fixes-roadmap.md`, and for R17 Mike's requirement of 2026-11-13: **record any information that comes from the Planning Center outputs, even if the app does not use it.**
+**Spec:** `docs/DATA-FORMAT.md` (the data-file spec; section 15 lists the gaps), `dev/REVIEW-2026-11-12-whole-project.md`, BACKLOG "Review 2026-11-12" (R7, R10, R11, R16 to R21), the roadmap `2026-11-12-review-fixes-roadmap.md`, and for R17 the owner's requirement of 2026-11-13: **record any information that comes from the Planning Center outputs, even if the app does not use it.**
 
 ## Global Constraints
 - Use the Edit and Write tools to change files; scripted rewrites (`sed -i`, inline `node -e` that writes files) are blocked. Tests may run anything.
-- Never open, read, list or print a real data file (`archive/`, `~/Downloads`, `~/Nextcloud`, `dev/*.json`, `dev/*.csv`, `reports/`, `research_notes/`). Tests use `dev/test-data` and invented ids (`7000001_Test_Kid`). Tools that Mike runs on a real file print counts and kinds only, never a name, an id or a value.
+- Never open, read, list or print a real data file (`archive/`, `~/Downloads`, `~/Nextcloud`, `dev/*.json`, `dev/*.csv`, `reports/`, `research_notes/`). Tests use `dev/test-data` and invented ids (`7000001_Test_Kid`). Tools that burnclouds runs on a real file print counts and kinds only, never a name, an id or a value.
 - Tests run from `dev/app`: `node test/<name>.test.js`; browser tests need `NODE_PATH=/tmp/claude-1000/shim/node_modules`. The sweep is `NODE_PATH=/tmp/claude-1000/shim/node_modules sh dev/tools/run-tests.sh` from the repo root.
 - Each changed `.js` or `.html` file gets its own version line bumped in the task that changes it (`make-deploy.sh` refuses otherwise). `app-version` and `app-build` in `index.html` are bumped once per release, in that release's wrap-up task. `style.css` has no version line.
 - A change to the data file: `docs/DATA-FORMAT.md` and `test/data-format-doc.test.js` change in the same task; a new top-level section goes in `Season.SECTIONS`, `AREA`, `describe`, `categoryOf` and the anonymizer's `HANDLED`; `dev/tools/make-test-data.js` must handle any new field and stop (exit 1, nothing written) on one it does not know; CHANGELOG gets its own line; older files must still open.
-- Project rule: do not deploy. Each release ends at a committed, swept dev tree; Mike says "deploy".
+- Project rule: do not deploy. Each release ends at a committed, swept dev tree; burnclouds says "deploy".
 - Commit messages end with the two attribution lines given in the session.
 
 ## What the review got right and wrong (checked against the code on 2026-11-13)
@@ -28,12 +28,12 @@
 | R20 | Not reproduced here (no real file); three causes are provable from the code | See Task 4. |
 | R21 | Holds, two places | `reports-season.js:48` (`blockRow`) prints `progress` dates on the paper Achievement Record without `isSignNoDate`; `pace.js:29` (`signoffs`) counts a no-date mark's day as a sign-off day. `given` and `received` readers all go through the "shown" functions. The uniform pair in spec 7.5 is **not** a tick-day pair (nothing writes a date when the box is ticked), so `reports.js:155` is right and the spec row is misleading. |
 | R7 | Holds (by trace) | `app-drive.js:137` advances `c.rev`; in the "you changed something while it was saving" branch (`:151`) neither `c.base` nor the open season gets the merged content; the next save sees `head === c.rev` and uploads without merging. |
-| R11 | Holds (by trace); one part is deliberate | `App.download` (`app.js:68`) alerts and downloads on any Drive failure, including an automatic save. `saveNow` (`app-season.js:237`) calls `markSaved()` before the Drive promise settles. A cancelled merge downloads a copy on purpose (pinned by `drive-inplace-browser.test.js`, "cancelling the merge writes nothing to Drive"). Whether a browser blocks the token pop-up cannot be shown in a test: Mike checks by hand. |
+| R11 | Holds (by trace); one part is deliberate | `App.download` (`app.js:68`) alerts and downloads on any Drive failure, including an automatic save. `saveNow` (`app-season.js:237`) calls `markSaved()` before the Drive promise settles. A cancelled merge downloads a copy on purpose (pinned by `drive-inplace-browser.test.js`, "cancelling the merge writes nothing to Drive"). Whether a browser blocks the token pop-up cannot be shown in a test: burnclouds checks by hand. |
 | R10 | Holds | `importPc` (`app.js:175`) never compares dates; `App.loadData` (`app.js:1116`) re-applies an export opened earlier in the session to any file opened later, also without a date check. |
 
 ## Review Focus
 Failure modes no single task's test covers; each line names the task that owns a test for it.
-1. **A real file that is fine today fails the new file check.** The stricter checks are written from the spec, not from a real file. Owner: Task 3 step 6 (Mike runs the count-only checker on his file before 2a is released).
+1. **A real file that is fine today fails the new file check.** The stricter checks are written from the spec, not from a real file. Owner: Task 3 step 6 (burnclouds runs the count-only checker on his file before 2a is released).
 2. **A copy of the app that has not updated meets a version 6 file.** It must refuse to open it and must never overwrite it on Drive. Owner: Task 14 (test with a pre-2c build's `Season.VERSION`).
 3. **The anonymizer copies a new roster key verbatim.** Today `make-test-data.js` deep-copies `roster` and only rewrites `people`. Owner: Task 12, which lands **before** any task that writes `pcExport`.
 4. **Importing the same export twice makes the file "unsaved" or grows History.** Owner: Task 15 (the content hash).
@@ -55,7 +55,7 @@ Failure modes no single task's test covers; each line names the task that owns a
 | `dev/app/app-season.js` | modify | `syncData` keeps roster keys it does not own; `saveNow` marks saved only on success; `App.editSeq`. |
 | `dev/app/drive.js`, `dev/app/app-drive.js` | modify | No token request without a click for automatic saves; re-merge after a save that was edited over; simplified folder readers. |
 | `dev/tools/make-test-data.js` | modify | Fail closed on unknown roster keys and unknown columns; anonymize `pcExport`. |
-| `dev/tools/check-file.js`, `dev/tools/replay-report.js` | create | Count-only tools Mike runs on a real file. |
+| `dev/tools/check-file.js`, `dev/tools/replay-report.js` | create | Count-only tools burnclouds runs on a real file. |
 | `docs/DATA-FORMAT.md`, `dev/app/test/data-format-doc.test.js` | modify | Kept in step with every format change. |
 | Tests | create/modify | Named in each task. |
 
@@ -146,7 +146,7 @@ Run. Expected: FAIL.
 - [ ] **Step 3: `x_noteam:Qn`.** It is written by `Model.setTeamChoice` (`model.js:462`) and is in neither the spec nor the anonymizer's explicit list. Add the row to the spec's 5.2 table (`x_noteam:Q1..Q4`, `'1'` = left without a color on purpose) and `x_noteam:` to the pass-through regex in `anonV` (`make-test-data.js:227`). Add to `data-format-doc.test.js`'s owned-column test: `` doc.includes('`x_noteam:Q1') ``.
 - [ ] **Step 4: Run** `node test/validate.test.js && node test/season-sections.test.js && node test/check-file.test.js && node test/data-format-doc.test.js`. Expected: PASS.
 - [ ] **Step 5: Commit.**
-- [ ] **Step 6 (Mike, by hand, before 2a is released):** `node dev/tools/check-file.js <his current data file>`. Expected: no `error` lines. Any `error` line is reported back as `check` and count only; the check is then loosened to `warn` or the file is repaired, Mike decides which.
+- [ ] **Step 6 (burnclouds, by hand, before 2a is released):** `node dev/tools/check-file.js <his current data file>`. Expected: no `error` lines. Any `error` line is reported back as `check` and count only; the check is then loosened to `warn` or the file is repaired, burnclouds decides which.
 
 ### Task 4: The History replay warning: find the causes (R20, investigation)
 
@@ -165,7 +165,7 @@ Why these candidates: the replay (`validate.js:158`) rebuilds the file from Hist
 - [ ] **Step 3: Cause B, upgrades on open.** `fromJson` (`season.js:125-155`) rewrites data (`upgradeTnt`, `upgradeSparksJewels`, `upgradeStartZone`, the Review Emblem rename, `addStandardBooks`, `upgradeCubbies`, `upgradeSettings`) and only `renameBooks` also rewrites History. Test `a file saved before the Start Zone change opens with a History that still adds up`: build a season whose T&T template has `SZ1`/`SZ2` blocks and a logged `progress[id].common['SZ1.1']`; `toJson`, validate; assert no replay warning. Same shape for `a plain "Red Jewel 1" given before jewels carried the book code`. Expected: FAIL.
 - [ ] **Step 4: Cause C, tidying on open.** `setSeason` (`app-season.js:26`) runs `loadData` then `rebase()`: the roster is rebuilt by `Model.toRoster(Model.fromRoster(roster))`, the calendar re-sorted, and an export opened earlier in the session re-applied (`app.js:1116`), none of it logged. Test `opening a file and syncing changes nothing`: for the TEST file, `Season.diff(Season.snapshot(s), Object.assign({}, s, { roster: Model.toRoster(Model.fromRoster(s.roster)), calendar: Calendar.sort(s.calendar.map(r => Object.assign({}, r))) }))` is `[]`. Second test: the same with `v.x_ClubberID` present on one person and a History entry that added that person whole; assert no replay warning after the round trip. Expected: the second FAILS; record whether the first does.
 - [ ] **Step 5: Write the findings note** (`2026-11-13-r20-replay-findings.md`): for each cause, the test name, whether it failed, and the path shapes it produces. Invented ids only.
-- [ ] **Step 6 (Mike, by hand):** `node dev/tools/replay-report.js <his data file>`; he pastes the output (shapes and counts only). Compare with the note. **If a shape is not explained by causes A to C, stop and add a cause and its failing test before Task 5.**
+- [ ] **Step 6 (burnclouds, by hand):** `node dev/tools/replay-report.js <his data file>`; he pastes the output (shapes and counts only). Compare with the note. **If a shape is not explained by causes A to C, stop and add a cause and its failing test before Task 5.**
 - [ ] **Step 7: Commit** the tool, the two tests (the cause tests are expected to fail until Task 5: name the file `replay-causes.test.js` and list it in the commit message as "red until Task 5"; do not run the sweep between Tasks 4 and 5).
 
 ### Task 5: The History replay warning: make it true again (R20, fixes)
@@ -230,7 +230,7 @@ Why these candidates: the replay (`validate.js:158`) rebuilds the file from Hist
 - [ ] **Step 2:** `NODE_PATH=/tmp/claude-1000/shim/node_modules sh dev/tools/run-tests.sh`. Expected: no failures.
 - [ ] **Step 3:** `sh make-deploy.sh` runs clean (no STOP). Do not rsync to production.
 - [ ] **Step 4:** CHANGELOG ("Next release"), README (new tests and the two tools), BACKLOG (R16, R18, R20, R21 "done in dev").
-- [ ] **Step 5: Commit** and report, including what Mike still has to run by hand (Task 3 step 6, Task 4 step 6).
+- [ ] **Step 5: Commit** and report, including what burnclouds still has to run by hand (Task 3 step 6, Task 4 step 6).
 
 ---
 
@@ -261,7 +261,7 @@ No format change. Independent of 2a except that Task 10 edits `importPc`, which 
 - [ ] **Step 2: Implement** as in Interfaces. `runAuto` sets the waiting text when `saveNow` resolves `false` and `App.driveSave.active()`; it keeps trying on its timer (each try is silent).
 - [ ] **Step 3: Run** `node test/drive.test.js`, then `drive-inplace-browser`, `drive-browser`, `update-autosave-browser`, `save-dot-browser`, `save-style-browser`. Expected: PASS.
 - [ ] **Step 4: Commit.** Bump the five files.
-- [ ] **Step 5 (Mike, by hand, real Google account):** leave a Drive file open with auto-save on for 70 minutes, make an edit, wait for the next automatic save. Expected: no pop-up, no alert, no download; the waiting line shows; pressing Save signs in and saves. This is the only way to see what a real browser does with the token request.
+- [ ] **Step 5 (burnclouds, by hand, real Google account):** leave a Drive file open with auto-save on for 70 minutes, make an edit, wait for the next automatic save. Expected: no pop-up, no alert, no download; the waiting line shows; pressing Save signs in and saves. This is the only way to see what a real browser does with the token request.
 
 ### Task 9: A Drive save that was edited over merges again before the next upload (R7)
 
@@ -306,7 +306,7 @@ Same five steps as Task 7b (expected `1.51.08`). BACKLOG: R7, R10, R11 "done in 
 
 # Release 2c: everything Planning Center gives us is kept (R17)
 
-**R17 has changed.** The old item was "unknown top-level keys vanish on open". Mike's requirement (2026-11-13) is wider: every column and value of a Planning Center export, including columns the app has never heard of, columns added later, and extra, blank or odd rows, is kept in the data file, survives open, edit, save, merge, History and undo, a second import and a Drive round trip, and is shown or counted somewhere.
+**R17 has changed.** The old item was "unknown top-level keys vanish on open". the owner's requirement (2026-11-13) is wider: every column and value of a Planning Center export, including columns the app has never heard of, columns added later, and extra, blank or odd rows, is kept in the data file, survives open, edit, save, merge, History and undo, a second import and a Drive round trip, and is shown or counted somewhere.
 
 ## What is kept and what is lost today (from the code)
 **Kept already:** every column of the export becomes a name in `roster.pcCols`, and every non-blank value is stored with its person (`applyPlan` copies all of `plan.pcCols`; `toRoster` writes them; `packRoster` is lossless). Columns the app does not use show on the Roster's All fields. Money columns are kept and hidden.
@@ -357,7 +357,7 @@ roster.pcExport = {
 **History, undo.** `roster` is a tracked section, so `pcExport` is diffed, logged, undone and restored with no new code. Its lists (`header`, `names`, `ids`, `loose`) are logged whole when they change; `ids` is sorted so a routine refresh with the same people logs none of it.
 
 **Merge.** The Planning Center block (`roster.pcCols`, `pcAsOf`, `pcSource`, `pcExport`, and `pc` of every person both files have) moves as one unit and is never mixed:
-- File > Merge a data file (Mike's rule of 2026-11-12: the import owns these fields): this file's block stays whole. When the other file's is newer, one Review row says so and names its date.
+- File > Merge a data file (the owner's rule of 2026-11-12: the import owns these fields): this file's block stays whole. When the other file's is newer, one Review row says so and names its date.
 - A Drive save: when only one side imported since the base, that side's block is carried whole. When both imported different exports, the newer (`pcAsOf`, then `pcExport.at`) wins whole, with one Review row.
 
 **Privacy.** Keeping more means the file holds more about children and families:
@@ -368,7 +368,7 @@ roster.pcExport = {
 
 **Size.** For the 144-person TEST club: `header` and `names` about 1.6 KB each, `ids` about 3.5 KB, `loose` about 0.45 KB a row; about 7 KB on a 155 KB file. History per weekly import: under 1 KB plus the changed fields; `ids` (3.5 KB, twice) only when someone joins or leaves. Task 15 pins "under 15 KB added by the first capture".
 
-## Open questions for Mike (answer before Task 13)
+## Open questions for burnclouds (answer before Task 13)
 1. **Version 6.** Yes to bumping the format, so that a phone still on the old app is told to update instead of quietly deleting the capture? (Recommended. Cost: every leader updates once; the update bar does it.)
 2. **Rows that belong to nobody.** Keep the whole row of a registration you chose not to add (recommended, it is what "record everything" says), or keep only a count? Keeping them means the file holds details of families who are not in the club.
 3. **"Anything else Planning Center produces."** Which other files do you get from it (a People list, check-ins, payments, a PDF)? Today only the registrations export is read. If there are others, Task 18 keeps each one whole as a named table; say which, and whether one of them has First Name and Last Name columns (the app would take it for the roster).
@@ -414,7 +414,7 @@ This task lands **before** anything writes `pcExport`.
 - [ ] **Step 2: Implement.** Read the raw roster keys from `rawData` (as the top-level check does).
 - [ ] **Step 3: Run** `node test/anonymizer-atomic.test.js && node test/fake-data.test.js && node test/no-args.test.js`. Expected: PASS.
 - [ ] **Step 4:** `ANONYMIZATION.md`: the column table and the "unknown column is emptied" rule. **Commit.**
-- [ ] **Step 5 (Mike, by hand, after 2c):** regenerate the TEST data from a real file with `anonymized-data.test.js`'s real-file arguments; confirm the leak check passes.
+- [ ] **Step 5 (burnclouds, by hand, after 2c):** regenerate the TEST data from a real file with `anonymized-data.test.js`'s real-file arguments; confirm the leak check passes.
 
 ### Task 13: Read the export without dropping anything
 
@@ -531,15 +531,15 @@ This task lands **before** anything writes `pcExport`.
 - [ ] **Step 3: Words.** Manual and (i) note for Import: what is kept, where it shows (Roster All fields, Validate), that a phone on an older copy must update. README data-file table: `pcExport`. Run `node test/info.test.js`. Expected: PASS.
 - [ ] **Step 4: Commit.**
 
-### Task 18 (only if Mike's answer to question 3 names other files): keep other Planning Center files whole
-Outline, to be written as steps once the files are named: a new tracked section `pcFiles` (`{ "<name>": { at, hash, header: [...], rows: [[...]] } }`), added to `SECTIONS`, `AREA`, `describe`, `categoryOf`, `SECTION_CHECKS`, the spec and `HANDLED`; the anonymizer **drops** it entirely; `kindOf`/`detect` recognise a file as "other Planning Center file" only by a rule Mike confirms (never by guessing), and a file with First Name and Last Name but no `Registration ID` asks before it is taken for the roster.
+### Task 18 (only if the owner's answer to question 3 names other files): keep other Planning Center files whole
+Outline, to be written as steps once the files are named: a new tracked section `pcFiles` (`{ "<name>": { at, hash, header: [...], rows: [[...]] } }`), added to `SECTIONS`, `AREA`, `describe`, `categoryOf`, `SECTION_CHECKS`, the spec and `HANDLED`; the anonymizer **drops** it entirely; `kindOf`/`detect` recognise a file as "other Planning Center file" only by a rule burnclouds confirms (never by guessing), and a file with First Name and Last Name but no `Registration ID` asks before it is taken for the roster.
 
 ### Task 19: Release 2c wrap-up
 - [ ] **Step 1:** `app-version` to the next free `1.51.x` (expected `1.51.09`), `app-build` to the day.
 - [ ] **Step 2:** The sweep. Expected: no failures.
 - [ ] **Step 3:** `sh make-deploy.sh` runs clean. The try-it data file in `dev/test-data` stays version 5 on purpose (it must keep opening and upgrading); note this in `dev/test-data/TEST-CASES.md`.
 - [ ] **Step 4:** CHANGELOG, README, BACKLOG (R17 with its new meaning, "done in dev").
-- [ ] **Step 5: Commit** and report. **By hand, Mike:** (a) import this week's real export into a copy of the real file and read the Validate line (columns, unused columns, rows that belong to nobody); (b) save, reopen, check the line is the same; (c) open the saved file on a phone that has **not** updated and confirm it refuses with the update message; (d) regenerate the TEST data (Task 12 step 5).
+- [ ] **Step 5: Commit** and report. **By hand, burnclouds:** (a) import this week's real export into a copy of the real file and read the Validate line (columns, unused columns, rows that belong to nobody); (b) save, reopen, check the line is the same; (c) open the saved file on a phone that has **not** updated and confirm it refuses with the update message; (d) regenerate the TEST data (Task 12 step 5).
 
 ## Self-review
 - **Spec coverage:** R16 Tasks 1 to 3; R20 Tasks 4 and 5; R18 Task 6; R21 Task 7; R11 Task 8; R7 Task 9; R10 Task 10; R17 Tasks 11 to 19 (L1 to L4 and L6 Task 13; L5 Task 13; L7 to L9 Tasks 14 and 15; L10 Task 11; L11 Task 5; L12 Task 16; L13 open question 3 and Task 18; L14 Task 12). Spec section 15 gaps 1 to 7 each have a task.

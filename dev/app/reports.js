@@ -44,7 +44,7 @@
 
   // ---------- attendance sheets (one page per room, every kid in the room) ----------
   const MARKS = {
-    Puggles: ['Attendance'], Cubbies: ['Attendance', '', '', ''],      // Cubbies (Mike, 2026-11-20): four sub-cells a night, the first Attendance and three with blank headings left for writing in (a blank one has no MARK_KEY, so the record never fills it)
+    Puggles: ['Attendance'], Cubbies: ['Attendance', '', '', ''],      // Cubbies (burnclouds, 2026-11-20): four sub-cells a night, the first Attendance and three with blank headings left for writing in (a blank one has no MARK_KEY, so the record never fills it)
     Sparks: ['Attendance', 'Handbook', 'Participation', 'Extra'], 'T&T': ['Attendance', 'Handbook', 'Participation', 'Extra'],
   };
   // Club nights for the selected quarter come from the calendar; typed-in dates are only a fallback.
@@ -164,7 +164,7 @@
       return sheet(r + ' — Emergency, Medical and Photos', body + parentNote(people) + noPhoneNote(people), 'portrait', [printedOn(ctx), teams && ctx.season ? teamNote(ctx, people) : ''].filter(Boolean).join(' · ')); }).join('') || '<p class="status">No children.</p>';
   }
   // Color teams for the games leaders: one sheet for all of Sparks and one for all of T&T, each sorted by color (a heading per color), last name first, with the class. No contact details.
-  // N53 (Mike, 2026-11-20): one layout for both groups: color blocks (each kept whole) flowing in two columns, the name at the left and the class at the right, so the columns are the same on every sheet and a group fits one page;
+  // N53 (burnclouds, 2026-11-20): one layout for both groups: color blocks (each kept whole) flowing in two columns, the name at the left and the class at the right, so the columns are the same on every sheet and a group fits one page;
   // no column headings (they are obvious); the printed date is at the right end of the title line; the order follows the List order picker (first name first, or last name first).
   function binderTeams(ctx) {
     const q = sheetQuarter(ctx), lastFirst = (ctx.opts.order || 'color') === 'colorLast', cmp = lastFirst ? byLast : byFirst, nameOf = p => lastFirst ? last(p) + ', ' + first(p) : M.fullName(p);
@@ -178,7 +178,7 @@
   }
   // One printable progress sheet per child, in class order, for the classes in Cubbies, Sparks and T&T. Each sheet opens on the child's current book.
   // Drawn by recordSheet (reports-season.js, which adds itself to this module): the printed record, one page per child. The on-screen entry form (App.sheets.html) is not printed any more.
-  // N57 (Mike, 2026-11-20): ONE report. opts.books: 'current' (default: the child's current book, one page each: the class binder), 'all' (a page for every book the child has started: the records files) or 'blank'
+  // N57 (burnclouds, 2026-11-20): ONE report. opts.books: 'current' (default: the child's current book, one page each: the class binder), 'all' (a page for every book the child has started: the records files) or 'blank'
   // (blank sheets with the class and year printed, the name and book written in: opts.blanks a class, default 3). opts.blanks with 'current' adds that many blanks after each class's sheets (the class binder).
   // The hidden Achievement record alias passes opts._group (and uses opts.kid) to pick one group or one child.
   function progressSheets(ctx) {

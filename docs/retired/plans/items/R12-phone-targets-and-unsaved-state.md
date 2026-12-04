@@ -17,7 +17,7 @@
 - Versions: each changed `.js` bumps its own line 1 (`(this.AwanaVersions = ...)['app-season.js'] = '1.87.1'` today: becomes `1.87.2`; `info.js` is `1.21.0`: becomes `1.21.1`). `index.html`'s version is its `app-version` meta, and `app-version`/`app-build` are bumped once for the release, in the last task. `style.css` has no version line; `make-deploy.sh` refuses changed `.js`/`.html` with an unchanged version, and (since R3) a changed build with an unchanged release.
 - Print must not change: every new rule sits inside `@media (max-width: 760px)`, `@media (pointer: coarse)` or both, never in `@media print`, and the Save bar is `display:none` in print.
 - A computer (wide screen, fine pointer) must look exactly as now.
-- Do not deploy and do not rsync; Mike says "deploy". Commit messages end with the two attribution lines given in the session.
+- Do not deploy and do not rsync; burnclouds says "deploy". Commit messages end with the two attribution lines given in the session.
 
 ## What was checked against the code (2026-11-13, dev 1.51.06)
 Where the review or the Wave 3 outline is wrong or out of date:
@@ -35,10 +35,10 @@ Where the review or the Wave 3 outline is wrong or out of date:
 Failure modes the main tests do not cover by themselves; each has its own test or a by-hand check.
 1. **Prose name lists break.** `a[data-person]` inside comma-separated lists on Color teams (`app.js:877`) must not become 44px blocks. Scope the rule to table cells and the To do card heading. Test: "a name link inside a sentence keeps its line height" (Task 1).
 2. **Adjacent tap areas overlap** (a 44px link next to the Move button or a tick cell). Test: "tap areas in one Attendance row do not overlap" (Task 1).
-3. **iOS zooms on focus** when a text box's font is under 16px. Test: every To do and Uniforms text input and select computes `font-size >= 16px` on the phone (Task 1). iOS itself is Mike's check.
+3. **iOS zooms on focus** when a text box's font is under 16px. Test: every To do and Uniforms text input and select computes `font-size >= 16px` on the phone (Task 1). iOS itself is the owner's check.
 4. **The header no longer fits.** "20 unsaved edits" in the phone top row could push Download off screen. Test: with the chip showing, `#btnSeasonSave` is fully inside the 390px viewport and the page has no sideways scroll (Task 2).
 5. **The Save bar covers something**: the last row of a list, `.prfoot`, `.attfoot`, the `#flash` toast, an open dialog or the Save menu. Tests in Task 3.
-6. **The bar nags during check-in.** 20 Present ticks come fast on club night; on a download-only setup every save is a new file in Downloads. Mitigation: a "Later" button that snoozes the bar until 20 more edits or 15 more minutes. Test in Task 3; Mike decides (open question 1).
+6. **The bar nags during check-in.** 20 Present ticks come fast on club night; on a download-only setup every save is a new file in Downloads. Mitigation: a "Later" button that snoozes the bar until 20 more edits or 15 more minutes. Test in Task 3; burnclouds decides (open question 1).
 7. **A computer changes.** Test in Tasks 1, 2 and 3 with a 1280 x 800, no-touch context.
 8. **Print changes.** `print-layout-browser.test.js` in the Task 1 and Task 3 runs.
 
@@ -138,9 +138,9 @@ Failure modes the main tests do not cover by themselves; each has its own test o
 - [ ] **Step 1: Release bump.** Compare `dev/app/index.html` `app-version` with `deploy/app/index.html`. If dev is already ahead (1.51.06 was "in dev, not deployed" on 2026-11-13), R12 rides in that release: bump only `app-build` to the day if it changed. Otherwise bump `app-version` to the next free `1.51.x` and `app-build` to the day.
 - [ ] **Step 2: Sweep.** `NODE_PATH=/tmp/claude-1000/shim/node_modules sh dev/tools/run-tests.sh`. Expected: no failures beyond the known baseline (see the memory note on app tests; name any failure and show it also fails without these commits).
 - [ ] **Step 3:** `sh make-deploy.sh` runs clean (it refuses unbumped changes). Do not rsync.
-- [ ] **Step 4: Docs.** CHANGELOG "Next release" section: the sizes, the words, the Save bar and Later. README phone paragraph: name links, To do, Uniforms and Move are 44px; unsaved edits are shown in words; the Save bar. BACKLOG: R12 "done in dev (version), phone check open"; R9 "skipped by decision: the unsaved state is made louder under R12 instead"; add the open questions below that Mike has not answered. `docs/playtest-checklist.md`: a "Phone: R12" list (Step 6).
+- [ ] **Step 4: Docs.** CHANGELOG "Next release" section: the sizes, the words, the Save bar and Later. README phone paragraph: name links, To do, Uniforms and Move are 44px; unsaved edits are shown in words; the Save bar. BACKLOG: R12 "done in dev (version), phone check open"; R9 "skipped by decision: the unsaved state is made louder under R12 instead"; add the open questions below that burnclouds has not answered. `docs/playtest-checklist.md`: a "Phone: R12" list (Step 6).
 - [ ] **Step 5: Commit** and report rows/cards per screen before and after.
-- [ ] **Step 6 (Mike, on his own phone with the TEST club from Try it out; no script can do this):**
+- [ ] **Step 6 (burnclouds, on his own phone with the TEST club from Try it out; no script can do this):**
   1. Attendance for one class: tick ten children with a thumb. Any mis-tap on a name, a tick or Move?
   2. To do: type a handbook code, pick a color, tick "read". Does an iPhone zoom when a box is tapped?
   3. Uniforms: tap a date box, Today and "no date". Are the date boxes the size the phone draws them (iOS and Android draw date inputs their own way)?
@@ -148,7 +148,7 @@ Failure modes the main tests do not cover by themselves; each has its own test o
   5. Turn the phone sideways on Attendance and on a Progress sheet with the bar showing.
   6. On club night: was the bar a help or a nuisance during check-in? (answers open question 1)
 
-## Open questions for Mike
+## Open questions for burnclouds
 1. **Save bar during check-in.** 20 Present ticks arrive in a few minutes, so the bar will appear mid check-in. Is that wanted (a save point), or should Attendance ticks count less (for example, the bar waits for 15 minutes on the Attendance tab)? On a download-only phone every save is another file in Downloads; with Drive it is in place.
 2. **Attendance tick cells are 34px wide on a phone** (`style.css:335`), under 44, found while checking R12. Widening them may not fit 390px with all columns. Leave as is (they are 44 tall and the whole cell is the target), or test 44 wide and accept a sideways scroll?
 3. **Coarse-pointer tablets** (wide screen, touch): this plan changes phones only (max-width 760). Should To do, Uniforms and links get 44px on a touch tablet too, like the existing Progress rule at `style.css:530`?
@@ -156,7 +156,7 @@ Failure modes the main tests do not cover by themselves; each has its own test o
 
 ## Risks
 - Taller links make To do, Stats, Store and Color teams lists longer on a phone (not Attendance; see check 6). Measured and reported, not asserted.
-- `:has()` in the To do tick rule needs Safari 15.4+ and Chrome 105+; acceptable for the club's phones, but if Mike reports an old iPhone, replace it with a class on the label in `app-todo.js` (and bump it).
+- `:has()` in the To do tick rule needs Safari 15.4+ and Chrome 105+; acceptable for the club's phones, but if burnclouds reports an old iPhone, replace it with a class on the label in `app-todo.js` (and bump it).
 - The 15-minute test depends on Playwright's clock driving `setInterval`; if it is flaky, test the time rule by setting the clock before the edit instead.
 - Behaviour of `overdue()` changes (snooze baseline); the computer's `.nudge` chip follows it too, so Later on a phone also quiets the computer-style nudge in that tab. Intended.
 

@@ -1,4 +1,4 @@
-// Team balance from attendance history, and the one-time carry of progress and awards at a new season (Mike, 2026-11-13).
+// Team balance from attendance history, and the one-time carry of progress and awards at a new season (burnclouds, 2026-11-13).
 //  1. Earlier years' attendance counts: written once by newSeason, carried by later ones, added from an older file ("Add an earlier year"), never twice.
 //  2. The expected turnout blends history with this season (formula in teamplan.js), the balance panel, the suggested move and the warnings.
 //  3. newSeason brings progress and awards forward and NONE of it counts as this season's work: no re-announcing, store points, sections, the Given check and the History replay stay clean.

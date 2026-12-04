@@ -1,8 +1,8 @@
 # Master plan: N75 (names check before any push) and N73 (content validator on the playtest channel)
 
-Stage 1 (Opus), 2026-11-25, revised the same day with Mike's answers to D1, D2, D4 and D6 (section 8). Input for Astra (stage 2). Untracked; contains no real names, club details or real file paths. Do not commit it without running the names check on it (it is itself one of the untracked files N75 covers).
+Stage 1 (Opus), 2026-11-25, revised the same day with the owner's answers to D1, D2, D4 and D6 (section 8). Input for Astra (stage 2). Untracked; contains no real names, club details or real file paths. Do not commit it without running the names check on it (it is itself one of the untracked files N75 covers).
 
-Steps marked **[Mike]** need the real data file, which no agent opens or reads. Agents build and test only with the invented TEST fixture.
+Steps marked **[burnclouds]** need the real data file, which no agent opens or reads. Agents build and test only with the invented TEST fixture.
 
 Branch checked: `public` at `ff445aa` (the branch pushed as `main` and published by Pages). The `playtest` branch (`9a46d8f`) has a different `make-deploy.sh` and `pages.yml`, but `dev/app/test/deploy-contents.test.js` and `dev/tools/check-docs-for-names.js` are identical on both branches.
 
@@ -19,7 +19,7 @@ Branch checked: `public` at `ff445aa` (the branch pushed as `main` and published
 - No change to `pages.yml` (N78) or the test runner's skip precedence (N79).
 - No new rule content: the regexes and allowlist stay as they are (see D3 for the optional widening).
 - No regeneration of `deploy/`: this is a test-only change.
-- Not a fix for the `.gitignore` gap described in 2.4 (decision D1 for Mike; separate item if accepted).
+- Not a fix for the `.gitignore` gap described in 2.4 (decision D1 for burnclouds; separate item if accepted).
 
 ### N75: names check before any push, including untracked files
 
@@ -27,7 +27,7 @@ Branch checked: `public` at `ff445aa` (the branch pushed as `main` and published
 
 **Non-goals.**
 - No real data file, path or name enters the repository, the plan, the handoff note, any test, any hook log or any tool output.
-- No rewriting of public history (Mike's standing decision on the old public commit).
+- No rewriting of public history (the owner's standing decision on the old public commit).
 - No scanning of git-ignored local files (`BACKLOG-add.md`, the screenshots folder) unless a file is named explicitly with `--include`: they are never published and may legitimately hold names.
 - No CI step: the real data file never goes to GitHub, so CI cannot run this check. Recording deploy checks in CI is N78.
 - Not the playtest demo folder, manifest and icons gap (2.4): that is N89.
@@ -35,7 +35,7 @@ Branch checked: `public` at `ff445aa` (the branch pushed as `main` and published
 
 ### Dependency
 
-N73 needs no real data and can go to Astra now. N75's tool change (`--untracked`, `--include`, staged-blob scan, fail-closed data read) is built and tested by agents with the invented TEST fixture, exactly like the existing `check-docs-for-names.test.js`. N75's runs on real data and the hook edit are **[Mike]** steps. The two items touch different files and can be built in either order. Neither blocks the other; both should be done before the next push.
+N73 needs no real data and can go to Astra now. N75's tool change (`--untracked`, `--include`, staged-blob scan, fail-closed data read) is built and tested by agents with the invented TEST fixture, exactly like the existing `check-docs-for-names.test.js`. N75's runs on real data and the hook edit are **[burnclouds]** steps. The two items touch different files and can be built in either order. Neither blocks the other; both should be done before the next push.
 
 ---
 
@@ -128,8 +128,8 @@ N75 has two checkpoints, because untracked files and the pushed commit live in d
 
 | Checkpoint | Where it runs | What it covers | Who |
 |---|---|---|---|
-| A. Before any commit meant for a push | the working tree | tracked files (working copy and staged blob) + untracked, not-ignored files (`--untracked`) | **[Mike]**, by hand |
-| B. Every `public -> main` push | the pre-push detached worktree of the pushed sha | exactly the files being published | the hook, with **[Mike]**'s environment variable |
+| A. Before any commit meant for a push | the working tree | tracked files (working copy and staged blob) + untracked, not-ignored files (`--untracked`) | **[burnclouds]**, by hand |
+| B. Every `public -> main` push | the pre-push detached worktree of the pushed sha | exactly the files being published | the hook, with **[burnclouds]**'s environment variable |
 
 A catches the untracked plans before a broad `git add` ever stages them. B guarantees that nothing reaches `main` unchecked, whatever happened at A. Neither replaces the other: B cannot see untracked files, and A does not prove what the pushed commit holds.
 
@@ -137,13 +137,13 @@ A catches the untracked plans before a broad `git add` ever stages them. B guara
 
 1. **`--untracked`.** File list = `git ls-files -z` (tracked) plus `git ls-files -z --others --exclude-standard` (untracked, not ignored; `--exclude-standard` applies `.gitignore`, `.git/info/exclude` and the global excludes file, the same rules `git add -A` uses). De-duplicate. Same extension filter (line 46) and same `SKIP` (line 44) for both sets: an untracked file under `dev/test-data/` stays skipped. Without the flag the file list is exactly today's.
 2. **Git-ignored files are never listed.** Neither mode uses `--ignored`. There is no "scan all ignored files" option, by design (they may legitimately hold names and are never published).
-3. **`--include <path>` (repeatable, optional).** Scans one named file even if it is ignored, untracked or outside the extension filter, for the case where Mike wants a specific ignored file checked before un-ignoring it. The path must resolve inside `--root`; otherwise exit 2 with a message that does not echo the path. Output uses the repo-relative path, as for any other file. `SKIP` does not apply to an explicitly included file.
+3. **`--include <path>` (repeatable, optional).** Scans one named file even if it is ignored, untracked or outside the extension filter, for the case where burnclouds wants a specific ignored file checked before un-ignoring it. The path must resolve inside `--root`; otherwise exit 2 with a message that does not echo the path. Output uses the repo-relative path, as for any other file. `SKIP` does not apply to an explicitly included file.
 4. **Staged blob.** For each tracked file whose index entry differs from the working copy (`git diff --name-only -z` in `--root`), also scan the staged content (`git show :<file>`) and label hits `<file> (staged)`. This covers the backlog's "staged diff" wording without changing the working-copy scan.
 5. **Fail closed on the data file, without leaking its path.** Wrap the read and parse (line 22). Missing, unreadable, unparsable, or a roster with no names: print a fixed message (`cannot read the real data file (path not shown)` or the existing `no names found in that data file`) and exit 2. Never print `e.message` or a stack for this read. If the data file's real path resolves inside `--root` (compare `fs.realpathSync` results), exit 2 with `the real data file is inside the repository folder; move it out (path not shown)`.
 6. **Exit codes.** 0 clean, 1 names found, 2 any usage or data-file problem. A caller (the hook) treats anything but 0 as "refuse".
 7. **Summary line** reports the scope: `... (<P> name patterns checked, <T> tracked files[, <U> untracked files][, <S> staged copies][, <I> included])`. Counts only.
 
-**Hook change (D6, accepted; Mike approves and applies the edit, since the hook is untracked local config).** In the `public -> main` branch of `.git/hooks/pre-push`, after the worktree is created and before or after the test run:
+**Hook change (D6, accepted; burnclouds approves and applies the edit, since the hook is untracked local config).** In the `public -> main` branch of `.git/hooks/pre-push`, after the worktree is created and before or after the test run:
 
 ```sh
 if [ -z "${AWANA_REAL_DATA:-}" ]; then
@@ -154,11 +154,11 @@ if ! ( cd "$tmp" && node dev/tools/check-docs-for-names.js "$AWANA_REAL_DATA" --
 fi
 ```
 
-- **Why an environment variable:** the path then lives only in Mike's shell profile (or is typed per push), never in a tracked file and never in the hook text itself, so a copy of the hook shared for review leaks nothing. The alternatives are worse: a hard-coded path in the hook puts the path in a file that gets pasted into notes; a prompt breaks non-interactive pushes; a path in git config is readable by `git config -l` output that ends up in logs.
-- **Fail closed:** unset variable, missing file and any nonzero exit all refuse the push. The only bypass is git's own `--no-verify`, which is Mike's explicit choice and is recorded as "names check skipped" in the deploy record if ever used.
+- **Why an environment variable:** the path then lives only in the owner's shell profile (or is typed per push), never in a tracked file and never in the hook text itself, so a copy of the hook shared for review leaks nothing. The alternatives are worse: a hard-coded path in the hook puts the path in a file that gets pasted into notes; a prompt breaks non-interactive pushes; a path in git config is readable by `git config -l` output that ends up in logs.
+- **Fail closed:** unset variable, missing file and any nonzero exit all refuse the push. The only bypass is git's own `--no-verify`, which is the owner's explicit choice and is recorded as "names check skipped" in the deploy record if ever used.
 - **No leak in logs:** the hook never echoes `$AWANA_REAL_DATA`; the names-check output goes to the terminal (counts and repo-relative file:line only), not into `$tmp.log`; the tool itself never prints the path (step 5). Do not run the hook with `sh -x`.
 - **Scope in the hook:** default mode, no `--untracked` (the worktree has no untracked files), no `--strict` (it would block on invented single names in test tools). It uses the tool from the pushed commit, so the new failure handling applies once the tool change is committed; until then a missing file still refuses (nonzero), but may print the path. Apply the hook edit after the tool change lands.
-- **Playtest pushes** (`playtest -> playtest`) are not published by Pages; the hook does not check them. Mike may extend it later.
+- **Playtest pushes** (`playtest -> playtest`) are not published by Pages; the hook does not check them. burnclouds may extend it later.
 
 **Why not a pre-commit hook.** It would need the data path for every commit, including local work commits, and it would still not see what the pushed commit contains. Checkpoint A by hand plus checkpoint B in pre-push covers the risk with one hook.
 
@@ -197,14 +197,14 @@ Tool (agents verify with the invented TEST fixture):
 18. A data file placed inside `--root` exits 2 with the "inside the repository" message, path not shown, with and without `--untracked`.
 19. The existing four tests in `check-docs-for-names.test.js` pass unchanged, and the output never contains `SKIP: needs real files`.
 
-Hook (Mike verifies after applying the edit; agents may verify a copy of the hook in a temp repo with the TEST fixture):
+Hook (burnclouds verifies after applying the edit; agents may verify a copy of the hook in a temp repo with the TEST fixture):
 
 20. `public -> main` push with `AWANA_REAL_DATA` unset is refused with the "not set" message.
 21. With `AWANA_REAL_DATA` pointing at a missing file, the push is refused and the output does not contain the path.
 22. With a planted name in the pushed commit, the push is refused; with a clean commit, it proceeds to (or after) the test run as today.
 23. `$tmp.log` never contains the data path or names-check output.
 
-Process **[Mike]**:
+Process **[burnclouds]**:
 
 24. Before the next commit that will be pushed, checkpoint A runs with `--untracked` and covers the three 2026-11-23 plans; result clean (or hits resolved and a clean rerun); record line in `docs/handoff.md` and the release prep note (D4).
 25. The next push passes checkpoint B; its record line is in the same two places.
@@ -225,14 +225,14 @@ Process **[Mike]**:
 - **Temp copies**: planted files go only to `os.tmpdir()` copies, removed in `finally`; never write into the repo's `deploy/`.
 - **Subprocess recursion**: guarded by the override variable (3.1 step 5).
 - **N75, staged vs working tree**: the working copy is always scanned; a staged blob that differs is scanned too and labelled (AC 16). A file staged and then deleted from the working tree: scan the staged blob only. An intent-to-add (`git add -N`) file is tracked with an empty blob: scan the working copy.
-- **N75, untracked and git-ignored**: `--others --exclude-standard` honours `.gitignore`, `.git/info/exclude` and the global excludes file. A file ignored only by Mike's global excludes is therefore not scanned, but a broad `git add` would not stage it either, so the two agree. A file that is both tracked and matched by `.gitignore` is tracked and is scanned.
+- **N75, untracked and git-ignored**: `--others --exclude-standard` honours `.gitignore`, `.git/info/exclude` and the global excludes file. A file ignored only by the owner's global excludes is therefore not scanned, but a broad `git add` would not stage it either, so the two agree. A file that is both tracked and matched by `.gitignore` is tracked and is scanned.
 - **N75, untracked directories**: `--others` lists files inside untracked directories individually (no `--directory`), so a new untracked `docs/...` folder is covered. Nested git repositories are listed as a directory and not entered; note in the tool header.
 - **N75, file names with spaces or non-ASCII**: use `-z` for every listing (already the case on line 43) and `core.quotePath` is irrelevant with `-z`.
 - **N75, unreadable or binary untracked file**: skipped silently as today (line 47 `catch`); only the listed extensions are read anyway.
 - **N75, data file inside the repo**: refused (AC 18), so the roster file can never be scanned as a document or have its repo-relative path printed.
-- **N75, data path in logs**: the tool never prints it (AC 17); the hook never echoes it; shell history may hold it if Mike types it per push, which is outside the repository and acceptable.
+- **N75, data path in logs**: the tool never prints it (AC 17); the hook never echoes it; shell history may hold it if burnclouds types it per push, which is outside the repository and acceptable.
 - **N75, hook without the new tool**: the pushed commit's tool is used; before the tool change is committed a missing file still refuses the push but may print the path. Apply the hook edit after the tool change lands (3.3).
-- **N75, `--no-verify`**: bypasses every hook; allowed only as Mike's explicit choice and recorded as skipped.
+- **N75, `--no-verify`**: bypasses every hook; allowed only as the owner's explicit choice and recorded as skipped.
 - **N75, invented names equal to real ones**: default mode needs a full-name pair, so invented single names in tests do not hit; `--strict` will hit in test tools (documented in the tool header). Use `--strict --show` only on the untracked prose set.
 - **N75, already-pushed snapshots**: 1.51.18 onward went out unchecked. Checking HEAD does not cover earlier pushed commits; see section 9, step 7.
 
@@ -253,7 +253,7 @@ Process **[Mike]**:
 - data file copied inside the temp repo: exit 2, path not shown (AC 18).
 Each new test leaves the temp repo as it found it (remove planted files, `git reset`), so the four existing tests still run in their order.
 
-**Hook check (agent-safe):** copy the edited hook into a throwaway temp repo with a fake `public` branch and a bare remote, set `AWANA_REAL_DATA` to the TEST fixture, and push: unset (refused), missing (refused, no path in output), planted name (refused), clean (allowed) (AC 20-23). Never against the real remote. **[Mike]** repeats the clean case on the real push.
+**Hook check (agent-safe):** copy the edited hook into a throwaway temp repo with a fake `public` branch and a bare remote, set `AWANA_REAL_DATA` to the TEST fixture, and push: unset (refused), missing (refused, no path in output), planted name (refused), clean (allowed) (AC 20-23). Never against the real remote. **[burnclouds]** repeats the clean case on the real push.
 
 **Negative proof for N75 (Sonnet, stage 4):** drop the `--others` listing and confirm AC 10 goes red; add `--ignored` and confirm AC 13 goes red; print `e.message` in the data-read catch and confirm AC 17 goes red; revert each.
 
@@ -264,9 +264,9 @@ Each new test leaves the temp repo as it found it (remove planted files, `git re
 
 **Negative proof (Sonnet repeats at stage 4):** temporarily break the wiring (point the playtest channel at the live folder, or drop the playtest call) and confirm AC 3 and AC 4 tests go red; revert. For N75, see "Negative proof for N75" above.
 
-**Clean-checkout proof (Sonnet):** `git worktree add --detach <tmp> HEAD` (after a local commit only if Mike asked for one; otherwise `git archive HEAD` plus the changed test file copied in), then run the test there, with and without `AWANA_STRICT_DEPLOY=1`. Remove the worktree after.
+**Clean-checkout proof (Sonnet):** `git worktree add --detach <tmp> HEAD` (after a local commit only if burnclouds asked for one; otherwise `git archive HEAD` plus the changed test file copied in), then run the test there, with and without `AWANA_STRICT_DEPLOY=1`. Remove the worktree after.
 
-**Before a commit, only after Mike confirms:** `sh dev/tools/run-tests.sh --node-only`, then `AWANA_STRICT_DEPLOY=1 sh dev/tools/run-tests.sh --node-only` (what CI and pre-push run), then the full suite `sh dev/tools/run-tests.sh` (browser tests may skip without Playwright). Then the names check (section 9). The full suite is never run without Mike's go-ahead.
+**Before a commit, only after burnclouds confirms:** `sh dev/tools/run-tests.sh --node-only`, then `AWANA_STRICT_DEPLOY=1 sh dev/tools/run-tests.sh --node-only` (what CI and pre-push run), then the full suite `sh dev/tools/run-tests.sh` (browser tests may skip without Playwright). Then the names check (section 9). The full suite is never run without the owner's go-ahead.
 
 `make-deploy.test.js` and `release-consistency.test.js` are not affected; run them only if a change strays outside the test file.
 
@@ -279,11 +279,11 @@ Each new test leaves the temp repo as it found it (remove planted files, `git re
 - `README.md:339`: the test-list line should say the check covers both channels.
 - `dev/tools/check-docs-for-names.js` (N75): header lines 2-10 (describe `--untracked`, `--include`, the staged scan, exit 2 on data problems, "path never printed"); flags lines 15-20; guarded data read line 22 plus the inside-root check; file list line 43 (tracked, untracked, staged, included); summary line 51.
 - `dev/app/test/check-docs-for-names.test.js` (N75): the tests in section 6.
-- `docs/handoff.md`: a short "Names check" paragraph with the record format and the two checkpoints, no path. AGENTS.md wording on the names check only if Mike asks; otherwise propose the line in the stage 2 report.
-- The hook edit in 3.3 as a **proposed diff in the report**, not applied: Mike applies it.
-- `BACKLOG.md` (tick N73 with date, version and test name) only after stage 4 passes; the working copy has uncommitted edits, so edit only the N73/N75 lines. N75 is ticked only after AC 24 and 25 are met by Mike.
+- `docs/handoff.md`: a short "Names check" paragraph with the record format and the two checkpoints, no path. AGENTS.md wording on the names check only if burnclouds asks; otherwise propose the line in the stage 2 report.
+- The hook edit in 3.3 as a **proposed diff in the report**, not applied: burnclouds applies it.
+- `BACKLOG.md` (tick N73 with date, version and test name) only after stage 4 passes; the working copy has uncommitted edits, so edit only the N73/N75 lines. N75 is ticked only after AC 24 and 25 are met by burnclouds.
 
-**Leave alone:** `make-deploy.sh` (N74, N80), `.github/workflows/pages.yml` (N78), `dev/tools/run-tests.sh` and `run-one-test.sh` (N79), `.gitignore` (N89), `deploy/` (no regeneration), `dev/app/drive-config.js` (stays empty), `deploy-config/`, `backlog-open-items.test.js` (no N73/N75 entry), `.git/hooks/pre-push` (Mike applies the 3.3 edit), the State block in `BACKLOG.md` (N76; it lags the git log, which shows a 1.51.21b live build).
+**Leave alone:** `make-deploy.sh` (N74, N80), `.github/workflows/pages.yml` (N78), `dev/tools/run-tests.sh` and `run-one-test.sh` (N79), `.gitignore` (N89), `deploy/` (no regeneration), `dev/app/drive-config.js` (stays empty), `deploy-config/`, `backlog-open-items.test.js` (no N73/N75 entry), `.git/hooks/pre-push` (burnclouds applies the 3.3 edit), the State block in `BACKLOG.md` (N76; it lags the git log, which shows a 1.51.21b live build).
 
 **Privacy rules for Astra and Sonnet on N75:** never open, list or read the real-data folder; never ask for its path in a file or log; use only `dev/test-data/` TEST fixtures and temp copies; marker-string tests stand in for "the path is not printed".
 
@@ -300,30 +300,30 @@ Each new test leaves the temp repo as it found it (remove planted files, `git re
 
 ---
 
-## 8. Open questions for Mike
+## 8. Open questions for burnclouds
 
 Decided 2026-11-25:
 - **D1.** Yes, a real gap; tracked as **N89**, not part of N75 or N73.
 - **D2.** Yes: `--untracked`, as designed in 3.3 (with `--include`, staged scan, fail-closed read).
 - **D4.** Deploy record = `docs/handoff.md` plus the release prep note; CI recording is N78.
 - **D6.** Yes: pre-push runs the names check, path from `AWANA_REAL_DATA`, fail closed (3.3).
-- Real-data path: likely the current export; **[Mike]** confirms it at run time before the first run. No agent opens that folder.
+- Real-data path: likely the current export; **[burnclouds]** confirms it at run time before the first run. No agent opens that folder.
 
 Still open (short):
 - **D3.** Widen the e-mail and phone checks to all text files in both trees? Default no.
 - **D5.** "No playtest files in live" guard in N74? Default yes.
-- **Q1 (answered 2026-11-25).** The real data file exists only in Google Drive. This development machine holds a local copy, which must stay outside `deploy/` and every committed directory. A machine without that copy cannot run the names check; the pre-push hook is therefore required only where the copy and `AWANA_REAL_DATA` are present. Mike pushes from that machine. Open: whether another machine should be blocked or only warned (default: blocked, since `--no-verify` is the explicit bypass).
+- **Q1 (answered 2026-11-25).** The real data file exists only in Google Drive. This development machine holds a local copy, which must stay outside `deploy/` and every committed directory. A machine without that copy cannot run the names check; the pre-push hook is therefore required only where the copy and `AWANA_REAL_DATA` are present. burnclouds pushes from that machine. Open: whether another machine should be blocked or only warned (default: blocked, since `--no-verify` is the explicit bypass).
 - **Q2.** Keep `--include` (explicit check of one ignored file), or drop it to keep the tool smaller? Default keep.
 
 ---
 
-## 9. What to do with N75 (all steps **[Mike]** unless marked)
+## 9. What to do with N75 (all steps **[burnclouds]** unless marked)
 
 From `database/`, with the real data file kept outside the repository (written below as `REAL`; never paste the path into a tracked file). Optionally `export AWANA_REAL_DATA=REAL` in the shell profile, and use `"$AWANA_REAL_DATA"` in place of `REAL`.
 
 **Now, before the tool change lands (interim):**
 
-0. **[Mike]** Confirm the real-data path (likely the current export).
+0. **[burnclouds]** Confirm the real-data path (likely the current export).
 1. List the untracked set: `git status --short | grep '^??'`. Today: six files, including the three 2026-11-23 plans.
 2. Tracked files: `node dev/tools/check-docs-for-names.js REAL`. Note the pattern and file counts from the last line. If the path is wrong, today's tool prints it in an error: run this step in a terminal only, not into a saved log.
 3. Untracked files, without touching the repo's index:
@@ -339,9 +339,9 @@ From `database/`, with the real data file kept outside the repository (written b
 5. Record one line per run in `docs/handoff.md` using the format in 3.3; add the same line to the release prep note for the next push (D4).
 6. Do not `git add` any of the untracked files until step 3 is clean for them.
 
-**After the tool change is built (agents, TEST fixture only) and Mike has asked for the commit:**
+**After the tool change is built (agents, TEST fixture only) and burnclouds has asked for the commit:**
 
-8. **[Mike]** Checkpoint A: `node dev/tools/check-docs-for-names.js REAL --untracked` (replaces steps 2-3), then `--untracked --strict --show` to eyeball single-name hits. Resolve, rerun, record.
-9. **[Mike]** Apply the 3.3 hook edit to `.git/hooks/pre-push` (from the proposed diff in Astra's report), set `AWANA_REAL_DATA`, and confirm a dry check: `AWANA_REAL_DATA= git push --dry-run ...` is refused by the hook. (Git runs pre-push on `--dry-run`; if it does not on this git version, use the temp-repo hook check in section 6.)
-10. **[Mike]** Push as usual; checkpoint B runs in the hook. Record the line.
-11. **[Mike]** Optional, for the pushes that went out unchecked: for each release commit on `origin/main` since 1.51.18, `git worktree add --detach "$t" <sha>`, run step 2 with `--root "$t"`, then `git worktree remove "$t"`. A hit there means a name is in public history; bring it to Opus before acting, given the standing decision not to rewrite public history.
+8. **[burnclouds]** Checkpoint A: `node dev/tools/check-docs-for-names.js REAL --untracked` (replaces steps 2-3), then `--untracked --strict --show` to eyeball single-name hits. Resolve, rerun, record.
+9. **[burnclouds]** Apply the 3.3 hook edit to `.git/hooks/pre-push` (from the proposed diff in Astra's report), set `AWANA_REAL_DATA`, and confirm a dry check: `AWANA_REAL_DATA= git push --dry-run ...` is refused by the hook. (Git runs pre-push on `--dry-run`; if it does not on this git version, use the temp-repo hook check in section 6.)
+10. **[burnclouds]** Push as usual; checkpoint B runs in the hook. Record the line.
+11. **[burnclouds]** Optional, for the pushes that went out unchecked: for each release commit on `origin/main` since 1.51.18, `git worktree add --detach "$t" <sha>`, run step 2 with `--root "$t"`, then `git worktree remove "$t"`. A hit there means a name is in public history; bring it to Opus before acting, given the standing decision not to rewrite public history.

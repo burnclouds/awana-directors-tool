@@ -1,6 +1,6 @@
-# Mike's list of 21 items, 2026-11-20 (verbatim, with where each went)
+# the owner's list of 21 items, 2026-11-20 (verbatim, with where each went)
 
-Sent after the 1.51.19 release, with six screenshots. The text below is Mike's own, kept as written (typos included). **The screenshots are not stored here: they show real children's names.** What each one showed is described in the item.
+Sent after the 1.51.19 release, with six screenshots. The text below is the owner's own, kept as written (typos included). **The screenshots are not stored here: they show real children's names.** What each one showed is described in the item.
 
 Every item is now in `BACKLOG.md` as N49 to N60 (grouped by screen); the table at the end says which.
 
@@ -43,7 +43,7 @@ Every item is now in `BACKLOG.md` as N49 to N60 (grouped by screen); the table a
 | 20 | N59 | T&T sign-offs on the Person tab |
 | 21 | N60 | Click the unsaved-edits count to see a summary |
 
-## Mike's answers to the open questions (same day, verbatim)
+## the owner's answers to the open questions (same day, verbatim)
 
 - Do the blank attendance rows get numbers too? Yes.
 - What should the club night pack contain? Awards announcements, slides, and slips. Add a backlog item to consider using lesson plan schedule and coloring sheet PDFs and to the club night prints so we have that nights coloring sheets also. (-> N61 and N62)

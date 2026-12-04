@@ -2,13 +2,13 @@
 
 Stage 1 (Opus, privacy), 2026-11-27. Written on branch `playtest` at `eeb9bc7` from a read of the source only. No tests were run for this plan. Line numbers refer to that commit. Input for stages 2 to 4 (implementation plan, build, verify with Opus privacy review at stage 4).
 
-**Where the item comes from.** The N88 entry is in the main checkout's `BACKLOG.md` (P3, "needs Mike's decision", Stage: owner decision, then 1 master plan, Opus, privacy). It is not in this worktree's `BACKLOG.md`. Backlog text: a private preview of children with consecutive absences across held nights in a chosen class and date range. It shows the counted nights and the dates included: no cancelled nights, holidays, future dates, or weeks before a child joined. No messaging and no persistent flag on the child. Estimate 3 to 5 days. The Waiting list asks "whether N88 (attendance follow-up) is wanted at all", and `docs/superpowers/plans/2026-11-27-backlog-finish-plan.md` (D6, line 149) recommends "Not now; revisit after N72 Phase A has been used for a quarter." This plan is written so it is ready when the answer is yes; it does not change that recommendation (see D0).
+**Where the item comes from.** The N88 entry is in the main checkout's `BACKLOG.md` (P3, "needs the owner's decision", Stage: owner decision, then 1 master plan, Opus, privacy). It is not in this worktree's `BACKLOG.md`. Backlog text: a private preview of children with consecutive absences across held nights in a chosen class and date range. It shows the counted nights and the dates included: no cancelled nights, holidays, future dates, or weeks before a child joined. No messaging and no persistent flag on the child. Estimate 3 to 5 days. The Waiting list asks "whether N88 (attendance follow-up) is wanted at all", and `docs/superpowers/plans/2026-11-27-backlog-finish-plan.md` (D6, line 149) recommends "Not now; revisit after N72 Phase A has been used for a quarter." This plan is written so it is ready when the answer is yes; it does not change that recommendation (see D0).
 
 **Hard limits for every stage.**
 - No real data file is opened, copied or named. Tests use only the invented TEST fixture in `dev/test-data/` (the `awana-2026-27-TEST-…json` file loaded by `dev/app/test/lib/app-page.js`) or seasons built in the test from `Season.blank('2026-27')` with invented `TEST-…` ids and `TEST` names. A second file, when needed, is written to an `fs.mkdtempSync(os.tmpdir())` folder, never into the repository.
 - **Nothing persistent.** No localStorage, sessionStorage, IndexedDB, Cache Storage, cookie, URL (path, query or hash), data-file field, `App.settings` entry, `config` key, History entry, Recent places entry, `App.places` entry, location-code field, flag, Update-now handoff field or saved bundle holds the class, the range, the threshold or any result. `Season.toJson` output is byte-for-byte the same before and after using the preview.
 - **Nothing sent.** No network request is made by the feature. No message, email, text, share, copy-to-clipboard, `mailto:` or `sms:` link. Nothing is printed (the dialog is `noprint`).
-- Mike's rule: volunteer and child data get the same privacy review. Every rule in section (e) applies to any person shown, child or adult.
+- the owner's rule: volunteer and child data get the same privacy review. Every rule in section (e) applies to any person shown, child or adult.
 - No commit, no push, no `make-deploy.sh` run, no change to `deploy/`.
 
 ---
@@ -175,7 +175,7 @@ No row actions (no Open Person, no Open Attendance, no flag, no copy) in the fir
 5. **Printed:** never. The dialog is `noprint`; there is no Print button.
 6. **Shown:** only the child's name, a count of nights, and dates. No medical, allergy, emergency, photo-permission, grade, birthdate or registration field.
 7. **Gone on close:** after Close, Escape or a file switch, no child name from the preview remains in the DOM.
-8. **Same rules for adults** (Mike's rule): if volunteers are ever added (D5), every rule above applies unchanged, and a planned absence (`Season.nightStatus` `planned`) is never counted as missed.
+8. **Same rules for adults** (the owner's rule): if volunteers are ever added (D5), every rule above applies unchanged, and a planned absence (`Season.nightStatus` `planned`) is never counted as missed.
 
 **Proof (browser test, `attendance-followup-browser.test.js`, case "nothing stored, nothing sent").** Pattern from `cover-packet-browser.test.js:346-372`:
 - Before: snapshot `App.snapshotJson()`, `App.dirty()`, `App.editSeq()`, `{ ...localStorage }`, `{ ...sessionStorage }`, `await indexedDB.databases()`, `document.cookie`, `await caches.keys()`, `location.href`, `history.length`, `App.season.history.length`, `App.trail.places()`, `JSON.stringify(App.places ? Object.keys(App.places) : [])`, `App.locationViews.attend.get()`, and the browser context's cookies.
@@ -229,7 +229,7 @@ Fixture for 1 to 12 (Node, invented): `Season.blank('2026-27')`, a calendar of t
   - `sh dev/tools/run-tests.sh --node-only held`
   - `sh dev/tools/run-tests.sh --node-only versions`
 
-**Browser (Playwright). Needs a normal terminal:** the agent sandbox cannot launch Chromium, so Mike runs these.
+**Browser (Playwright). Needs a normal terminal:** the agent sandbox cannot launch Chromium, so burnclouds runs these.
 - New `dev/app/test/attendance-followup-browser.test.js`, using `require('./lib/app-page').open()` like `signoff-review-browser.test.js`. Sets `App.today` before building marks, replaces the calendar and attendance inside `App.commitScope` with invented TEST rows (as `signoff-review-browser.test.js:13-27` does), then covers criteria 13 to 20 and 22. The file-switch case writes a TEST-named variant to an `os.tmpdir()` folder and opens it, or calls `App.openSeason(text, { discardOk: true })`.
 - Regression (unchanged): `signoff-review-browser`, `tonight-class-browser`, `todo-tonight-browser`, `attend-steps-browser`, `a11y-browser`, `service-worker-browser` (new script files in the shell).
 - Commands (normal terminal, repository root, `NODE_PATH` pointing at a `node_modules` that holds Playwright):
@@ -237,22 +237,22 @@ Fixture for 1 to 12 (Node, invented): `Season.blank('2026-27')`, a calendar of t
   - `sh dev/tools/run-tests.sh signoff-review`
   - `sh dev/tools/run-tests.sh tonight`
   - single file: `cd dev/app && node test/attendance-followup-browser.test.js`
-- **Full sweep:** only before a commit, and only after Mike confirms (AGENTS.md line 21).
+- **Full sweep:** only before a commit, and only after burnclouds confirms (AGENTS.md line 21).
 
 ---
 
-## (h) Decisions for Mike
+## (h) Decisions for burnclouds
 
-- **[Mike] D0. Build it at all, and when?** Recommended: **not now**, as the finish plan says (D6): revisit after N72 Phase A has been used for a quarter. When it goes ahead, build it as planned here. The plan does not need to change in the meantime unless the held-night rule does.
-- **[Mike] D1. Which run counts?** Recommended: **the current run**, counted back from the latest counted night. That is "who has been missing lately". The alternative, the longest run anywhere in the range, would list a child who missed three nights in September and has come every week since.
-- **[Mike] D2. Holiday-week nights that still met** (a meeting row with `Holiday` text, today only "Easter week"). Recommended: **not counted**, listed as "Easter week", because the backlog says no holidays and turnout that week is not a follow-up signal. Holidays that closed club are already excluded as No club.
-- **[Mike] D3. Tonight.** Recommended: **leave today out** and end the range at yesterday, so a sheet still being entered tonight never shows children as missing. The day after club the night is included.
-- **[Mike] D4. Threshold.** Recommended: **3 in a row by default**, choosable 2 to 6 on the screen, not saved.
-- **[Mike] D5. Volunteers.** Recommended: **children only** in this item. Volunteer planned absences already exist (S11). If volunteers are wanted later, it is a separate item with the same privacy review, and a planned absence never counts as missed.
-- **[Mike] D6. Joining date not known** (no `x_FirstSeen`, never present this season). Recommended: **not counted, shown on one line** under the list with the reason. The alternative, counting from the season start, could list a child who joined last week as missing all season.
-- **[Mike] D7. Where the button sits.** Recommended: **Attendance tab bar only**, beside Review sign-off dates. Not on the Tonight strip or To do.
-- **[Mike] D8. One class or all classes.** Recommended: **one class at a time**, so a leader sees only the class they are choosing to look at. All classes for a director could follow later.
-- **[Mike] D9. Row actions.** Recommended: **none** in the first version (no Open Person, no copy, no print). The leader closes the preview and follows up in person. An "Open Person" link could be added later; it would add the child to Recent places (existing behavior), which is why it is left out.
+- **[burnclouds] D0. Build it at all, and when?** Recommended: **not now**, as the finish plan says (D6): revisit after N72 Phase A has been used for a quarter. When it goes ahead, build it as planned here. The plan does not need to change in the meantime unless the held-night rule does.
+- **[burnclouds] D1. Which run counts?** Recommended: **the current run**, counted back from the latest counted night. That is "who has been missing lately". The alternative, the longest run anywhere in the range, would list a child who missed three nights in September and has come every week since.
+- **[burnclouds] D2. Holiday-week nights that still met** (a meeting row with `Holiday` text, today only "Easter week"). Recommended: **not counted**, listed as "Easter week", because the backlog says no holidays and turnout that week is not a follow-up signal. Holidays that closed club are already excluded as No club.
+- **[burnclouds] D3. Tonight.** Recommended: **leave today out** and end the range at yesterday, so a sheet still being entered tonight never shows children as missing. The day after club the night is included.
+- **[burnclouds] D4. Threshold.** Recommended: **3 in a row by default**, choosable 2 to 6 on the screen, not saved.
+- **[burnclouds] D5. Volunteers.** Recommended: **children only** in this item. Volunteer planned absences already exist (S11). If volunteers are wanted later, it is a separate item with the same privacy review, and a planned absence never counts as missed.
+- **[burnclouds] D6. Joining date not known** (no `x_FirstSeen`, never present this season). Recommended: **not counted, shown on one line** under the list with the reason. The alternative, counting from the season start, could list a child who joined last week as missing all season.
+- **[burnclouds] D7. Where the button sits.** Recommended: **Attendance tab bar only**, beside Review sign-off dates. Not on the Tonight strip or To do.
+- **[burnclouds] D8. One class or all classes.** Recommended: **one class at a time**, so a leader sees only the class they are choosing to look at. All classes for a director could follow later.
+- **[burnclouds] D9. Row actions.** Recommended: **none** in the first version (no Open Person, no copy, no print). The leader closes the preview and follows up in person. An "Open Person" link could be added later; it would add the child to Recent places (existing behavior), which is why it is left out.
 
 ---
 

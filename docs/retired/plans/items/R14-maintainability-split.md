@@ -1,12 +1,12 @@
 # R14: dead code, then save/undo/History out of `app-season.js` (Implementation Plan)
 
-> **ADDED (Mike, 2026-11-13), do as Task 0, before the dead-code list below:** remove the shelved **photo / progress-patch import**: `Season.planProgressPatch` and `Season.applyProgressPlan` (`season.js`, about lines 976-1030), the patch dialog in `app-season.js` (about lines 1050-1080) and its button/menu entry and manual text, `test/progress-patch.test.js`, the patch parts of `awards-lifecycle`/`given-nodate`/other tests that call it, `docs/agents/progress-sheet-photo-agent.md`, and the BACKLOG "Photo-to-progress agent" note (mark REMOVED). Also remove the `Season.givenOf` export (R21 D3). Method: grep for every caller first (code, tests, index.html, docs); full sweep green before and after; bump the version line of each changed `.js`; CHANGELOG "Removed: the photo/progress-patch import (shelved 2026-11-05, dropped 2026-11-13)". If the progress-patch import wrote anything to the data file that a format section describes, update `docs/DATA-FORMAT.md` and `test/data-format-doc.test.js` too.
+> **ADDED (burnclouds, 2026-11-13), do as Task 0, before the dead-code list below:** remove the shelved **photo / progress-patch import**: `Season.planProgressPatch` and `Season.applyProgressPlan` (`season.js`, about lines 976-1030), the patch dialog in `app-season.js` (about lines 1050-1080) and its button/menu entry and manual text, `test/progress-patch.test.js`, the patch parts of `awards-lifecycle`/`given-nodate`/other tests that call it, `docs/agents/progress-sheet-photo-agent.md`, and the BACKLOG "Photo-to-progress agent" note (mark REMOVED). Also remove the `Season.givenOf` export (R21 D3). Method: grep for every caller first (code, tests, index.html, docs); full sweep green before and after; bump the version line of each changed `.js`; CHANGELOG "Removed: the photo/progress-patch import (shelved 2026-11-05, dropped 2026-11-13)". If the progress-patch import wrote anything to the data file that a format section describes, update `docs/DATA-FORMAT.md` and `test/data-format-doc.test.js` too.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Remove the leftovers BACKLOG R14 names (where they really are dead), then move the data-file state, drafts, undo/redo, save and the History tab out of `dev/app/app-season.js` into two new files, with **no change in behaviour**.
 
-**Architecture:** Part A (dead code) is tiny and can ship with any release. Part B (the split) is a pure move behind a narrow seam object `App.file`; it starts only after Wave 2 is released (Wave 2 Tasks 5, 8, 9, 11 edit `syncData`, `saveNow`, `markEdit`, `touchSeason` and the restore handler, which are exactly the lines that move) and only after Mike says go. This file refines Part B/C of `2026-11-13-wave4-docs-and-structure.md`; where they differ, this file wins.
+**Architecture:** Part A (dead code) is tiny and can ship with any release. Part B (the split) is a pure move behind a narrow seam object `App.file`; it starts only after Wave 2 is released (Wave 2 Tasks 5, 8, 9, 11 edit `syncData`, `saveNow`, `markEdit`, `touchSeason` and the restore handler, which are exactly the lines that move) and only after burnclouds says go. This file refines Part B/C of `2026-11-13-wave4-docs-and-structure.md`; where they differ, this file wins.
 
 **Tech Stack:** vanilla JS IIFE modules on `window.App`, Node 24 tests, Playwright (Chromium) browser tests. No new dependencies.
 
@@ -19,7 +19,7 @@ All line numbers are from 2026-11-13 (`app-season.js` 1.87.1, 1,205 lines, `app-
 - Never open real data (`archive/`, `~/Downloads`, `~/Nextcloud`, `dev/*.json`, `dev/*.csv`, `reports/`, `research_notes/`). Tests use `dev/test-data` and invented ids.
 - Each changed `.js`/`.html` bumps its own line-1 version (`make-deploy.sh` stops with "changed but the version number was not bumped" otherwise). A new file gets a line 1 of the form `(this.AwanaVersions = this.AwanaVersions || {})['app-save.js'] = '1.0.0';`. The release (`app-version`, `app-build` in `index.html`) is bumped once per release, in the release task.
 - `make-deploy.sh` finds scripts with the shell glob `dev/app/*.js` (minify loop, bump guard, service-worker SHELL): a new file is picked up with no script change; a file new to `deploy/` counts as "changed".
-- Do not deploy. Mike says "deploy".
+- Do not deploy. burnclouds says "deploy".
 - Commit messages end with the two attribution lines given in the session.
 
 ## Run commands
@@ -44,7 +44,7 @@ All from `dev/app` unless noted.
 
 ---
 
-## Part A: dead code (any time; no gate beyond Mike's normal OK)
+## Part A: dead code (any time; no gate beyond the owner's normal OK)
 
 ### Task A1: Remove what nothing uses
 
@@ -52,7 +52,7 @@ All from `dev/app` unless noted.
 - Modify: `dev/app/app-season.js` (`:9` initializer, `:420-426` `dueFor`, `:1194` its property), `dev/app/app-drive.js` (`:13-14`, `:20`, `:86`, `:193`), `dev/app/test/awards-badge-browser.test.js` (`:42` only, see decision)
 - Create: `dev/app/test/dead-code.test.js` (node, reads source text)
 
-**Decision on `dueFor` (recommended):** remove it and rewrite the one assertion in `awards-badge-browser.test.js:42` to ask the same question of the same data through the pure layer, `Season.suggestedAwards(App.season, id, 'Sparks')`, which is what `dueFor` used for non-jewel awards (Flight 3:16 is a suggested award, not a Blue Jewel). Before relying on it, run the old and new expressions side by side once in the test (both must be true on the TEST file), then drop the old one. Alternative if Mike prefers zero test edits: keep `dueFor` and its export, document it as a test hook, and only remove the other leftovers.
+**Decision on `dueFor` (recommended):** remove it and rewrite the one assertion in `awards-badge-browser.test.js:42` to ask the same question of the same data through the pure layer, `Season.suggestedAwards(App.season, id, 'Sparks')`, which is what `dueFor` used for non-jewel awards (Flight 3:16 is a suggested award, not a Blue Jewel). Before relying on it, run the old and new expressions side by side once in the test (both must be true on the TEST file), then drop the old one. Alternative if burnclouds prefers zero test edits: keep `dueFor` and its export, document it as a test hook, and only remove the other leftovers.
 
 - [ ] **Step 1: Prove it again.** From repo root: `grep -rn "dueFor" dev --include=*.js --include=*.html` (expect `app-season.js:420`, `:1194`, `awards-badge-browser.test.js:42`); `grep -rn "loadDirs\|st\.dirs\|\bKEY\b" dev/app/*.js` (expect only `app-drive.js:13,14,20,86,193`); `grep -rn "attHold" dev/app` (expect `app-season.js:9,35,371,372,374`, `index.html`, two tests). Anything else: stop and report.
 - [ ] **Step 2: Failing test** `dead-code.test.js`: `app-season.js defines no dueFor and exports none`; `attHold starts as a plain false` (source matches `attHold: false` and not `attHold: (()`); `app-drive.js has no KEY, loadDirs or st.dirs` (no `/\bKEY\b|loadDirs|\bdirs:|st\.dirs/`); `app-drive.js does not touch localStorage`. Run: first three FAIL, fourth PASS.
@@ -64,7 +64,7 @@ All from `dev/app` unless noted.
 
 ## Part B: the split (gated)
 
-**Gate (all must hold):** Wave 2 releases 2a, 2b and 2c committed and deployed; Part A done; the sweep green against the recorded baseline; Mike has said "go" to the split.
+**Gate (all must hold):** Wave 2 releases 2a, 2b and 2c committed and deployed; Part A done; the sweep green against the recorded baseline; burnclouds has said "go" to the split.
 
 ### Target shape
 
@@ -98,7 +98,7 @@ Principle: **moved text is byte-identical except at the seam**. Each seam crossi
 
 `App.file` members: `onSeason(fn)`, `setSeason(s, opts)`, `markEdit()`, `status()`, `sync()`, `pushUndo(changes)`, `updateUndo()`, `onSaved(fn)`, `nameOf(id)`; plus whatever Wave 2 forces (re-derived in B1). New globals: `App.file`, `App.holdAttendance`, `App.seasonReady`. All existing public names keep their names and meaning (`App.season`, `App.dirty`, `App.changed`, `App.canUndo`, `App.rebase`, `App.commitScope`, `App.resolveDraft`, `App.mergeIn`, `App.openSeason`, `App.saveNow`, `App.snapshotJson`, `App.draftPending`, `App.drawDraftBar`, `App.isDraftView`, `App.pcNeedHidden`, `App.seasonSource`).
 
-**Go/no-go on the seam:** if B1 finds more than **15** seam rows (today: 13) or any seam crossing that would need a statement reordered, stop and offer Mike the narrow option: History only (Task B3 without B2).
+**Go/no-go on the seam:** if B1 finds more than **15** seam rows (today: 13) or any seam crossing that would need a statement reordered, stop and offer burnclouds the narrow option: History only (Task B3 without B2).
 
 ### Load-order and listener rules (why "no behaviour change" holds)
 - `app-save.js` loads immediately before `app-season.js` and contains only code that was **above** line 247 in `app-season.js`, so every `document` listener it registers keeps its order relative to every other listener on the page. Same for `app-history.js` loading immediately after (its listeners are on `#h...` elements only).
@@ -137,7 +137,7 @@ Principle: **moved text is byte-identical except at the seam**. Each seam crossi
 - [ ] Full sweep, then on their own: `NODE_PATH=/tmp/claude-1000/shim/node_modules node test/service-worker-browser.test.js`, `node test/make-deploy.test.js`, `node test/deploy-stamp.test.js`.
 - [ ] `sh make-deploy.sh` (repo root) runs clean; check `deploy/app/sw.js` SHELL lists `app-save.js` and `app-history.js` and `deploy/app/` has both minified.
 - [ ] CHANGELOG ("no behaviour change: save, undo and History moved to their own files"), BACKLOG R14 done, report line counts before/after.
-- [ ] **Mike, by hand, before "deploy":** on the TEST club in a real browser: open a file (one with a bad date, to see the date-fix dialog), take attendance live and held (Apply, Discard), undo and redo with buttons and Ctrl+Z/Y, save (dot clears, status line), import a progress patch then undo it, name a version and restore one in History, start a new season. Then update a phone running the previous release and confirm Update now reaches the new one.
+- [ ] **burnclouds, by hand, before "deploy":** on the TEST club in a real browser: open a file (one with a bad date, to see the date-fix dialog), take attendance live and held (Apply, Discard), undo and redo with buttons and Ctrl+Z/Y, save (dot clears, status line), import a progress patch then undo it, name a version and restore one in History, start a new season. Then update a phone running the previous release and confirm Update now reaches the new one.
 
 ### Tests most likely to catch a slip
 - Undo/redo and the stack: `browser.test.js`, `held.test.js`/`leftovers-browser.test.js` (drafts, `isDraftView`, held attendance), `progress-patch-browser.test.js` (the `pushUndo` seam), `awards-recalc-browser`, `flags-browser`.
@@ -156,7 +156,7 @@ Principle: **moved text is byte-identical except at the seam**. Each seam crossi
 ### Go / no-go
 - **Go to B2** only when the Gate holds and B1's seam has at most 15 rows with no reordering.
 - **Stop B2/B3** (revert the working tree, report) if any test outside the structure tests changes result, or a seam crossing appears that is not in the table.
-- **No-go to release** unless the sweep matches the baseline, `make-deploy.sh` is clean, and Mike's by-hand pass is done.
+- **No-go to release** unless the sweep matches the baseline, `make-deploy.sh` is clean, and the owner's by-hand pass is done.
 - If B2 is no-go but B3 is clean, ship History alone (it has the fewest seam rows).
 
 ## Risks
@@ -167,7 +167,7 @@ Principle: **moved text is byte-identical except at the seam**. Each seam crossi
 - **Minifier:** `dev/tools/minify.js` sees two new files; `make-deploy.test.js` and the B4 check of `deploy/app` cover it.
 - **Phones on the previous release:** new files must be in SHELL or an offline start breaks; B4's sw check covers it.
 
-## Open questions for Mike
+## Open questions for burnclouds
 1. `dueFor`: remove it and change one assertion in `awards-badge-browser.test.js` (recommended), or keep it as a test hook?
 2. `App.canUndo` is unused by code and tests: remove in Part A too?
 3. File names: `app-save.js` and `app-history.js` OK, or `app-file.js` for the first?

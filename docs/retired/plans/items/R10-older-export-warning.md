@@ -15,8 +15,8 @@
 - Never open, read, list or print a real data file (`archive/`, `~/Downloads`, `~/Nextcloud`, `dev/*.json`, `dev/*.csv`, `reports/`, `research_notes/`). Tests use only `dev/test-data` (the TEST data file and the two TEST exports `20261028 -- demo-club-2026-27 TEST.csv` and `20261103 -- demo-club-2026-27 TEST.csv`) and copies of them in a temp folder.
 - Tests run from `dev/app`: `node test/<name>.test.js`. Browser tests need `NODE_PATH=/tmp/claude-1000/shim/node_modules`. The full sweep runs from the repo root: `NODE_PATH=/tmp/claude-1000/shim/node_modules sh dev/tools/run-tests.sh`. It finds every `test/*.test.js` by itself, so a new test file needs no registration.
 - Each changed `.js` file bumps its own version line (line 1: `(this.AwanaVersions = ...)['app.js'] = 'x.y.z'`) in the task that changes it. Today the versions are `app.js` `1.59.2` and `model.js` `1.8.1`; take whatever is current and bump the last part. `app-version` and `app-build` in `dev/app/index.html` (lines 6 and 7, today `1.51.06` / `2026-11-13`) are bumped **once per release**, in the release's wrap-up (Wave 2b, Task 10b). `make-deploy.sh` refuses changed files with unbumped versions.
-- **No data-format change.** `docs/DATA-FORMAT.md`, `test/data-format-doc.test.js`, `Season.SECTIONS` and the anonymizer `dev/tools/make-test-data.js` stay untouched. If an implementer finds they need to write a new field (for example "declined export"), stop: that is a format change and needs Mike's decision first.
-- Project rule: do not deploy. The work ends at a committed, swept dev tree. Mike says "deploy".
+- **No data-format change.** `docs/DATA-FORMAT.md`, `test/data-format-doc.test.js`, `Season.SECTIONS` and the anonymizer `dev/tools/make-test-data.js` stay untouched. If an implementer finds they need to write a new field (for example "declined export"), stop: that is a format change and needs the owner's decision first.
+- Project rule: do not deploy. The work ends at a committed, swept dev tree. burnclouds says "deploy".
 - Commit messages end with the two attribution lines given in the session.
 
 ## What the review and the earlier plan got right and wrong (checked against the code on 2026-11-13)
@@ -29,7 +29,7 @@
 | Earlier plan's browser test: "open the TEST data file with the 20261103 TEST export, then import the 20261028 one" | **Wrong premise.** | The TEST data file's `roster.pcAsOf` is `2026-10-28` (its `pcSource` is the 1028 TEST export). Opening it with the 1103 export opens the **review** (new people; see `import-browser.test.js` third test), so `pcAsOf` only becomes `2026-11-03` after Apply. Use a temp copy of the TEST data file with `roster.pcAsOf` set to `2026-11-03` (see Task 2). |
 | Earlier plan: the check goes "after the looks-like-an-export check and before `planImport`" | **Needs a correction.** | At that point `lastPc` and `colReport` have already been replaced (`app.js:178-179`). A Cancel would then leave the columns bar showing the old export's columns, and the Link-to-Planning-Center dialog (`app.js:687-700`) would offer that export's records. Put the guard **before** `lastPc = ...`. |
 
-## Decisions (proposed; open questions for Mike are at the end)
+## Decisions (proposed; open questions for burnclouds are at the end)
 1. **Older** means: the export's name starts with a real `yyyymmdd`, the file has a `pcAsOf` of the form `YYYY-MM-DD`, and the export date is strictly earlier. The same day does not count as older. An export with no date in its name is never "older", because it is stamped as today, as it is now.
 2. **No master or an empty roster** (first import, fresh start): no check. There is nothing to compare against.
 3. **Picked by hand** (`openFilesNow`, `app.js:1148`, and every route through the File menu or splash that ends there): show a `confirm`. OK goes on exactly as today, and `pcAsOf` then goes back to the export's date. That is honest, because the Planning Center data now comes from that export. Cancel returns before anything changes: no `lastPc`, no `colReport`, no `stampExport`, no `App.changed()`, no `recordImport`, and the tab does not switch to To do.
@@ -114,7 +114,7 @@ These are failure modes that a quick reading of the change would miss. Each has 
 
 ### Task 3: Help text, sweep and records (one commit; the release itself is the Wave 2b wrap-up)
 
-- [ ] **Step 1 (if Mike agrees, open question 4):** `info.js` Import help (`:14`, in the Planning Center export bullet). Add: "An export dated earlier than the Planning Center data already in the file asks before it is applied." Bump `info.js`. Run `node test/info.test.js`, then `info-browser`.
+- [ ] **Step 1 (if burnclouds agrees, open question 4):** `info.js` Import help (`:14`, in the Planning Center export bullet). Add: "An export dated earlier than the Planning Center data already in the file asks before it is applied." Bump `info.js`. Run `node test/info.test.js`, then `info-browser`.
 - [ ] **Step 2: Sweep:** `NODE_PATH=/tmp/claude-1000/shim/node_modules sh dev/tools/run-tests.sh`. Expected: no FAIL. Real-data tests show SKIP. If a test now fails with a dismissed confirm, see Review Focus 6.
 - [ ] **Step 3: Records.**
   - `CHANGELOG.md` "Next release": one line: "**Older Planning Center export** (R10): importing an export dated before the file's Planning Center data now asks first; an export opened earlier in the session is no longer re-applied to a newer file (a message says so). `model.js`, `app.js`; tests in `roster.test.js` and `import-browser.test.js`."
@@ -123,11 +123,11 @@ These are failure modes that a quick reading of the change would miss. Each has 
   - Roadmap status table: R10 is "done in dev".
 - [ ] **Step 4: Commit.** If R10 ships alone instead of inside Wave 2b, also bump `app-version` to the next free `1.51.x` and `app-build` to the day, then run `sh make-deploy.sh` (it must run clean: no STOP; do not rsync).
 
-## Needs Mike (by hand)
+## Needs burnclouds (by hand)
 - **Phone check (2 minutes):** on the phone, open the current data file, then Import an older export from Downloads. The native confirm should be readable and Cancel should change nothing (no unsaved dot). Then import the current export. It should not ask.
 - **Real-file sanity (no data shown):** the app's (i) file info shows "Planning Center data as of". Check that it is a real date on his file. If it is the day he first opened an undated export, see open question 2.
 
-## Open questions for Mike
+## Open questions for burnclouds
 1. **Automatic re-apply:** skip with a message (proposed), or ask? Asking is unsafe because the same path runs inside a Drive merge-save.
 2. **Undated export names:** today an undated name is stamped with the day it was opened. A later, correctly dated export from a few days earlier would then be reported as "older". Proposed: leave it. The file check already warns about undated names, and the question can be answered OK.
 3. **Ask or refuse?** Proposed: ask. An older export is sometimes intended (redoing an import after a mistake).
@@ -135,6 +135,6 @@ These are failure modes that a quick reading of the change would miss. Each has 
 
 ## Risks
 - **Wave 2 Task 5 also edits `importPc`** (the `App.changed()`/`App.rebase()` lines `:185-186`). The two edits touch different lines. Whichever lands second merges by hand. R10's guard sits above both.
-- **Pre-existing, not fixed here:** a newer export opened earlier in the session is still re-applied after a Drive merge refresh (`app-drive.js:149`), and that can open the review dialog after a save. Note it in BACKLOG as a follow-up if Mike wants. R10 only removes the older-export case.
+- **Pre-existing, not fixed here:** a newer export opened earlier in the session is still re-applied after a Drive merge refresh (`app-drive.js:149`), and that can open the review dialog after a save. Note it in BACKLOG as a follow-up if burnclouds wants. R10 only removes the older-export case.
 - **Tests that import out of order:** see Review Focus 6. The sweep finds them.
 - **Size:** about 15 lines of code and 5 tests. One short session.

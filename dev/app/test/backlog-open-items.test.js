@@ -44,7 +44,7 @@ check('B2', 'Puggles attendance sheet has mark cells under the dates', () => {
 // If the TEST file has no Puggles child, B2 above passes vacuously. This makes that visible instead of silent.
 check('B2-fixture', 'the TEST file has a Puggles child, so the B2 check is real', () => { const x = load(); assert(x.master.people.some(q => M.isActive(q) && M.groupOf(M.room(q)) === 'Puggles'), 'no Puggles child in the TEST file'); });
 
-// ---- B5: BY DESIGN (Mike, 2026-11-14): whoever holds the No Photos list is cleared for the full PII/PHI set, so the list prints the Medical Notes field as "Parent note". Do not "fix" this. ----
+// ---- B5: BY DESIGN (burnclouds, 2026-11-14): whoever holds the No Photos list is cleared for the full PII/PHI set, so the list prints the Medical Notes field as "Parent note". Do not "fix" this. ----
 check('B5-by-design', 'No Photos list still prints the parent note (decision 2026-11-14: its audience is cleared for all PII/PHI)', () => {
   const x = load(), p = x.master.people.find(q => M.isActive(q) && M.groupOf(M.room(q)) === 'Sparks');
   const C = M.C; p[C.MED] = 'SECRETMEDICAL epi-pen'; p[M.X.NOPHOTOS] = '1';

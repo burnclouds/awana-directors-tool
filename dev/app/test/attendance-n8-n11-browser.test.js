@@ -2,7 +2,7 @@
 // N8: the rotated "Attendance" word is centered in its column on every class that keeps it; Puggles (one box a night) have no rotated row;
 //     the screen night tables keep their left-aligned second column; the printed tables run the full width.
 // N11: 20 rows a page; a class of more than 20 goes on to a page 2 of 2; the top of the page is clear for a three-hole punch (0.85in from the paper edge).
-//     Cubbies (Mike, 2026-11-20): four sub-cells a night, the first Attendance, the other three blank-headed for writing in.
+//     Cubbies (burnclouds, 2026-11-20): four sub-cells a night, the first Attendance, the other three blank-headed for writing in.
 // Invented test club only. Usage: NODE_PATH=<dir with playwright> node test/attendance-n8-n11-browser.test.js
 const { open } = require('./lib/app-page'), assert = require('assert');
 (async () => {
@@ -59,7 +59,7 @@ const { open } = require('./lib/app-page'), assert = require('assert');
     assert.deepStrictEqual(info.rows, [20, 20]);
     assert.strictEqual(info.named[0], 20); assert(info.named[1] >= 1 && info.named[0] + info.named[1] >= 25, JSON.stringify(info.named));
   });
-  // N50 (Mike, 2026-11-20): row numbers on every attendance sheet, the blank write-in rows too; on page 2 of a big class the numbers carry on (21 and up).
+  // N50 (burnclouds, 2026-11-20): row numbers on every attendance sheet, the blank write-in rows too; on page 2 of a big class the numbers carry on (21 and up).
   await t.test('N50 every row of every attendance sheet is numbered 1 to 20, blank rows included', async () => {
     const bad = await page.evaluate(() => { const out = []; document.querySelectorAll('#report .sheet').forEach(sh => { const t = sh.querySelector('h2').textContent; if (/page 2 of/.test(t)) return; [...sh.querySelectorAll('tbody tr')].forEach((tr, i) => { const c = tr.cells[0]; if (!c.classList.contains('num') || c.textContent.trim() !== String(i + 1)) out.push(t + ' row ' + (i + 1) + ': "' + c.textContent.trim() + '"'); }); }); return out; });
     assert.deepStrictEqual(bad, []);
@@ -82,7 +82,7 @@ const { open } = require('./lib/app-page'), assert = require('assert');
       assert(gap >= 0.45 * 96 - 0.5, 'padding-top ' + gap + 'px');
     });
   });
-  // Mike 2026-11-20: a Cubbies night has four sub-cells: the first is Attendance (filled from the record), the other three have blank headings and are left for writing in.
+  // burnclouds 2026-11-20: a Cubbies night has four sub-cells: the first is Attendance (filled from the record), the other three have blank headings and are left for writing in.
   await t.test('Cubbies: four sub-cells a night, the first headed Attendance, the other three with blank headings', async () => {
     await t.report('attendance');
     const m = await page.evaluate(() => { const sh = [...document.querySelectorAll('#report .sheet')].find(x => /^Cubbies/.test(x.querySelector('h2').textContent)), dates = [...sh.querySelectorAll('th.date')];

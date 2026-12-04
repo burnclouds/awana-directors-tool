@@ -231,7 +231,7 @@ test('setPriorities keeps the three fixed ones first and on, stores only what di
   TeamPlan.setPriorities(s, { order: ['apart', 'turnout', 'grade'], off: [] });
   assert(!('teamPlan' in s.config), 'back to the defaults: nothing stored');
 });
-test('the order Mike sets decides which soft priority weighs most', () => {
+test('the order burnclouds sets decides which soft priority weighs most', () => {
   const s1 = fresh(), s2 = fresh(); TeamPlan.setPriorities(s2, { order: ['grade', 'turnout', 'apart'], off: [] });
   assert.deepStrictEqual(TeamPlan.priorities(s1).order.slice(3), ['apart', 'turnout', 'grade']); assert.deepStrictEqual(TeamPlan.priorities(s2).order.slice(3), ['grade', 'turnout', 'apart']);
 });

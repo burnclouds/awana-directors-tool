@@ -8,7 +8,7 @@
 
 **Tech Stack:** Plain browser JS (no build except terser in `make-deploy.sh`), Node test scripts in `dev/app/test/`, Playwright (`NODE_PATH=<dir with playwright>`) for browser tests.
 
-**Spec:** `docs/superpowers/specs/2026-11-05-awards-simplify-design.md` (approved by Mike 2026-11-05, including: no Awards status report).
+**Spec:** `docs/superpowers/specs/2026-11-05-awards-simplify-design.md` (approved by burnclouds 2026-11-05, including: no Awards status report).
 
 ## Global Constraints
 
@@ -17,7 +17,7 @@
 - An empty `held` is left out of the saved file (as `givenNoDate` is).
 - Given semantics (`given`, `givenNoDate`, `givenShown`) do not change. Given is set on Progress only.
 - No children's names in tests, docs or changelog; use invented names.
-- Do not commit, push or deploy unless Mike asks. "Checkpoint" steps mean: run the named tests and stop.
+- Do not commit, push or deploy unless burnclouds asks. "Checkpoint" steps mean: run the named tests and stop.
 - Remaining reports: *Awards to hand out (one page per class)* (`handOut`) and *End-of-year awards (list)* (`ceremony`). Removed: `weeklyAwards`, `awardStatus`.
 
 ## Review Focus
@@ -123,7 +123,7 @@
 - [ ] **Step 1:** Rewrite the manual and notes to say: slides = earned and not announced and not held; *Mark all announced*; Hold; Hand out report by class; Given and Announced on Progress; removed Weekly awards and Awards status reports; note that an app older than 1.50.9 drops `held` and `handEarned` when it saves.
 - [ ] **Step 2:** Bump versions to 1.50.9; add the CHANGELOG entry.
 - [ ] **Step 3: Run** the full list in README *Tests* that needs no real files (`season`, `pace`, `check`, `awards-*`, `given-*`, `slides`, `reports-*`, `info`, `versions`, `doc-examples`, `merge`, `store`, `stats`, `compact-file`), then the Playwright ones touched, then `node test/mobile-audit.js`. Expected: all PASS, nothing scrolling sideways on a phone-size screen.
-- [ ] **Step 4:** Report to Mike what passed and what could not run (tests needing the real export). Do not run `make-deploy.sh` or commit until he asks.
+- [ ] **Step 4:** Report to burnclouds what passed and what could not run (tests needing the real export). Do not run `make-deploy.sh` or commit until he asks.
 
 ---
 

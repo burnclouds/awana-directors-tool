@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Find every way the data in a working file drifts from what its History replays to; prove each with a failing test on TEST data; fix each (log the change, or repair the drift once); give Mike a safe by-hand tool that prints only counts and kinds of differences; after that the replay warning means "edited outside the app" again.
+**Goal:** Find every way the data in a working file drifts from what its History replays to; prove each with a failing test on TEST data; fix each (log the change, or repair the drift once); give burnclouds a safe by-hand tool that prints only counts and kinds of differences; after that the replay warning means "edited outside the app" again.
 
 **Status of this plan:** complete as a plan (2026-11-13). It refines Wave 2 Tasks 4 and 5 (`docs/superpowers/plans/2026-11-13-wave2-data-safety.md`) and replaces them when executed: same three suspected causes, plus evidence gathered on the TEST file, two more causes, a shared `Season.replayDiff`, a save-time safety net and a different home for the repair button. Where this file and Wave 2 Tasks 4-5 disagree, this file wins.
 
@@ -15,9 +15,9 @@
 ## Global Constraints
 - Use the Edit and Write tools to change files; scripted rewrites (`sed -i`, `node -e` that writes files) are blocked by the auto-mode classifier. Tests may run anything.
 - Never read, print or copy a real data file (`archive/`, `~/Downloads`, `~/Nextcloud`, `dev/*.json`, `dev/*.csv`, `reports/`, `research_notes/`). Work on `dev/test-data` and scripted operations. Invented ids only (`7000001_Test_Kid`); tests that use the TEST file pick ids with `Object.keys(...)`, never by name.
-- The real file is only ever touched by Mike, by hand, with `replay-report.js`, which prints counts and kinds, never names, ids, dates of records or values.
+- The real file is only ever touched by burnclouds, by hand, with `replay-report.js`, which prints counts and kinds, never names, ids, dates of records or values.
 - Each changed `.js` gets its own line-1 version bumped; `app-version` / `app-build` in `index.html` bumped once, in the last task. CHANGELOG ("Next release"), README (new tests and tool), BACKLOG (R20 "done in dev"), `docs/DATA-FORMAT.md` in the same commit as any semantic change.
-- Do not deploy. Mike says "deploy".
+- Do not deploy. burnclouds says "deploy".
 - Commit messages end with the two attribution lines given in the session.
 
 ## What the check really tests (read before touching anything)
@@ -150,7 +150,7 @@ Side finding (not R20; note in BACKLOG): `renameAward` renames `awardLists`, `aw
 - Create: `docs/superpowers/plans/items/R20-findings.md`
 
 - [ ] **Step 1:** Write the note: per cause, the test name, FAIL or PASS, the shapes it produced (from running `replay-report.js` on the temp files the tests write; add an env switch `R20_KEEP=dir` to the causes test to keep them), and the corrected writers table rows. Invented ids only.
-- [ ] **Step 2 (Mike, by hand, on the real file).** From the repo root: `node dev/tools/replay-report.js <path to the newest working data file>`. It reads the file, prints shapes and counts, writes nothing. Before pasting, glance at the output: there must be no names, ids or values; if a line shows something personal, do not paste it, say which shape line it was. Paste the output into the session.
+- [ ] **Step 2 (burnclouds, by hand, on the real file).** From the repo root: `node dev/tools/replay-report.js <path to the newest working data file>`. It reads the file, prints shapes and counts, writes nothing. Before pasting, glance at the output: there must be no names, ids or values; if a line shows something personal, do not paste it, say which shape line it was. Paste the output into the session.
 - [ ] **Step 3: Compare** the pasted shapes with the note. Expected from the evidence: most lines are cause 1 (`awards › <date> › <id>`, `given › <id> › <award>` pairs, `config › awardLists|progress ›…`), "last logged" days before 2026-11-04, `Changed by this open's upgrades: 0`. **Stop rule:** a shape not explained by causes 1-6 gets its own cause row, a failing test in `replay-causes.test.js`, and a fix task before Task 8.
 - [ ] **Step 4: Commit** the note.
 
@@ -197,7 +197,7 @@ Side finding (not R20; note in BACKLOG): `renameAward` renames `awardLists`, `aw
 
 - [ ] **Step 1:** Make the Task 2 step 5 node tests call a shared helper that follows the new rule (`edited || diff non-empty` -> record) so they describe the fixed behaviour; confirm they still FAIL against a copy of the old rule kept in the test as `oldRule` (one assertion) and PASS with the new rule.
 - [ ] **Step 2: Implement** both changes. Check `importPc`'s first-load branch and the review path (`applyDecided`) are unchanged.
-- [ ] **Step 3: Run** `node test/replay-causes.test.js`, then `import-browser`, `import-conflicts-browser`, `replay-open-browser`, `drive-inplace-browser` with the shim. Expected: PASS. Watch for tests that assumed "an unchanged export leaves the file saved": an export that only moves `pcAsOf` now marks the file unsaved (see open question 1); update those assertions only after Mike answers.
+- [ ] **Step 3: Run** `node test/replay-causes.test.js`, then `import-browser`, `import-conflicts-browser`, `replay-open-browser`, `drive-inplace-browser` with the shim. Expected: PASS. Watch for tests that assumed "an unchanged export leaves the file saved": an export that only moves `pcAsOf` now marks the file unsaved (see open question 1); update those assertions only after burnclouds answers.
 - [ ] **Step 4: Commit** (bump `app.js`, `app-season.js`).
 
 ### Task 7: Open-time tidying, the save-time net, restore (causes 4, 5, 6)
@@ -222,14 +222,14 @@ Side finding (not R20; note in BACKLOG): `renameAward` renames `awardLists`, `aw
 
 - [ ] **Step 1: DATA-FORMAT.md.** 10.1: History can hold a `File upgrade` entry (time repeats the previous entry), a `Reconciled` entry, `Tidied on open`, `Unlogged changes`. 10.4: what the check tests (the "read first" section above, short), what Reconcile does, that a warning after this release means a change outside the app or a new bug. 11.1: new order (sections, roster, calendar, rotation, history copied before the upgrades; then the `File upgrade` entry). 15 item 6: fixed, with the causes. Mention the side finding on `announcedNoDate` / `blueDrops` only if Task 2 confirmed it.
 - [ ] **Step 2: Full sweep:** `NODE_PATH=/tmp/claude-1000/shim/node_modules sh dev/tools/run-tests.sh` from the repo root. Expected: no FAIL beyond the known baseline (see memory "App test setup").
-- [ ] **Step 3: Bookkeeping.** Every changed `.js` has its own version bumped (check with `git diff --stat` and line 1 of each); bump `app-version` and `app-build` once. CHANGELOG "Next release": Reconcile History; upgrades and export refreshes now logged; what Mike should do once (open the working file, History › Reconcile History, save). README: the new tests and `dev/tools/replay-report.js`. BACKLOG: R20 "FIXED in dev <date>, not deployed"; add the side finding as a new item if confirmed.
+- [ ] **Step 3: Bookkeeping.** Every changed `.js` has its own version bumped (check with `git diff --stat` and line 1 of each); bump `app-version` and `app-build` once. CHANGELOG "Next release": Reconcile History; upgrades and export refreshes now logged; what burnclouds should do once (open the working file, History › Reconcile History, save). README: the new tests and `dev/tools/replay-report.js`. BACKLOG: R20 "FIXED in dev <date>, not deployed"; add the side finding as a new item if confirmed.
 - [ ] **Step 4: Commit.** Do not deploy.
 
 ## Run commands
 - One node test, from `dev/app`: `node test/replay-causes.test.js` (likewise `season`, `validate`, `datamerge`, `merge`, `replay-report`).
 - One browser test, from `dev/app`: `NODE_PATH=/tmp/claude-1000/shim/node_modules node test/replay-open-browser.test.js`.
 - Everything: `sh dev/tools/run-tests.sh` (add `--node-only` without Playwright; a name filter as the last argument, e.g. `sh dev/tools/run-tests.sh replay`).
-- By hand (Mike only, real file): `node dev/tools/replay-report.js <file>`.
+- By hand (burnclouds only, real file): `node dev/tools/replay-report.js <file>`.
 
 ## Release rules
 - Each changed `.js` bumps its own line-1 version (`make-deploy.sh` refuses otherwise): expected `season.js`, `validate.js`, `app-season.js`, `app.js`; `index.html` if the button markup lives there.
@@ -237,7 +237,7 @@ Side finding (not R20; note in BACKLOG): `renameAward` renames `awardLists`, `aw
 - CHANGELOG, README, BACKLOG in Task 8; DATA-FORMAT.md in the same commit as each semantic change (Tasks 4, 5, 7 touch History's meaning; Task 8 tidies the wording).
 - No data-format version bump: old apps read the new entries as ordinary History entries.
 
-## Open questions for Mike
+## Open questions for burnclouds
 1. **Export refreshes now mark the file unsaved** when only a balance, a new column or the export date changed (cause 2 fix). OK? The alternative is to treat `pcAsOf`, `pcSource`, `pcCols` and the money columns like `x_LastSeen` (never logged, never compared); simpler, but then History cannot show or undo them.
 2. **Reconcile once on the working file**: after the release, open the newest file, History › Reconcile History, save. One version with a few hundred changes. Fine, or would you rather keep the warning and live with it?
 3. **`File upgrade` as a named version** (a tag, so it shows like a named version and nothing folds into it), or a plain entry with a separate "never fold" flag?
@@ -246,13 +246,13 @@ Side finding (not R20; note in BACKLOG): `renameAward` renames `awardLists`, `aw
 
 ## Risks
 - **Drive lineage and merge base.** `fromJson` now appends an entry to old files. Both sides of a Drive save go through `fromJson`, and the entry is deterministic (same `t`, same changes), so the shared-entry base still matches; Task 4 step 4 proves it. Two copies on different app versions write different upgrade entries: the base falls back one entry, which the merge handles.
-- **Reconcile hides real damage.** It records whatever differs, including a genuine outside edit. Mitigation: the button says how many places, the tool lets Mike see shapes first (Task 3), and Restore to the previous version undoes it.
+- **Reconcile hides real damage.** It records whatever differs, including a genuine outside edit. Mitigation: the button says how many places, the tool lets burnclouds see shapes first (Task 3), and Restore to the previous version undoes it.
 - **Restore across an upgrade** now re-runs `fromJson`; a restore to an old version re-upgrades and logs it again (correct, but one more entry).
 - **More unsaved prompts** (open questions 1 and 4) could annoy at the door on club night; an auto-save covers it if on.
 - **Performance:** `fromJson` takes two snapshots and a diff on every open (and in the validator, Drive lineage, merge). Measure on the TEST file in Task 4; expect milliseconds.
-- **Privacy:** the tool's shape rules decide what is printed. Its test asserts that no id, no custom award name and no value appears; Mike still reads the output before pasting.
+- **Privacy:** the tool's shape rules decide what is printed. Its test asserts that no id, no custom award name and no value appears; burnclouds still reads the output before pasting.
 - **Wave 2 overlap:** R18 (Task 6 of Wave 2) migrates `x_ClubberID` and `driveDirs` on open; it must land after Task 4 so its migrations are logged by the `File upgrade` entry. Do not execute Wave 2 Tasks 4-5 as well as this plan.
 
 ## Self-review
 - Coverage: every cause in the table has a failing test (Task 2) and a fix (Tasks 4-7); the already-drifted real file has Reconcile (Task 5); the by-hand tool is Task 1 and its use Task 3; the writers table is re-checked in Task 2 step 1.
-- Order: tool -> tests (red) -> findings and Mike's check (stop rule) -> fixes in cause order -> docs and sweep.
+- Order: tool -> tests (red) -> findings and the owner's check (stop rule) -> fixes in cause order -> docs and sweep.

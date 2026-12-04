@@ -16,13 +16,13 @@
 - Tests run from `dev/app`: `node test/<name>.test.js`; browser tests need `NODE_PATH=/tmp/claude-1000/shim/node_modules`. Full sweep from the repo root: `NODE_PATH=/tmp/claude-1000/shim/node_modules sh dev/tools/run-tests.sh` (filter: `sh dev/tools/run-tests.sh drive`).
 - Each changed `.js` bumps its **own** version on line 1 in the task that changes it (today: `drive.js` 1.3.1, `app-drive.js` 1.17.0, `app.js` 1.59.2, `app-season.js` 1.87.1; bump the last number). `app-version`/`app-build` in `dev/app/index.html` (lines 6 and 7, today `1.51.06` / `2026-11-13`) are bumped **once per release**, in the release wrap-up (wave 2 plan Task 10b; expected `1.51.08`). `make-deploy.sh` refuses changed files with an unbumped release.
 - No data-file change: `docs/DATA-FORMAT.md`, `Season.SECTIONS`, `test/data-format-doc.test.js` and `dev/tools/make-test-data.js` are untouched. If an implementer finds they need a new `config` key, stop and ask (it would pull in all four).
-- Project rule: do not deploy. End at a committed, swept dev tree; Mike says "deploy".
+- Project rule: do not deploy. End at a committed, swept dev tree; burnclouds says "deploy".
 - Commit messages end with the two attribution lines given in the session.
 
 ## What the review and the earlier outline got right and wrong (checked against the code on 2026-11-13)
 | Claim | Verdict | Evidence |
 |---|---|---|
-| `drive.js:47` asks for a token with no user gesture | **Holds.** | `connect()` (`drive.js:37-49`) calls `requestAccessToken({ prompt: '' })` whenever the token is missing or within 60 s of expiry; an automatic save reaches it through `App.driveSave.go` -> `saveInPlace` -> `D.head` -> `api` -> `connect`. Whether the browser blocks it, opens a window, or never calls back cannot be shown in a test (Task 6, Mike). |
+| `drive.js:47` asks for a token with no user gesture | **Holds.** | `connect()` (`drive.js:37-49`) calls `requestAccessToken({ prompt: '' })` whenever the token is missing or within 60 s of expiry; an automatic save reaches it through `App.driveSave.go` -> `saveInPlace` -> `D.head` -> `api` -> `connect`. Whether the browser blocks it, opens a window, or never calls back cannot be shown in a test (Task 6, burnclouds). |
 | `App.download`'s catch alerts and downloads on every auto-save | **Holds.** | `app.js:68`: any rejection of `App.driveSave.go` -> `alert(...)` + `local()`, with no look at `opts.auto`. |
 | `saveNow` calls `markSaved()` before the Drive promise settles | **Holds.** | `app-season.js:237`: `App.download(...)` then `markSaved()` on the same line, then `Promise.resolve(sent).then(() => resolve(true), () => resolve(true))`: resolves **true even on failure**. |
 | "a cancelled merge leaves the file showing saved" | **Holds, but the download is deliberate.** | The cancel throws `e.cancelled` (`app-drive.js:119`), `App.download` downloads a copy (pinned by `drive-inplace-browser.test.js:145`, "cancelling the merge writes nothing to Drive (a copy of this file is downloaded instead...)"). Keep the copy; fix only the "saved". |
@@ -33,7 +33,7 @@
 | Wave 2 Task 8: make `connected()` use the 60 s margin | **Changed here.** | `connected()` (`drive.js:126`) feeds the Options card and the "Sign out" menu item; changing its meaning is unnecessary. Add an optional margin argument instead (Task 1). The automatic save needs a bigger margin than 60 s anyway: an in-place save makes 4 to 8 calls (head, read, update, revisions, maybe readRevision/update again, pin), and the token must not run out in the middle (a later call would then ask for a token). |
 | Wave 2 Task 8: `runAuto` must change | **Not needed.** | `runAuto` (`app-update.js:83-88`) already only writes "Auto-saved" when `saveNow` resolves true, and `scheduleAuto` re-arms the timer either way. Once `saveNow` resolves false on failure, it is already right. |
 
-## Decisions taken in this plan (Mike can overrule; see Open questions)
+## Decisions taken in this plan (burnclouds can overrule; see Open questions)
 - **D1. Every automatic Drive failure is quiet,** not only sign-in: no alert, no download, no picker. The file stays unsaved (the existing dot, unsaved-edits count and bold nudge after 20 edits or 15 minutes, `app-season.js:144-165`, keep saying so), and the next interval tries again. One exception kept on purpose: an automatic in-place save that merged and **dropped** this copy's clashing changes still alerts (`app-drive.js:152`); losing an edit must be told.
 - **D2. Where "waiting" is shown:** `#driveStatus` (which the Save area and the (i) tooltip already use for "Google Drive: saved 14:05") reads `Google Drive: auto-save is waiting, press Save to sign in again` (or `... could not reach Google Drive at 14:05; it will try again`), and **one** `App.flash(..., 'info')` per waiting spell (not per interval) says the same. The flash is a non-blocking banner that hides itself after 8 s (`app.js:519-522`); it is not an alert.
 - **D3. A Drive save you pressed that fails** still alerts and downloads a copy (unchanged, `drive-browser.test.js:75` and the cancelled-merge test pin it), **but the file stays unsaved**: Drive does not have it, the next auto-save or Save should still send it, and `beforeunload` should still warn. `saveNow` resolves `false`, so Update now does not reload over it (`app-update.js:54` already says "The update was not applied: your changes were not saved.").
@@ -146,21 +146,21 @@ Failure modes no single happy-path test catches; each names its test.
 ### Task 4: Check `runAuto` and Options need nothing (no code expected)
 
 - [ ] **Step 1:** Read `app-update.js:83-92` and confirm: `runAuto` writes "Auto-saved" only when `saveNow` resolves true and `scheduleAuto` re-arms regardless. Confirm with test 3.2 (no "Auto-saved" text change during waiting; it still says the last real time).
-- [ ] **Step 2:** Options' Drive card (`App.driveInfo().connected`, `app-drive.js:180`) still uses `D.connected()` with no margin: no change. If Mike wants the card to show the waiting state too (Open question 3), add `waiting: App.driveSave.waiting()` to `driveInfo` and a line on the card, with its own test; otherwise nothing.
+- [ ] **Step 2:** Options' Drive card (`App.driveInfo().connected`, `app-drive.js:180`) still uses `D.connected()` with no margin: no change. If burnclouds wants the card to show the waiting state too (Open question 3), add `waiting: App.driveSave.waiting()` to `driveInfo` and a line on the card, with its own test; otherwise nothing.
 
 ### Task 5: Release wrap-up (inside wave 2 release 2b, Task 10b there)
 - [ ] **Step 1:** File versions bumped (Tasks 1 to 3); `app-version`/`app-build` in `dev/app/index.html` once for release 2b.
 - [ ] **Step 2:** `NODE_PATH=/tmp/claude-1000/shim/node_modules sh dev/tools/run-tests.sh`. Expected: no failures.
 - [ ] **Step 3:** `sh make-deploy.sh` runs clean (no STOP). Do not rsync to production.
-- [ ] **Step 4:** CHANGELOG "Next release": "**Fix: an automatic save to Google Drive no longer pops up, alerts or downloads a file when it cannot save** (R11). After the Google sign-in runs out (about an hour), after an app update, offline, or with no folder chosen, auto-save now waits quietly (Google Drive: auto-save is waiting...) and tries again; the next Save you press signs in. The file is shown as saved only after Drive confirms it, and an edit made during a save stays unsaved. A Drive save you press that fails still downloads a copy, but the file now stays unsaved because Drive does not have it." README: list `drive-autosave-browser.test.js`. BACKLOG R11: "FIXED in dev <date>, not deployed; needs Mike's real-browser check (Task 6)".
+- [ ] **Step 4:** CHANGELOG "Next release": "**Fix: an automatic save to Google Drive no longer pops up, alerts or downloads a file when it cannot save** (R11). After the Google sign-in runs out (about an hour), after an app update, offline, or with no folder chosen, auto-save now waits quietly (Google Drive: auto-save is waiting...) and tries again; the next Save you press signs in. The file is shown as saved only after Drive confirms it, and an edit made during a save stays unsaved. A Drive save you press that fails still downloads a copy, but the file now stays unsaved because Drive does not have it." README: list `drive-autosave-browser.test.js`. BACKLOG R11: "FIXED in dev <date>, not deployed; needs the owner's real-browser check (Task 6)".
 - [ ] **Step 5: Commit.**
 
-### Task 6 (Mike, by hand, real Google account; cannot be automated)
+### Task 6 (burnclouds, by hand, real Google account; cannot be automated)
 1. **Laptop, Chrome:** open the club file from Drive, Options: auto-save on, 5 minutes. Leave it 70 minutes, make an edit, wait one interval. Expected: no window, no alert, no download; the banner and the (i) say auto-save is waiting. Press Save: Google's window (or a silent sign-in) appears straight from the click; the file saves; the dot clears.
 2. **Phone (iPhone Safari and/or Android Chrome, whichever leaders use):** the same, and especially that **pressing Save** after the wait does get a sign-in window (Safari is stricter about windows opened after awaited work: in a pressed save the token request comes after `guardedSave`, the queue and `D.head`'s script load). If Safari blocks it, that is a new item (sign in first on the click, then save), not a reason to undo R11.
 3. **After Update now** with Drive saving on and auto-save on: no window and no download at the next interval; Save signs in.
 
-## Open questions for Mike
+## Open questions for burnclouds
 1. **D3:** after a Drive save you pressed fails and a copy is downloaded, should the file stay "unsaved" (recommended: Drive does not have it, auto-save will keep trying, closing the tab warns) or show "saved" as today?
 2. **D2:** is one banner per waiting spell right, or should it repeat (say every 15 minutes) while edits pile up? The bold "unsaved" nudge after 20 edits or 15 minutes already exists.
 3. Should the Options Drive card also say "Auto-save is waiting for you to sign in" (Task 4 Step 2)?
@@ -171,4 +171,4 @@ Failure modes no single happy-path test catches; each names its test.
 - **Behaviour change for pressed saves (D3):** leaders who press Save, see the "downloaded instead" alert and then close the tab now get the browser's "leave site?" question. Intended, but mention it in the release note.
 - **The `app-drive.js:148` trap:** if Task 2 Step 3 is skipped, every merged save alerts and the screen never refreshes. Review Focus 3 covers it.
 - **R7 depends on this:** wave 2 Task 9 replaces the same line 148 branch; do R11 first and let R7 consume `App.editSeq()` and `opts.seq` (its own snapshot should use the text the save sent).
-- **A silent failure can last a long time** (D1): the only signs are the unsaved dot/count, the nudge and one banner. Mitigated by the nudge; Mike may want more (Open question 2).
+- **A silent failure can last a long time** (D1): the only signs are the unsaved dot/count, the nudge and one banner. Mitigated by the nudge; burnclouds may want more (Open question 2).
