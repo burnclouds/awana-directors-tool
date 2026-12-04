@@ -7,11 +7,6 @@ on:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
 concurrency:
   # A deploy in progress is never cancelled by a newer push: the newer one waits and then publishes.
   group: pages
@@ -21,6 +16,8 @@ jobs:
   # N9.1: the node tests run first and must pass before the site is published (a failing test stops the deploy). Gate turned on 2026-11-19 after the first green run on GitHub.
   test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -36,27 +33,16 @@ jobs:
   deploy:
     needs: test
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
-      # The environment URL reads only the first deploy step's page_url output.
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deploy_result.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
-      # N9 point 7: a record of each deploy on the run's summary page: commit, version, build, the source the page was built from, and the test job's result.
-      - name: Record this deploy
-        env:
-          COMMIT: ${{ github.sha }}
-          TESTS: ${{ needs.test.result }}
-        run: |
-          {
-            echo "## Deploy record"
-            echo "- Commit: $COMMIT"
-            echo "- Version: $(sed -n 's/.*name="app-version" content="\([^"]*\)".*/\1/p' deploy/app/index.html | head -1)"
-            echo "- Build: $(sed -n 's/.*name="app-build" content="\([^"]*\)".*/\1/p' deploy/app/index.html | head -1)"
-            echo "- Built from: $(sed -n 's/.*name="app-source" content="\([^"]*\)".*/\1/p' deploy/app/index.html | head -1)"
-            echo "- Node tests (test job): $TESTS"
-          } >> "$GITHUB_STEP_SUMMARY"
       # Each attempt has its own artifact name, so a rerun can never find two uploads with the same name.
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -85,15 +71,51 @@ jobs:
         uses: actions/deploy-pages@v4
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
-      # The environment URL uses only the first deploy step's page_url output.
-      - name: Check the deploy succeeded
+      - id: deploy_result
+        name: Check the deploy succeeded
         if: always()
         env:
-          A: ${{ steps.deployment.outcome }}
-          B: ${{ steps.deployment_retry_1.outcome }}
-          C: ${{ steps.deployment_retry_2.outcome }}
+          FIRST_OUTCOME: ${{ steps.deployment.outcome }}
+          FIRST_URL: ${{ steps.deployment.outputs.page_url }}
+          RETRY_1_OUTCOME: ${{ steps.deployment_retry_1.outcome }}
+          RETRY_1_URL: ${{ steps.deployment_retry_1.outputs.page_url }}
+          RETRY_2_OUTCOME: ${{ steps.deployment_retry_2.outcome }}
+          RETRY_2_URL: ${{ steps.deployment_retry_2.outputs.page_url }}
         run: |
-          echo "attempts: first=$A retry1=$B retry2=$C"
-          if [ "$A" = success ] || [ "$B" = success ] || [ "$C" = success ]; then exit 0; fi
-          echo "Deploy failed on all attempts. Upload is kept; start a fresh run, not a rerun." >&2
-          exit 1
+          echo "attempts: first=$FIRST_OUTCOME retry1=$RETRY_1_OUTCOME retry2=$RETRY_2_OUTCOME"
+          if [ "$FIRST_OUTCOME" = success ]; then
+            attempt=deployment
+            page_url=$FIRST_URL
+          elif [ "$RETRY_1_OUTCOME" = success ]; then
+            attempt=deployment_retry_1
+            page_url=$RETRY_1_URL
+          elif [ "$RETRY_2_OUTCOME" = success ]; then
+            attempt=deployment_retry_2
+            page_url=$RETRY_2_URL
+          else
+            echo "No Pages deployment succeeded. Check the upload and deployment steps." >&2
+            exit 1
+          fi
+          if [ -z "$page_url" ]; then
+            echo "$attempt succeeded without a Pages URL." >&2
+            exit 1
+          fi
+          printf 'attempt=%s\npage_url=%s\n' "$attempt" "$page_url" >> "$GITHUB_OUTPUT"
+      - name: Record this deploy
+        if: steps.deploy_result.outcome == 'success'
+        env:
+          ATTEMPT: ${{ steps.deploy_result.outputs.attempt }}
+          PAGE_URL: ${{ steps.deploy_result.outputs.page_url }}
+          COMMIT: ${{ github.sha }}
+          TESTS: ${{ needs.test.result }}
+        run: |
+          {
+            echo "## Deploy record"
+            echo "- Attempt: $ATTEMPT"
+            echo "- URL: $PAGE_URL"
+            echo "- Commit: $COMMIT"
+            echo "- Version: $(sed -n 's/.*name="app-version" content="\([^"]*\)".*/\1/p' deploy/app/index.html | head -1)"
+            echo "- Build: $(sed -n 's/.*name="app-build" content="\([^"]*\)".*/\1/p' deploy/app/index.html | head -1)"
+            echo "- Built from: $(sed -n 's/.*name="app-source" content="\([^"]*\)".*/\1/p' deploy/app/index.html | head -1)"
+            echo "- Node tests (test job): $TESTS"
+          } >> "$GITHUB_STEP_SUMMARY"

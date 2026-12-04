@@ -299,6 +299,7 @@ Regenerate from the repository root with `node dev/tools/generate-readme-invento
 - `test/options-index-browser.test.js`
 - `test/options.test.js`
 - `test/pace.test.js`
+- `test/pages-workflow.test.js`
 - `test/past-years-browser.test.js`
 - `test/past-years-given.test.js`
 - `test/pc-capture-browser.test.js`

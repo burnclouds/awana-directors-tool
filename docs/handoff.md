@@ -8,11 +8,12 @@ Use one handoff file in `handoff/` per task. Name it `<ID>-<YYYY-MM-DD>.md` usin
 |---|---|---|---|
 | [N71 Planning Center roster updates](handoff/N71-2026-11-28.md) | `playtest` / `n-backlog-integration` | Partly built | blocked on access decision and OAuth app |
 | [N72 Planning Center Check-Ins and sign-offs](handoff/N72-2026-11-28.md) | `playtest` / `n-backlog-integration` | Partly built | blocked on N71 access and one end-to-end comparison |
-| [N81 Named demo fixtures](handoff/N81-2026-12-04.md) | `playtest` / `n-backlog-integration` | Implemented | pending review |
-| [N82 Generated README inventories](handoff/N82-2026-12-04.md) | `playtest` / `n-backlog-integration` | Implemented | pending review |
 
 ## Closed
 
+- [N78 Pages permissions and deploy record](handoff/N78-2026-12-04.md) closed 2026-12-04 in 1.51.28a. Permissions scoped per job; the deploy record comes from the attempt that succeeded and is written after upload. Workflow test: 10 passed.
+- [N81 Named demo fixtures](handoff/N81-2026-12-04.md) closed 2026-12-04 in 1.51.28a. One manifest and one selector decide which TEST fixtures go in the demo deployment. make-deploy test: 20 passed.
+- [N82 Generated README inventories](handoff/N82-2026-12-04.md) closed 2026-12-04 in 1.51.28a. The README test list and script order are generated and checked. docs-in-step test: 11 passed.
 - [N3 Club calendar](handoff/N3-2026-11-28.md) closed. Built on playtest and shipped in 1.51.22; browser checks passed 2026-11-30. Archived in `retired/BACKLOG-done-2026-12-02.md`.
 - [N68 Pace thresholds](handoff/N68-2026-11-28.md) closed 2026-12-01 by the owner: thresholds kept. Archived in `retired/BACKLOG-done-2026-12-02.md`.
 - [N70 Shareable bug location code](handoff/N70-2026-11-28.md) closed. Done on playtest (`4f0d169`, `aa8856c`, `5aee6a7`); bug-button browser checks passed. Archived in `retired/BACKLOG-done-2026-12-02.md`.
