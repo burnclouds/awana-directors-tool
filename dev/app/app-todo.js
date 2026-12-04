@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-todo.js'] = '1.24.3';
+(this.AwanaVersions = this.AwanaVersions || {})['app-todo.js'] = '1.24.4';
 // To do tab: opens when a Planning Center export has been imported. Shows the file check for that export, what the import did,
 // and everything that still needs doing (todo.js computes it from the roster, so it stays right as you fix things).
 // An item can be ignored (accepted as it is): it is hidden and not counted until you bring it back. Ignored items are kept in the data file (config.todoIgnored), so they stay ignored next week; without a data file they last for the session.
@@ -160,13 +160,14 @@
     const li = App.lastImport, res = compute(), only = ui.onlyNew && li && li.newIds.size, all = open(res.groups);
     const keep = x => !only ? x : x.filter(i => li.newIds.has(i.id));
     const view = all.map(g => Object.assign({}, g, { items: keep(g.items), ignored: keep(g.ignored) })).filter(g => g.items.length || g.ignored.length);
-    const shown = view.filter(g => g.items.length || ui.showIgnored), total = view.filter(g => g.level !== 'note').reduce((n, g) => n + g.items.length, 0), notes = view.filter(g => g.level === 'note').reduce((n, g) => n + g.items.length, 0), actions = openActions(view), nIgnored = view.reduce((n, g) => n + g.ignored.length, 0);
+    const shown = view.filter(g => g.items.length || ui.showIgnored), total = view.filter(g => g.level !== 'note').reduce((n, g) => n + g.items.length, 0), notes = view.filter(g => g.level === 'note').reduce((n, g) => n + g.items.length, 0), actions = openActions(view), nIgnored = view.reduce((n, g) => n + g.ignored.length, 0), matchedIgn = all.reduce((n, g) => n + g.ignored.length, 0);
+    if (!matchedIgn) ui.showIgnored = false;       // stored keys that match no item on the page (an item was removed or changed): no box, no button
     setBadge(all);
     if (!App.myClass?.get()) changingClass = false;
     let h = renderTonight() + App.staleCalendarHtml() + (li ? importSection(li, only) : '<p class="status">No export imported yet this session. This page lists everything that still needs doing for the people in the roster.</p>');
     h += '<p>' + (total ? '<b>' + actions + ' to do, ' + (total - actions) + ' to check</b>' : '<span class="ok">Nothing left to do.</span>') + (notes ? ' <span class="status">&middot; ' + notes + (notes === 1 ? ' note' : ' notes') + ' † (not counted)</span>' : '') +
       (li && li.newIds.size ? ' &nbsp; <label><input type="checkbox" id="tdOnlyNew"' + (ui.onlyNew ? ' checked' : '') + '> only the ' + li.newIds.size + ' people this import added</label>' : '') +
-      (ignored.size ? ' &nbsp; <label><input type="checkbox" id="tdShowIgn"' + (ui.showIgnored ? ' checked' : '') + '> show the ' + ignored.size + ' ignored</label> <button id="tdBack">Bring all back</button>' : '') + '</p>' +
+      (matchedIgn ? ' &nbsp; <label><input type="checkbox" id="tdShowIgn"' + (ui.showIgnored ? ' checked' : '') + '> show the ' + matchedIgn + ' ignored</label> <button id="tdBack">Bring all back</button>' : '') + '</p>' +
       '<p class="status">Ignore accepts an item as it is and hides it; it is kept in the data file, so it stays ignored until you bring it back or the item changes.</p>';
     // Volunteer absences (S11): the next two club nights from the club calendar, each with that night's absences. Entering an absence is the acknowledgement, and absences do not count toward the To do total.
     if (App.season && App.absenceList) {
