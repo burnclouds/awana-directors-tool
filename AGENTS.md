@@ -50,6 +50,6 @@ Use the cheapest model that fits the task. Escalate to a stronger model when a t
 
 Recent commits use concise, feature-led subjects, often with a work-item tag or release number (for example, `N57: ...`). PRs should describe user-visible changes, list tests and build commands run, link related backlog items when applicable, and include screenshots for meaningful UI changes. Mention generated `deploy/` updates.
 
-Before every push, run `node dev/tools/check-docs-for-names.js <real-data.json>` from `database/`, using the owner's real data file kept outside the repository. Resolve every hit before pushing. The script prints file and line numbers only, never the names. Real names must never appear in tracked files.
+Before every push, run `node dev/tools/check-docs-for-names.js <real-data.json>` from `database/`, using the owner's real data file kept outside the repository. Preferred: `AWANA_REAL_DATA=<real-data.json> sh dev/tools/names-record.sh`, which runs the same check and writes a record for HEAD in the git directory (`awana-names-record`). Resolve every hit before pushing. The script prints file and line numbers only, never the names. Real names must never appear in tracked files.
 
 Keep `dev/app/drive-config.js` empty. Deployment configuration belongs in the separately managed deployment configuration. Only clearly marked `TEST` fixtures may be copied into the demo deployment. Never commit personal data, credentials, or real club exports.
