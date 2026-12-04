@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-signoff-review.js'] = '1.1.0';
+(this.AwanaVersions = this.AwanaVersions || {})['app-signoff-review.js'] = '1.1.1';
 // N72: a local, read-only review of the committed season.
 (function () {
   const App = window.App, esc = App.esc, button = '<button type="button" data-sign-review>Review sign-off dates</button>';
@@ -172,8 +172,11 @@
   const unavailableText = read => CHECK_IN_UNAVAILABLE[read.reason] || 'Check-Ins could not be read (' + read.reason + '). Local review continues.';
   function setCheckInsStatus() {
     const connected = !!App.checkInsClient;
-    dialog.querySelector('[data-checkins-find]').disabled = !connected;
-    dialog.querySelector('#checkInsStatus').textContent = connected ? 'Connected. Choose an event and a club night.' :
+    // The Check-Ins panel is absent when the live gate is off: nothing to set, and the local review still opens.
+    const find = dialog.querySelector('[data-checkins-find]'), status = dialog.querySelector('#checkInsStatus');
+    if (!find || !status) return;
+    find.disabled = !connected;
+    status.textContent = connected ? 'Connected. Choose an event and a club night.' :
       'Not connected to Planning Center in this session. The local review is complete without it.';
   }
   async function findTimes() {

@@ -259,6 +259,7 @@ NODE_PATH=<dir with playwright> node test/pc-capture-browser.test.js   # the imp
 NODE_PATH=<dir with playwright> node test/undo-autosave-browser.test.js   # an auto-save keeps the Undo steps; a Drive refresh keeps them too; the Undo list beside Undo lists the last 10 steps and a pick undoes that many
 NODE_PATH=<dir with playwright> node test/attendance-volunteers-n106-browser.test.js   # class room attendance sheets list assigned volunteers with only the Attendance box in use; other cells grey and printed
 node test/open-season-date-repair.test.js   # a bad date returns a pending Promise and Fix resolves to true; valid dates return true synchronously
+NODE_PATH=<dir with playwright> node test/signoff-review-gate-off-browser.test.js   # with the Planning Center gate off (live build), the sign-off review opens without a page error and has no Check-Ins panel
 node test/pc-capture.test.js                  # nothing from a Planning Center export is lost: every column, row, blank row, extra cell and spaces-only value is kept, a club-like column name is stored as pc:, and the whole export can be rebuilt from the data file (R17; uses test/pc-fixture.js)
 node test/planning-center.test.js             # disabled Planning Center OAuth and API reader, browser load without network or storage, and verified identity links
 node test/pc-registrations.test.js            # mocked signup reads, field coverage and roster preview without changing stored records
