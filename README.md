@@ -377,6 +377,7 @@ node test/cancellation-summary.test.js      # cancellation summaries: season sta
 node test/drive-calendar-review.test.js     # Exercise the save queue and the real Drive adapter with an in-memory HTTP transport.
 node test/playtest-channel.test.js          # Playtest data paths, using invented files in a temporary folder and a fake Drive.
 node test/deploy-contents.test.js           # N9 point 1, N73 and N89: check required assets, invented TEST data, and secrets in both deploy channels
+node test/pages-workflow.test.js            # N78: job permissions, deploy retries, and the successful attempt's URL and summary
 node test/deploy-stamp.test.js              # N9 point 7: the published page names its source commit (+changes when uncommitted)
 NODE_PATH=<dir with playwright> node test/bundles-club-night-browser.test.js  # N9 point 13: the Club night pack and the add-missing button
 NODE_PATH=<dir with playwright> node test/offline-chip-browser.test.js        # N9 point 8: the offline chip in the top bar, at both widths
