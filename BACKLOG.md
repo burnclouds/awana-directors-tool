@@ -1,6 +1,6 @@
 # Backlog: the one list (unified 2026-11-14)
 
-This is the only place open work is tracked. The two review files in `docs/reviews/` are records, not lists. Things built, fixed or closed are archived, newest first: `docs/retired/BACKLOG-done-2026-11-22.md` (N37, N46, N52, N55, N59–N62, N64–N67 and N69), `docs/retired/BACKLOG-done-2026-11-20.md` (everything closed up to 2026-11-19, including the old State notes, the volunteer-absences design and the full N37 text), `docs/retired/BACKLOG-done-2026-11-19.md` and `docs/retired/BACKLOG-full-2026-11-14.md`; the version before the 2026-11-14 rewrite is `docs/retired/BACKLOG-2026-11-14-before-unify.md`. What changed in each version is in `CHANGELOG.md`. To find a closed item by its ID (N9, N38, S11, ...), search the archive files.
+This is the only place open work is tracked. The two review files in `docs/reviews/` are records, not lists. Things built, fixed or closed are archived, newest first: `docs/retired/BACKLOG-done-2026-12-03.md` (N106–N109), `docs/retired/BACKLOG-done-2026-12-02.md` (closures recorded through 2026-12-02), `docs/retired/BACKLOG-done-2026-11-22.md` (N37, N46, N52, N55, N59–N62, N64–N67 and N69), `docs/retired/BACKLOG-done-2026-11-20.md` (everything closed up to 2026-11-19, including the old State notes, the volunteer-absences design and the full N37 text), `docs/retired/BACKLOG-done-2026-11-19.md` and `docs/retired/BACKLOG-full-2026-11-14.md`; the version before the 2026-11-14 rewrite is `docs/retired/BACKLOG-2026-11-14-before-unify.md`. What changed in each version is in `CHANGELOG.md`. To find a closed item by its ID (N9, N38, S11, ...), search the archive files.
 
 ## How to use it
 
@@ -11,30 +11,26 @@ This is the only place open work is tracked. The two review files in `docs/revie
 
 - Record the current stage on the item's Stage line and in the item's handoff file (`docs/handoff/`). At Stage 3, resume from the item's handoff file.
 
-## State on 2026-11-26
+## State on 2026-12-04
 
-- **Branch:** this worktree is on `playtest` at `2946cf0`.
-- **Dev and deploy app version:** 1.51.21b, build 2026-11-23 (`dev/app/index.html` and `deploy/app/index.html`).
-- **Live root on `origin/main`:** `deploy/app/index.html` says 1.51.21b, build 2026-11-23 (commit `b678106`, "live build"); 1.51.20 is `9fe16a1`. Read from this clone's `origin/main` ref without fetching; what GitHub Pages serves now was not checked.
-- **Playtest:** 1.51.21b-playtest.3 under `deploy/playtest/` (`ff445aa` on `origin/main`, built from playtest commit `9a46d8f`).
-- **Closed items of 2026-11-20 and 2026-11-22** are in the matching files under `docs/retired/`.
-- **Names check (carried over from 2026-11-22, not re-verified):** the `ff445aa` commit message says it was clean. It was not re-run for this note; the real data file is not in this worktree.
-- **Tests:** none run for this update. The latest recorded sweep is in the Sweep section below.
-- **Pushing from this machine (carried over from 2026-11-22, not re-verified):** `gh` is signed in; use `git -c credential.helper= -c credential.helper='!gh auth git-credential' push origin public:main`. The guard `.git/hooks/pre-push` (only `public` may go to `main`) is enabled and tested. Every push is asked for first.
-- **Skipped at the 1.51.18 and 1.51.19 releases (carried over from 2026-11-22, not re-verified):** the names check (`node dev/tools/check-docs-for-names.js <real-data.json>`, which needs the real data file, not on this machine) was not run before those pushes; the version history was not republished to the private artifact link (README deploy step 6; the page there is at 1.51.16).
+- **Branches:** `playtest` (`ece2fad`) and `main` (`231c06c`) carry the same source, version 1.51.27. The live output on main is built from that source.
+- **Open:** N71 and N72 (Planning Center), both partly built and blocked; see Open work.
+- **Tests:** the full sweep has not been run for this state. Targeted checks ran for 1.51.27: the sign-off review with the Planning Center gate off, and the To do ignored-items scenarios.
+- **Names check:** passed on 2026-12-04 against the owner's real data file, before the 1.51.27 push.
+- **Hosted site:** the pushes are confirmed; what GitHub Pages serves was not checked.
 
 ## Open work
 
 Each item in this section has a publication note directly below it. Use `<!-- publish: Public title | Anticipated scope -->` for a scrubbed, public-facing summary. Use `<!-- publish: private -->` for security-related or sensitive work. Keep real names, identifiers, club details, file paths, and screenshots out of the public fields. The deployment builds `backlog.html` from those fields. When completed work ships, move it to the archive with its publication note.
 
-See the [unified implementation and test plan](docs/superpowers/plans/2026-11-23-unified-open-backlog-plan.md) for dependencies, sequencing and verification across the five open items.
+See the [unified implementation and test plan](docs/superpowers/plans/2026-11-23-unified-open-backlog-plan.md) for dependencies, sequencing and verification across the open items (N71 and N72).
 
 
 
 
 
 - [ ] **N71. Integrate the Planning Center API for roster updates.** Fetch the data needed for the existing Planning Center update workflow directly in the app, so users can update without exporting a file. Keep Planning Center CSV import available as an option. Preserve the existing review and apply workflow. During planning, verify that the API exposes the fields needed by the current import and determine how each organization authorizes access. [Planning Center developer documentation](https://www.planningcenter.com/developers)
-  <!-- publish: Direct Planning Center updates | Planned. Fetch roster updates through the API and keep Planning Center CSV import as an option. Estimate after planning. -->
+  <!-- publish: Direct Planning Center updates | Partly built; blocked on access. Fetch roster updates through the API and keep Planning Center CSV import as an option. Estimate after planning. -->
   - Status (2026-11-30): built in dev and on the playtest branch: roster review (read a signup, link an attendee, show proposed changes), Apply as pending changes, stored links, organization ID on Options. Live reads were checked with a personal access token; the browser sign-in is not working yet.
   - Blocker 1: the browser cannot call the Planning Center API (no CORS permission for our site). The sign-in and every browser call fail with "Failed to fetch." Options: a small proxy on the home server (also holds any client secret), or scripts that write a file the app reads. Decide before more browser work.
   - Blocker 2: no OAuth application yet. It needs an Organization Administrator to create it in the Planning Center developer area; the file's ID is a personal access token app ID, and Planning Center returns 401 for it at sign-in. Redirect addresses to register: the live and playtest app pages (no index.html).
@@ -42,7 +38,7 @@ See the [unified implementation and test plan](docs/superpowers/plans/2026-11-23
   - Not done: person-level identity links for Check-Ins (waits on a parity check with a live Check-Ins event), status changes (deliberately excluded), version bumps before release.
 
 - [ ] **N72. Cross-check attendance and sign-offs with Planning Center Check-Ins.** Match the Planning Center event, session and person to the local club night and roster. Show discrepancies between Check-Ins and AWANA attendance for review. Keep unmatched or unavailable Check-Ins data distinct from a confirmed discrepancy.
-  <!-- publish: Verify attendance and sign-offs | Planned. Compare Planning Center Check-Ins with club attendance and flag sign-off dates worth reviewing. Estimate after planning. -->
+  <!-- publish: Verify attendance and sign-offs | Partly built; blocked on access. Compare Planning Center Check-Ins with club attendance and flag sign-off dates worth reviewing. Estimate after planning. -->
   - Limit both the Check-Ins comparison and sign-off warnings to the current season in the open file. Use the app’s effective season start and rollover boundary to exclude earlier-year attendance and carried-forward sign-offs. A sign-off on a non-club date within the current season still qualifies for review.
   - Flag a dated sign-off on a date that was not a club night or on a club night when the child was not marked present. Start with the local calendar and attendance so this check can work before Check-Ins is connected. Skip sign-offs marked as having no known date.
   - Show the child, date and section so a leader can verify the student and date. Both cases can be legitimate. Warnings are for review and never block, move or change a sign-off or attendance mark.
@@ -62,8 +58,7 @@ The 2026-11-21 screenshot references are filenames in the local, Git-ignored `ba
 ## W: waiting on a date or an answer
 
 - **Mike:** a path to the real data file so the names check can be run (or his word that it is not needed); whether the version history should keep being republished to the private artifact link; a phone look at the new Debug sections (Records that look wrong, Readable copy) and at the greyed-out Print button on a report with nothing to print.
-- **A date:** about 2026-11-25 for N68 (pace thresholds).
-- **Mike (open from the 2026-11-20 list):** N62 (where the coloring sheet PDFs are and how a night's sheet is picked). Answered 2026-11-20: N50, N55/N61, N56 (all three), N57 (merge confirmed, blanks wanted), N59, N60.
+- **Quarter-end:** recheck N68 pace thresholds at the quarter end (owner request, 2026-12-01). The thresholds were kept.
 
 ## Decided not to build / by design
 

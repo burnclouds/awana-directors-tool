@@ -322,7 +322,7 @@ node test/received-nodate.test.js             # book received with no date: coun
 node test/replay-causes.test.js               # History replay: one test per way the data can drift from its History (R20)
 NODE_PATH=<dir with playwright> node test/replay-open-browser.test.js   # the History tab's Reconcile History line and button (R20)
 node test/replay-report.test.js               # dev/tools/replay-report.js prints counts and shapes only (R20)
-NODE_PATH=<dir with playwright> node test/save-dot-browser.test.js   # the unsaved dot and words, the phone Save bar, the Present row tint (R12)
+NODE_PATH=<dir with playwright> node test/save-dot-browser.test.js   # the unsaved pill (#seasonStatus) and its list, the phone Save bar, the Present row tint (R12)
 NODE_PATH=<dir with playwright> node test/absences-browser.test.js   # volunteer absences: entered on a Person page, shown in the Attendance Volunteers room and To do, cleared by night or remaining nights (S11)
 NODE_PATH=<dir with playwright> node test/color-teams-widths-browser.test.js   # Color teams at 1280 and 390 wide: no sideways scroll, only the grid and an open side list scroll, the attendance table fits (S7)
 node test/absences.test.js   # volunteer absences: the data functions (club nights only, clear one, the whole or the remaining nights), the validator, per-night status and expected nights

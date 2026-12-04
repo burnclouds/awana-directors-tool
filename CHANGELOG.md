@@ -15,6 +15,8 @@ What changed in each app version (the `app-version` in `dev/app/index.html`, sho
 - **Drive keeps the file after a recovered save.** A save that Drive answers with a different body now keeps its Drive file and merge base; a fix in `app-drive.js` (two guards), with Node tests.
 - **Update check tests answer their own dialogs.** The update-autosave browser test no longer lets a catch-all handler answer the app's dialogs; it passes 12/12 outside the sandbox.
 - **Date repair resolves to true.** Node tests cover a repaired date (pending, then true) and a valid date (true synchronously).
+
+## 1.51.24 (built 2026-12-03; shipped live as part of 1.51.25)
 - **Volunteers on class room attendance sheets (N106).** Volunteers assigned to the room are listed after the children. Each has the Attendance box; the other columns are grey, and the grey prints.
 - **Undo history survives a Drive refresh, with a list (N107).** A Drive refresh keeps the nearest safe Undo and Redo steps; the first overlapping step and older steps on that stack are dropped, and the app says so. The ▾ beside Undo lists the last 10 steps, newest first; picking one undoes back to it.
 - **Unsaved edits say what changed (N108).** Each entry in the unsaved list gives the change in History wording (person and mark for attendance), in the order made.
@@ -42,6 +44,13 @@ What changed in each app version (the `app-version` in `dev/app/index.html`, sho
 - **Volunteer phone stays out of History (N91).** History says "volunteer phone changed", "added" or "cleared" and never shows the number; the saved file still keeps it so undo works. The merge summary, its text copy and its CSV hide the number the same way. A volunteer phone cleared in either copy stays cleared in a merge, even if the other copy typed a new number.
 - **Internal (N84).** Moved the Reports tab’s drawing and printing code from `app.js` to `app-reports.js`.
 - **Internal (N90).** Moved task handoffs into individual files under `docs/handoff/` and kept `docs/handoff.md` as the index.
+
+## 1.51.22 (built 2026-11-28)
+- **Club calendar in the app (N3).** The club-night calendar is made in the app, with no Excel or CSV import. Built on playtest; browser checks passed 2026-11-30.
+- **Statistics column widths stay the same across views (N92).** The Night by night table no longer changes widths when you switch views.
+- **Report controller extracted from `app.js` (N84).** A code change with no visible effect; the report screens behave as before.
+- **Explicit deployment channel (N74).** The builder requires the channel (`live` or `playtest`); no default.
+- Save receipt (N86), attendance follow-up (N88) and the handoff directory (N90) also shipped in this release. Their detail is in the archives under `docs/retired/`.
 
 ## 1.51.21b (built 2026-11-23; in origin/main as b678106)
 - **Options.** AppleSeed appears above HoneyComb in Books. One help button covers book codes and this year’s book.
