@@ -118,6 +118,8 @@ table.att .name { width:11%; text-align:left; font-size:13px; line-height:1.1; w
 table.att td.num { text-align:right; padding:0 4px 0 0; font-size:10px; color:#444; }      /* N50: the row number, small and grey, so the name and the boxes keep the room */
 table.att td.name.long { font-size:11px; } table.att td.name.xlong { font-size:10px; }
 table.att .teamcol { width:6%; font-size:12px; }
+/* N106: a volunteer row has only the Attendance box; the other cells are grey and stay grey on paper */
+table.att td.grey { background:#d9d9d9; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
 /* Every attendance column (the four marks of every week) shares the rest of the width equally. */
 table.att th.mark, table.att td.chk { width:auto; }
 table.att th.date { border-left:2px solid #000; font-size:12px; }
@@ -377,11 +379,11 @@ button.armed { background:#b00020; color:#fff; border-color:#b00020; }
   input[type=text], input[type=date], input[type=number], input[type=search], textarea, select { font-size:16px; }
   input[type=checkbox] { width:22px; height:22px; }
   .bar { gap:6px; } .bar label { display:flex; flex-direction:column; gap:2px; min-width:0; } .bar select { max-width:100%; }
-  /* the top bar is one slim row: Undo, Redo, Download, a dot for unsaved changes, then (scrolling sideways) the rest */
+  /* Keep Download and the dirty pill first, with Undo and its caret together. */
   .top { flex-wrap:nowrap; } .top h1 { display:none; }
-  .actions { flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; -webkit-mask-image:linear-gradient(to right,#000 calc(100% - 20px),transparent); mask-image:linear-gradient(to right,#000 calc(100% - 20px),transparent); padding-right:16px; }      /* the fade at the right edge says there is more to scroll to */
+  .actions { flex-wrap:wrap; gap:4px; }
   .actions > * { order:5; flex:0 0 auto; white-space:nowrap; }
-  #saveSplit { order:1; } #btnUndo { order:2; } #btnRedo { order:3; } #seasonStatus { order:1; }      /* Download first: it is the end-of-night save and must never be the clipped button. The unsaved words come right after it (R12), where they can be read without scrolling; they are hidden while the file is clean. */
+  #saveSplit, #seasonStatus { order:1; } .actions > .undogroup { order:2; }
   #status { display:none; }
   /* Unsaved work is said in words (R12), not by a colored dot alone: the same orange chip as on a computer. A clean file shows nothing here (the (i) has the details). Overdue (.nudge) stays bold and underlined, so it differs in shape and not only color. */
   #seasonStatus:not(.dirty) { display:none; } #seasonStatus.dirty { font-size:13px; font-weight:600; color:var(--warn); white-space:nowrap; } #seasonStatus.nudge { font-weight:700; text-decoration:underline; }
@@ -444,8 +446,15 @@ button.attn { padding:6px 12px; }
 .colsbar { background:var(--warnbg); color:var(--warntxt); padding:6px 16px; font-size:13px; border-bottom:1px solid var(--line); display:flex; gap:10px; align-items:center; flex-wrap:wrap; } .colsbar[hidden] { display:none; } .updatebar { background:var(--chipbg); color:var(--ink); } .colsbar button { font-size:12px; padding:2px 8px; }
 .colsitems { list-style:none; margin:8px 0; padding:0; } .colsitems li { margin:6px 0; padding:6px 8px; border-left:3px solid var(--line); background:var(--soft); font-size:13px; } .colsitems li.warn { border-left-color:var(--warn); } .colsitems li.error { border-left-color:#b00020; }
 .roster.att tr.here > td { background:rgba(46,160,67,.12); }      /* plan item 5: a row that is marked Present is tinted, so a tap is seen at a glance */
-#btnUnsavedEdits { border-radius:0; border-left:1px solid rgba(255,255,255,.45); padding-inline:6px; white-space:nowrap; }
-#btnUnsavedEdits > :first-child { color:#ffc04a; }
+#seasonStatus:disabled { cursor:default; }
+/* N107: the Undo history list (last 10 steps) hangs under the Undo button; the caret is a small button joined to Undo */
+.undogroup { display:inline-flex; }
+.undogroup > #btnUndo { border-top-right-radius:0; border-bottom-right-radius:0; }
+#btnUndoList { border-top-left-radius:0; border-bottom-left-radius:0; padding-inline:6px; min-width:26px; }
+#undoMenu { position:fixed; z-index:1000; display:flex; flex-direction:column; min-width:240px; max-width:min(420px, calc(100vw - 16px)); max-height:70vh; overflow:auto; padding:4px; background:#fff; border:1px solid #8a8f98; border-radius:6px; box-shadow:0 6px 18px rgba(0,0,0,.2); }
+#undoMenu[hidden] { display:none; }
+#undoMenu button { text-align:left; background:none; border:0; padding:7px 10px; font:inherit; color:#1d2330; border-radius:4px; cursor:pointer; white-space:normal; }
+#undoMenu button:hover, #undoMenu button:focus-visible { background:#eef3fb; outline:2px solid #2f6fd6; outline-offset:-2px; }
 #unsavedDetails { overflow-wrap:anywhere; }
 .splitbtn { display:inline-flex; } /* a successful save to Drive: green, fading back to blue (app-drive.js adds .saved; --savedms is how long) */
 :root { --savegreen:#1f8f4a; } @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --savegreen:#2a9d57; } }
@@ -590,7 +599,10 @@ label.btn { position:relative; } label.btn:focus-within { outline:2px solid var(
 
 /* Desktop: the title bar, the tabs and the Apply bar stay on top, and only the page below them scrolls: <main> is the scroller, so the vertical scroll bar starts under the header instead of running the full height of the window.
    (A phone has no such split: the page scrolls and only the tab bar sticks, see .tabwrap in the phone rules.) Printing is unaffected (see the print rules). */
-#saveReceipt { display:flex; align-items:center; gap:.35rem .75rem; flex-wrap:wrap; padding:.2rem .75rem; background:var(--chipbg); color:var(--ink); font-size:.88rem; line-height:1.3; }
+/* The save receipt is an overlay under the header (opened from the check-mark icon beside Save), so it never moves the page down (N105 layout). */
+#saveReceipt { position:fixed; right:12px; top:calc(var(--stickyh, 0px) + 6px); z-index:60; display:flex; align-items:center; gap:.35rem .75rem; flex-wrap:wrap; max-width:min(560px, calc(100vw - 24px)); padding:.4rem .75rem; background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:6px; box-shadow:0 4px 14px rgba(0,0,0,.18); font-size:.88rem; line-height:1.3; }
+.receipticon { min-width:30px; padding:2px 8px; border-radius:999px; border:1px solid var(--line); background:var(--chipbg); color:var(--ink); cursor:pointer; font-weight:600; }
+.receipticon[aria-expanded="true"] { background:var(--accent-soft, var(--chipbg)); }
 #saveReceiptText { overflow-wrap:anywhere; }
 .receiptActions { display:flex; align-items:center; gap:.25rem; }
 @media (pointer:coarse), (max-width:760px) {
@@ -724,13 +736,10 @@ table.tg select.tgsel.tgproj { background-color:var(--panel); color:var(--ink); 
   /* Undo and Download stay in the bar; Redo, Flag, Bug and Search live behind the "..." button, so nothing is clipped at the right edge and the bar never scrolls sideways */
   #btnRedo, #btnFlagMode, #btnBugMode, #btnSearch { display:none !important; }
   .overflowbtn { display:inline-block; min-width:44px; min-height:44px; font-size:20px; line-height:1; order:4; }
-  .actions { overflow:visible; -webkit-mask-image:none; mask-image:none; padding-right:0; }
-  .filetxt { display:none; } .top { padding-top:7px; padding-bottom:7px; }      /* keeps the bar at one slim row (60px) with the 44px "..." button */
-  /* The unsaved count next to Download replaces the status words on phones. */
-  #seasonStatus, #seasonStatus.dirty { display:none; }
-  #btnUnsavedEdits { min-width:44px; }
-  .actions:has(#btnUnsavedEdits:not([hidden])) { flex-wrap:wrap; gap:4px; }
-  #saveSplit:has(#btnUnsavedEdits:not([hidden])) #btnSeasonSave { padding-inline:6px; }
+  .filetxt { display:none; } .top { padding-top:7px; padding-bottom:7px; }
+  /* N109: the one unsaved pill stays on phones (it was the only indicator there before the dot was removed); the saved-status words stay hidden. */
+  #seasonStatus:not(.dirty) { display:none; }
+  #seasonStatus.dirty { display:inline-block; min-height:44px; padding:0 10px; font-size:12px; }
 }
 /* UX-06: the Tonight group is always open in the phone menu (any Tonight tab is two taps from anywhere); UX-07: Recent places are the last group of that menu, not a bar */
 .recentgrp { display:none; }
