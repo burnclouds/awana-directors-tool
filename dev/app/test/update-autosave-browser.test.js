@@ -64,21 +64,22 @@ const server = http.createServer((req, res) => {
     let downloaded = 0; page.on('download', () => downloaded++); const nav = page.waitForNavigation({ timeout: 8000 }); await page.click('#updateNow'); await nav; await page.waitForFunction(() => App.season, null, { timeout: 8000 }); await page.waitForTimeout(400);
     assert.strictEqual(downloaded, 0); assert.strictEqual(await page.evaluate(() => App.season.year), year); assert.strictEqual(await page.evaluate(() => App.master.people.length), 140); await ctx.close(); fake = null;
   });
-  await test('it does not go ahead when the save is cancelled: still the same page and data, and the person is told', async () => {
+  await test('Update now stays on the same page with unsaved changes when Stay here is chosen for a Roster draft', async () => {
     fake = null; const { page, ctx } = await open(); await page.evaluate(() => { const p = App.master.people[0]; p['ov:Grade'] = '9'; App.touch(); }); fake = '9.9.9'; await page.evaluate(() => App.updates.check()); await page.waitForSelector('#updateBar:not([hidden])');
-    // Update now saves the unsaved change first. Here the save fails (stubbed), so the update must not go ahead.
-    // The Roster has changes that are not applied yet, so Update now asks first: "Stay here" leaves everything as it is.
-    page.removeAllListeners('dialog'); page.on('dialog', d => d.accept()); await page.click('#updateNow');
+    // The shim's app dialogs expose kind(). Leave the Roster choice open for the Stay here click.
+    page.removeAllListeners('dialog');
+    page.on('dialog', d => { if (typeof d.kind !== 'function') return d.accept(); });
+    await page.click('#updateNow');
     await page.waitForSelector('#ask[open]'); assert(/Unapplied changes/.test(await page.textContent('#ask')), 'Update now asks about the unapplied changes');
     await page.click('#ask button:has-text("Stay here")'); await page.waitForTimeout(400);
     assert.strictEqual(await page.evaluate(() => location.search), '', 'no reload'); assert.strictEqual(await page.evaluate(() => App.dirty()), true, 'the unsaved change is still there'); assert.strictEqual(await page.evaluate(() => sessionStorage.getItem('awana-handoff')), null, 'nothing was left in the browser');
     await ctx.close(); fake = null;
   });
   await test('if the carried session cannot be put back it is downloaded as a file instead of lost', async () => {
-    const ctx = await browser.newContext({ acceptDownloads: true }), page = await ctx.newPage(), msgs = []; page.on('dialog', d => { msgs.push(d.message()); d.accept(); });
+    const ctx = await browser.newContext({ acceptDownloads: true }), page = await ctx.newPage();
+    page.on('dialog', d => { if (typeof d.kind !== 'function') return d.accept(); });
     await page.goto(url); await page.evaluate(() => sessionStorage.setItem('awana-handoff', JSON.stringify({ t: Date.now(), tab: 'roster', season: '{ this is not a data file' })));
-    const dl = page.waitForEvent('download', { timeout: 8000 }); await page.reload(); const d = await dl; await page.waitForTimeout(500); assert(/^awana-session-recovered-\d+\.json$/.test(d.suggestedFilename()), d.suggestedFilename());
-    // The explanation is the app's own dialog (App.ask.alert), not a browser dialog: read it, then dismiss it.
+    const dl = page.waitForEvent('download', { timeout: 8000 }); await page.reload(); const d = await dl; assert(/^awana-session-recovered-\d+\.json$/.test(d.suggestedFilename()), d.suggestedFilename());
     await page.waitForSelector('#ask[open]'); const askText = await page.textContent('#ask'); await page.keyboard.press('Escape');
     assert(/could not be put back/.test(askText), askText); assert.strictEqual(await page.evaluate(() => sessionStorage.getItem('awana-handoff')), null); await ctx.close();
   });
@@ -100,10 +101,21 @@ const server = http.createServer((req, res) => {
     await page.evaluate(() => App.autosave.set(false)); await mark(page, '2026-10-28', 'x'); await page.waitForTimeout(3000); assert.strictEqual(n, 3, 'off: nothing automatic'); await ctx.close();
   });
   await test('auto-save never asks a question: a file with no year yet is left for you to save once, and held changes wait for Apply changes', async () => {
-    const ctx = await browser.newContext({ acceptDownloads: true }), page = await ctx.newPage(), prompts = []; page.on('dialog', d => { prompts.push(d.type()); d.accept(d.type() === 'prompt' ? d.defaultValue() : undefined); });
+    const ctx = await browser.newContext({ acceptDownloads: true }), page = await ctx.newPage(), prompts = [], appDialogs = [];
+    page.on('dialog', d => {
+      if (typeof d.kind === 'function') {
+        appDialogs.push(d.kind());
+        return;
+      }
+      const type = d.type();
+      prompts.push(type);
+      return d.accept(type === 'prompt' ? d.defaultValue() : undefined);
+    });
     await page.goto(url); await page.setInputFiles('#splashFiles', [path.join(td, fs.readdirSync(td).filter(f => /TEST.*\.csv$/.test(f)).sort()[0])]); await page.waitForFunction(() => /\d+ active/.test(document.getElementById('status').textContent));
-    let n = 0; page.on('download', () => n++); await page.evaluate(() => App.autosave.set(true, 0.02)); await page.waitForTimeout(3000); assert.strictEqual(n, 0); assert.deepStrictEqual(prompts, [], 'no club-year question');
-    // Saving by hand asks the club year once, in the app's own form (App.ask.form), not a browser prompt. Count the questions across two saves.
+    let n = 0; page.on('download', () => n++); await page.evaluate(() => App.autosave.set(true, 0.02)); await page.waitForTimeout(3000); assert.strictEqual(n, 0);
+    assert.deepStrictEqual(prompts, [], 'auto-save opens no browser dialog');
+    assert.deepStrictEqual(appDialogs, [], 'auto-save opens no app dialog');
+    // Count the club-year forms across two manual saves.
     await page.evaluate(() => { window.__asks = 0; const f = App.ask.form; App.ask.form = (...a) => { window.__asks++; return f(...a); }; });
     // With TEST files open the Save button is gated: the first press arms it, the second press saves.
     await page.evaluate(() => document.getElementById('btnSeasonSave').click()); await page.waitForTimeout(200); await page.evaluate(() => document.getElementById('btnSeasonSave').click());

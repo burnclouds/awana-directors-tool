@@ -6,14 +6,14 @@ Use one handoff file in `handoff/` per task. Name it `<ID>-<YYYY-MM-DD>.md` usin
 
 | Task | Branch and worktree | Stage | State |
 |---|---|---|---|
-| [N3 Club calendar](handoff/N3-2026-11-28.md) | `playtest` / `n-backlog-integration` | Paused since 2026-11-18 | paused |
-| [N68 Pace thresholds](handoff/N68-2026-11-28.md) | `playtest` / `n-backlog-integration` | First review 2026-11-30: keep thresholds; owner decision pending; review again mid-year | active |
-| [N70 Shareable bug location code](handoff/N70-2026-11-28.md) | `playtest` / `n-backlog-integration` | Deferred for planning | paused |
 | [N71 Planning Center roster updates](handoff/N71-2026-11-28.md) | `playtest` / `n-backlog-integration` | Planned | active |
 | [N72 Planning Center Check-Ins and sign-offs](handoff/N72-2026-11-28.md) | `playtest` / `n-backlog-integration` | Planned | active |
 
 ## Closed
 
+- [N3 Club calendar](handoff/N3-2026-11-28.md) closed. Built on playtest and shipped in 1.51.22; browser checks passed 2026-11-30. Archived in `retired/BACKLOG-done-2026-12-02.md`.
+- [N68 Pace thresholds](handoff/N68-2026-11-28.md) closed 2026-12-01 by the owner: thresholds kept. Archived in `retired/BACKLOG-done-2026-12-02.md`.
+- [N70 Shareable bug location code](handoff/N70-2026-11-28.md) closed. Done on playtest (`4f0d169`, `aa8856c`, `5aee6a7`); bug-button browser checks passed. Archived in `retired/BACKLOG-done-2026-12-02.md`.
 - [N74 Explicit deployment channel](handoff/N74-2026-11-28.md) closed 2026-12-03 by the owner. Builder and callers implemented 2026-11-25.
 - [N84 Report controller extraction](handoff/N84-2026-11-28.md) closed 2026-12-03 by the owner. Stage 3 implemented for 1.51.22 on 2026-11-28.
 - [T4 PLAYTEST-block classification](handoff/T4-2026-11-30.md) closed 2026-12-03 by the owner. Classification approved 2026-11-30; code committed in `37c682f`, `dbcc76e` and `c1b04af`. The handoff's "not committed" note is out of date.
