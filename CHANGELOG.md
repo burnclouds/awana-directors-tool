@@ -4,7 +4,10 @@ What changed in each app version (the `app-version` in `dev/app/index.html`, sho
 
 **Published:** 1.51.12q (live on GitHub Pages, Nov 16). 1.51.13 (below, combining all work since 1.51.12q) is live on GitHub Pages as of Nov 16 (pushed Nov 17 UTC). The public repo was reset to ONE commit for it, because the 1.51.12q commit had real children's names and a phone number in BACKLOG.md; the old commit is no longer on any branch but GitHub still serves it by its hash until it is purged (ask GitHub Support). Earlier: 1.51.12b (Nov 15), 1.51.12 (Nov 14), 1.51.11 (Nov 14), 1.51.10 (Nov 14), 1.51.08 (Nov 13), 1.51.07 (Nov 13), 1.51.05 (Nov 12), 1.51.04 (Nov 12), 1.51.03c (Nov 12), 1.51.01 (Nov 12), 1.51.00 (Nov 12), 1.50.45d (Nov 10), 1.50.38 (Nov 10), 1.50.36 (Nov 6). The version number is set only when a release is deployed; work in between is identified by commit. A change to the data-file format always gets its own mention here and an upgrade path; older files always open.
 
-## 1.51.27 (built 2026-12-04, not yet released)
+## 1.51.28 (built 2026-12-04, not yet released)
+- **Records and release notes.** No app change. The CHANGELOG now has entries for 1.51.22 and 1.51.24, and the N106–N109 items moved from 1.51.25 to 1.51.24. The version history page is regenerated to 1.51.28. The backlog State block and waiting list are current, and N3, N70, N71 and N72 show their real stages.
+
+## 1.51.27 (live 2026-12-04)
 - **Sign-off review opens in the live build.** With the Planning Center gate off, the review no longer fails on first open because the Check-Ins panel is absent; a gate-off test covers it.
 - **Ignored count follows the filter.** The To do "show the N ignored" box counts only the ignored items on the page under the current filter.
 
@@ -15,6 +18,8 @@ What changed in each app version (the `app-version` in `dev/app/index.html`, sho
 - **Drive keeps the file after a recovered save.** A save that Drive answers with a different body now keeps its Drive file and merge base; a fix in `app-drive.js` (two guards), with Node tests.
 - **Update check tests answer their own dialogs.** The update-autosave browser test no longer lets a catch-all handler answer the app's dialogs; it passes 12/12 outside the sandbox.
 - **Date repair resolves to true.** Node tests cover a repaired date (pending, then true) and a valid date (true synchronously).
+
+## 1.51.24 (built 2026-12-03; shipped live as part of 1.51.25)
 - **Volunteers on class room attendance sheets (N106).** Volunteers assigned to the room are listed after the children. Each has the Attendance box; the other columns are grey, and the grey prints.
 - **Undo history survives a Drive refresh, with a list (N107).** A Drive refresh keeps the nearest safe Undo and Redo steps; the first overlapping step and older steps on that stack are dropped, and the app says so. The ▾ beside Undo lists the last 10 steps, newest first; picking one undoes back to it.
 - **Unsaved edits say what changed (N108).** Each entry in the unsaved list gives the change in History wording (person and mark for attendance), in the order made.
@@ -42,6 +47,13 @@ What changed in each app version (the `app-version` in `dev/app/index.html`, sho
 - **Volunteer phone stays out of History (N91).** History says "volunteer phone changed", "added" or "cleared" and never shows the number; the saved file still keeps it so undo works. The merge summary, its text copy and its CSV hide the number the same way. A volunteer phone cleared in either copy stays cleared in a merge, even if the other copy typed a new number.
 - **Internal (N84).** Moved the Reports tab’s drawing and printing code from `app.js` to `app-reports.js`.
 - **Internal (N90).** Moved task handoffs into individual files under `docs/handoff/` and kept `docs/handoff.md` as the index.
+
+## 1.51.22 (built 2026-11-28)
+- **Club calendar in the app (N3).** The club-night calendar is made in the app, with no Excel or CSV import. Built on playtest; browser checks passed 2026-11-30.
+- **Statistics column widths stay the same across views (N92).** The Night by night table no longer changes widths when you switch views.
+- **Report controller extracted from `app.js` (N84).** A code change with no visible effect; the report screens behave as before.
+- **Explicit deployment channel (N74).** The builder requires the channel (`live` or `playtest`); no default.
+- Save receipt (N86), attendance follow-up (N88) and the handoff directory (N90) also shipped in this release. Their detail is in the archives under `docs/retired/`.
 
 ## 1.51.21b (built 2026-11-23; in origin/main as b678106)
 - **Options.** AppleSeed appears above HoneyComb in Books. One help button covers book codes and this year’s book.
