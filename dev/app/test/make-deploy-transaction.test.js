@@ -18,7 +18,7 @@ for (const [name, plant, diagnostic] of [
 ]) {
   test('a late ' + name + ' preserves all deploy output', () => {
     const tmp = deployCopy();
-    bumpApp(tmp, '9.9.9');
+    bumpApp(tmp, '9.9.9a');
     plant(tmp);
     const before = sum(tmp);
     const result = run(tmp, 'live');

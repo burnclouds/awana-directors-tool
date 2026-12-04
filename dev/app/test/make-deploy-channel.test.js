@@ -23,11 +23,10 @@ test('invalid channel and flag arguments stop before writing', () => {
   assert(!fs.existsSync(path.join(tmp, 'deploy')));
 });
 
-test('branch mismatches and flags in the wrong state leave both channels alone', () => {
+test('live on the legacy playtest branch and flags in the wrong state leave deployments alone', () => {
   for (const branch of ['public', 'main', 'playtest']) {
     const tmp = gitCopy(branch);
-    const wrong = branch === 'playtest' ? 'live' : 'playtest';
-    checkRefusals(tmp, new RegExp('STOP: the ' + wrong + ' channel is not built on branch ' + branch), [[wrong]]);
+    if (branch === 'playtest') checkRefusals(tmp, /STOP: the live channel is not built on branch playtest/, [['live']]);
     checkRefusals(tmp, usage, [['live', '--scratch', 'test'], ['playtest', '--allow-detached']]);
   }
   const feature = gitCopy('n74-test-branch');
@@ -106,7 +105,7 @@ test('a failed validation leaves a reused scratch folder and both deployments in
   const oldScratch = snapshot(target);
   fs.mkdirSync(path.join(tmp, 'deploy-config'));
   write(tmp, 'deploy-config/drive-config.js', '// client_secret: TEST\n');
-  bumpApp(tmp, '9.9.9');
+  bumpApp(tmp, '9.9.9a');
   const result = runWithEnv(tmp, taskEnv, ...args);
   refused(result, /STOP: content validation failed for live/);
   assert.match(result.out, /live:.*holds a secret/);

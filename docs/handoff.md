@@ -6,6 +6,7 @@ Use one handoff file in `handoff/` per task. Name it `<ID>-<YYYY-MM-DD>.md` usin
 
 | Task | Branch and worktree | Stage | State |
 |---|---|---|---|
+| [Two-version deployment](handoff/two-version-deployment-2026-12-04.md) | `public` / `database` | Implemented | ready for review |
 | [N71 Planning Center roster updates](handoff/N71-2026-11-28.md) | `playtest` / `n-backlog-integration` | Partly built | blocked on access decision and OAuth app |
 | [N72 Planning Center Check-Ins and sign-offs](handoff/N72-2026-11-28.md) | `playtest` / `n-backlog-integration` | Partly built | blocked on N71 access and one end-to-end comparison |
 

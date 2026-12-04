@@ -16,7 +16,7 @@ Run commands from `database/`:
 - `sh dev/tools/run-tests.sh --node-only` runs tests that do not need a browser.
 - `sh dev/tools/run-tests.sh` runs the full suite; browser tests use Playwright when available and otherwise report skips.
 - `sh dev/tools/run-tests.sh pace` runs tests with `pace` in the filename.
-- Run `sh make-deploy.sh live` on `public` or `main`, or `sh make-deploy.sh playtest` on `playtest`. The builder minifies scripts and checks release, version and data-safety rules. Review generated changes before committing.
+- Work on `main` only. Run `sh make-deploy.sh live` for the live site and `sh make-deploy.sh playtest` for the playtest site, both on `main`. The builder minifies scripts and checks release, version and data-safety rules. Review generated changes before committing.
 
 **Test cadence:** During work, run only the closest test file or `--node-only`. Run the full suite only before a commit, and only after the owner confirms.
 

@@ -75,7 +75,7 @@ test('a published commit with a failed sync remains for the next run to resolve'
   assert.doesNotMatch(result.out, /refreshed|^deploy\/app\/sw\.js$/m);
   assert.deepStrictEqual(shim.hits(), ['commit']);
   assert.strictEqual(read(active(tmp), 'committed'), 'committed\n');
-  assert.match(release(tmp), /^9\.9\.9\+/);
+  assert.match(release(tmp), /^9\.9\.9a\+/);
   recoveryBeforeBuild(tmp, sum(tmp));
 });
 
@@ -85,7 +85,7 @@ test('interrupted committed cleanup keeps the installed output', () => {
   assert.notStrictEqual(shim.run().code, 0);
   assert.deepStrictEqual(shim.hits(), ['cleanup']);
   assert(leftovers(tmp).some(name => name.startsWith('cleanup.')));
-  assert.match(release(tmp), /^9\.9\.9\+/);
+  assert.match(release(tmp), /^9\.9\.9a\+/);
   const before = sum(tmp);
   write(tmp, 'dev/app/n80-TEST.csv', 'TEST');
   outputUnchanged(tmp, before, run(tmp, 'live'), /STOP: non-code files/);

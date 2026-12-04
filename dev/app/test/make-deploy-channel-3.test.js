@@ -25,7 +25,7 @@ test('public and main build ordinary live output even with inherited Git overrid
 });
 
 test('named and nested plain playtest builds preserve live output and retain playtest files', () => {
-  const named = gitCopy('playtest'), plain = deployCopy(named);
+  const named = gitCopy('main'), plain = deployCopy(named);
   // Give the nested copy an enclosing Git repository with a resolvable HEAD.
   for (const tmp of [named, plain]) {
     const deploy = path.join(tmp, 'deploy'), before = snapshot(deploy, { skipPlaytest: true });
@@ -43,14 +43,38 @@ test('named and nested plain playtest builds preserve live output and retain pla
     }
   }
   const playtest = path.join(plain, 'deploy/playtest'), playtestBefore = snapshot(playtest);
-  bumpApp(plain, '9.9.9');
+  bumpApp(plain, '9.9.9a');
   const result = run(plain, 'live');
   succeeded(result);
   assert.match(result.out, /NOTE: plain copy; building live/);
   assert.deepStrictEqual(snapshot(playtest), playtestBefore);
   const index = read(plain, 'deploy/app/index.html');
-  assert.match(index, /name="app-version" content="9\.9\.9"/);
+  assert.match(index, /name="app-version" content="9\.9\.9a"/);
   assert.doesNotMatch(index, /build-channel\.js|playtest\.js/);
+});
+
+test('playtest changes require a new version compared with the committed playtest page', () => {
+  const tmp = gitCopy('public');
+  git(tmp, 'add', '-f', 'deploy/playtest/app');
+  git(tmp, '-c', 'user.email=test@example.invalid', '-c', 'user.name=TEST', 'commit', '-qm', 'TEST playtest baseline');
+  succeeded(run(tmp, 'playtest'));
+
+  const script = 'dev/app/pace.js', source = read(tmp, script);
+  write(tmp, script, source + '\n// TEST comment omitted by minification\n');
+  checkRefusals(tmp, /STOP: source files changed but playtest app-version is unchanged/, [['playtest']]);
+  write(tmp, script, source);
+
+  const css = 'dev/app/style.css', deployed = 'deploy/playtest/app/style.css';
+  const updated = read(tmp, css) + '\n/* TEST change */\n';
+  write(tmp, css, updated);
+  // A matching local deploy cannot hide the changed source from the committed baseline.
+  write(tmp, deployed, updated);
+  checkRefusals(tmp, /STOP: source files changed but playtest app-version is unchanged/, [['playtest']]);
+  const index = 'dev/app/index.html';
+  write(tmp, index, read(tmp, index).replace(/(name="app-candidate-build" content=")([0-9]+)"/,
+    (_, prefix, build) => prefix + (Number(build) + 1) + '"'));
+  succeeded(run(tmp, 'playtest'));
+  assert.strictEqual(read(tmp, deployed), updated);
 });
 
 test('both banned live filenames are refused before deployment', () => {

@@ -48,7 +48,7 @@ elif branch_ref=$(git symbolic-ref -q HEAD); then
     public|main|playtest)
       [ "$mode" = normal ] || usage
       case "$branch:$channel" in
-        public:live|main:live|playtest:playtest) ;;
+        public:*|main:*|playtest:playtest) ;;
         *) refuse "the $channel channel is not built on branch $branch" ;;
       esac ;;
     *) [ "$mode" = scratch ] || refuse 'a feature branch builds only to a scratch folder' ;;
@@ -106,8 +106,24 @@ if [ "$mode" = scratch ]; then
     new_scratch=yes
   fi
 fi
+meta() { sed -n "s/^[[:space:]]*<meta name=\"$1\" content=\"\([^\"]*\)\".*/\1/p" "$2" | head -1; }
 # A changed .js or .html file must carry a new version number, so the Debug tab can tell what is running.
-ver() { case "$1" in *.js) head -1 "$1" | sed -n "s/.*= '\([^']*\)';.*/\1/p";; *.html) sed -n 's/.*name="app-version" content="\([^"]*\)".*/\1/p' "$1" | head -1;; esac; }
+ver() { case "$1" in *.js) head -1 "$1" | sed -n "s/.*= '\([^']*\)';.*/\1/p";; *.html) meta app-version "$1";; esac; }
+source_index=dev/app/index.html
+if [ "$channel" = playtest ]; then
+  candidate_version=$(meta app-candidate "$source_index")
+  candidate_build=$(meta app-candidate-build "$source_index")
+  printf '%s\n' "$candidate_version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' ||
+    refuse 'app-candidate in dev/app/index.html must be N.N.N'
+  printf '%s\n' "$candidate_build" | grep -Eq '^[1-9][0-9]*$' ||
+    refuse 'app-candidate-build in dev/app/index.html must be a positive integer'
+  playtest_suffix="-playtest.$candidate_build"
+  app_version="$candidate_version$playtest_suffix"
+else
+  app_version=$(ver "$source_index")
+  printf '%s\n' "$app_version" | LC_ALL=C grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+[a-zA-Z]$' ||
+    refuse 'live app-version in dev/app/index.html must be N.N.N followed by a letter'
+fi
 # The published index.html names every script and style with ?v=<app version>, so a new version is fetched fresh instead of coming from the browser's cache (this is what lets the app's "Update now" load the new code).
 stamp() { v=$(ver "$1"); sed -E "s/(src|href)=\"([A-Za-z0-9_.-]+\.(js|css))\"/\1=\"\2?v=$v\"/g" "$1"; }
 # The scripts are minified (dev/tools/minify.js, terser from node_modules: run "npm install" here once). Line 1 of each script, the version registration, is kept as written.
@@ -508,7 +524,7 @@ fi
 mkdir -p "$build/app" "$build/source"
 # Strip playtest hooks before the live build so existing release files stay byte-for-byte the same.
 # Lines marked <!-- PLAYTEST-ONLY --> (the Planning Center script tags in index.html) are removed from the live build too.
-live_source() { sed -E '/<!-- PLAYTEST-ONLY -->/d; /^[[:space:]]*\/\/ BEGIN PLAYTEST$/,/^[[:space:]]*\/\/ END PLAYTEST$/d; s@ /\* PLAYTEST: ([^*]|\*[^/])* \*/@@g' "$1"; }
+live_source() { sed -E '/<!-- PLAYTEST-ONLY -->/d; /^[[:space:]]*<meta name="app-candidate(-build)?"/d; /^[[:space:]]*\/\/ BEGIN PLAYTEST$/,/^[[:space:]]*\/\/ END PLAYTEST$/d; s@ /\* PLAYTEST: ([^*]|\*[^/])* \*/@@g' "$1"; }
 # Planning Center connection and roster screens: playtest only. They are not copied into the live build's source at all (N71 gate).
 live_only_skip() { case "$1" in dev/app/app-pc-connect.js|dev/app/app-pc-roster.js) return 0 ;; esac; return 1; }
 if [ "$channel" = live ]; then
@@ -531,10 +547,9 @@ for f in dev/app/*.js dev/app/*.html; do
   fi
 done
 if [ "$channel" = playtest ]; then
-  playtest_suffix=-playtest.5
   cp dev/app/playtest/playtest.js "$build/source/"
   printf '%s\n' "(this.AwanaVersions = this.AwanaVersions || {})['build-channel.js'] = '1.0.0';" "this.AwanaBuildChannel = 'playtest';" > "$build/source/build-channel.js"
-  sed -i -e "s/\(name=\"app-version\" content=\"[^\"]*\)\"/\1$playtest_suffix\"/" \
+  sed -i -e "s/^\([[:space:]]*<meta name=\"app-version\" content=\"\)[^\"]*/\1$app_version/" \
     -e '/<script src="app.js"><\/script>/i <script src="build-channel.js"></script>\n<script src="playtest.js"></script>' \
     -e '/id="saveSplit"/a\    <span id="playtestFile" aria-live="polite"></span>' \
     "$build/source/index.html"
@@ -561,20 +576,22 @@ for f in "$build/source/"*.js "$build/source/"*.html; do
   else changed=y      # a new script or page
   fi
 done
-if [ -n "$stale" ]; then if [ -n "$playtest_suffix" ]; then echo "NOTE (playtest build only, live root unchanged): version not bumped:$stale"; else echo "STOP: changed but the version number was not bumped:$stale"; exit 1; fi; fi
+if [ -n "$stale" ]; then if [ "$channel" = playtest ]; then echo "NOTE (playtest build only, live root unchanged): version not bumped:$stale"; else echo "STOP: changed but the version number was not bumped:$stale"; exit 1; fi; fi
 # Candidate checks run before output is written. The final scan checks the written output.
 bad=$(find "$build/app" -type f ! \( -name '*.js' -o -name '*.html' -o -name '*.css' -o -name manifest.json -o -name 'icon*.png' -o -name icon.svg \))      # the web app manifest and its icons are allowed (PWA)
 if [ -n "$bad" ]; then echo "STOP: non-code files in the build (deploy/ was not touched):"; echo "$bad"; exit 1; fi
 # The release id: app version + build. A build that differs from what is deployed must carry a new one, or phones keep the old release (the service worker caches per release).
-rel="$(sed -n 's/.*name="app-version" content="\([^"]*\)".*/\1/p' "$build/source/index.html" | head -1)+$(sed -n 's/.*name="app-build" content="\([^"]*\)".*/\1/p' "$build/source/index.html" | head -1)"
+rel="$app_version+$(meta app-build "$build/source/index.html")"
 case "$target" in /*) compare_target=$target ;; *) compare_target="$repo/$target" ;; esac
-other=$(cd "$build/app" && find . -type f ! -name '*.js' ! -name '*.html' | while IFS= read -r f; do cmp -s "$f" "$compare_target/app/$f" || echo "$f"; done)      # styles, fonts, manifest, icons: new or different
-gone=$(cd "$target/app" 2>/dev/null && find . -type f ! -path './try/*' ! -name sw.js ! -name drive-config.js | while IFS= read -r f; do [ -f "$build/app/$f" ] || echo "$f"; done || true)      # deployed files that dev no longer has (none on a first deploy)
-[ -n "$other$gone" ] && changed=y
-cmp -s "$build/app/backlog.html" "$target/app/backlog.html" || changed=y
-[ -f deploy-config/drive-config.js ] && [ -f "$target/app/drive-config.js" ] && ! cmp -s deploy-config/drive-config.js "$target/app/drive-config.js" && changed=y
-old=$(sed -n "s/.*const RELEASE = '\([^']*\)'.*/\1/p" "$target/app/sw.js" 2>/dev/null | head -1)
-if [ "$changed" = y ] && [ -n "$old" ] && [ "$old" = "$rel" ]; then echo "STOP: files changed but app-version and app-build are unchanged (release $rel). Bump app-version in dev/app/index.html."; exit 1; fi
+if [ "$channel" = live ] && [ -f "$target/app/index.html" ] &&
+  [ "$(ver "$target/app/index.html")" = "$app_version" ]; then
+  other=$(cd "$build/app" && find . -type f ! -name '*.js' ! -name '*.html' | while IFS= read -r f; do cmp -s "$f" "$compare_target/app/$f" || echo "$f"; done)      # styles, fonts, manifest, icons: new or different
+  gone=$(cd "$target/app" && find . -type f ! -path './try/*' ! -name sw.js ! -name drive-config.js | while IFS= read -r f; do [ -f "$build/app/$f" ] || echo "$f"; done)
+  [ -n "$other$gone" ] && changed=y
+  cmp -s "$build/app/backlog.html" "$target/app/backlog.html" || changed=y
+  [ -f deploy-config/drive-config.js ] && [ -f "$target/app/drive-config.js" ] && ! cmp -s deploy-config/drive-config.js "$target/app/drive-config.js" && changed=y
+  [ "$changed" = n ] || refuse "files changed but app-version is unchanged (release $app_version). Bump app-version in dev/app/index.html"
+fi
 txn=$(mktemp -d "$cand_parent/${prefix}candidate.$channel.XXXXXX") || refuse 'cannot create a candidate'
 cand="$txn/tree"
 cand_target=$cand
@@ -645,6 +662,23 @@ case "$mode:$channel" in
   scratch:playtest) cache_prefix=awana-feature-playtest-shell- ;;
 esac
 sed -e "s|awana-shell-|$cache_prefix|g" -e "s|__RELEASE__|$rel|" -e "s|__SHELL__|$json|" dev/app/sw.js > "$cand_target/app/sw.js"
+# Compare with the committed playtest output so a local rebuild cannot move the version baseline.
+if [ "$channel" = playtest ] && [ "$plain_copy" = no ] && [ "$mode" != scratch ] &&
+  git show HEAD:deploy/playtest/app/index.html > "$build/committed-index.html" 2>/dev/null &&
+  [ "$(ver "$build/committed-index.html")" = "$app_version" ]; then
+  playtest_base=$(git log -1 --format=%H HEAD -- deploy/playtest/app/index.html)
+  if ! git diff --quiet "$playtest_base" -- dev/app ':(exclude)dev/app/test'; then
+    refuse "source files changed but playtest app-version is unchanged ($app_version). Increment app-candidate-build in dev/app/index.html"
+  fi
+  git archive -o "$build/committed.tar" HEAD deploy/playtest/app &&
+    tar -xf "$build/committed.tar" -C "$build" || refuse 'cannot read the committed playtest build'
+  grep -Ev 'name="app-(source|build-kind|detached)"' "$cand_target/app/index.html" > "$build/playtest-index.html"
+  grep -Ev 'name="app-(source|build-kind|detached)"' "$build/committed-index.html" > "$build/playtest-head.html"
+  if ! cmp -s "$build/playtest-index.html" "$build/playtest-head.html" ||
+    ! diff -qr -x index.html "$build/deploy/playtest/app" "$cand_target/app" >/dev/null; then
+    refuse "files changed but playtest app-version is unchanged ($app_version). Increment app-candidate-build in dev/app/index.html"
+  fi
+fi
 # Use paths relative to the target so scratch names are never interpreted as find patterns.
 scan_prune=./playtest
 marker_path=

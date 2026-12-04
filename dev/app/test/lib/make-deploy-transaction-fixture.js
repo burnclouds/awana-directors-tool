@@ -47,7 +47,7 @@ exec "${executable}" "$@"
 
   function changedCopy() {
     const tmp = deployCopy();
-    bumpApp(tmp, '9.9.9');
+    bumpApp(tmp, '9.9.9a');
     write(tmp, 'deploy/index.html', '<!doctype html><title>TEST previous redirect</title>');
     return tmp;
   }
