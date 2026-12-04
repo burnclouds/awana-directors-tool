@@ -18,7 +18,7 @@ Use one handoff file in `handoff/` per task. Name it `<ID>-<YYYY-MM-DD>.md` usin
 - [N84 Report controller extraction](handoff/N84-2026-11-28.md) closed 2026-12-03 by the owner. Stage 3 implemented for 1.51.22 on 2026-11-28.
 - [T4 PLAYTEST-block classification](handoff/T4-2026-11-30.md) closed 2026-12-03 by the owner. Classification approved 2026-11-30; code committed in `37c682f`, `dbcc76e` and `c1b04af`. The handoff's "not committed" note is out of date.
 - [N106–N109 Attendance volunteers, undo list, unsaved pill](handoff/N106-N109-2026-12-03.md) closed 2026-12-03. Built in 1.51.24, committed as `609df97` and archived in `retired/BACKLOG-done-2026-12-03.md`.
-- [N91 Volunteer list by assignment or group](retired/BACKLOG-done-2026-12-02.md) closed 2026-12-01 by the owner. Built on playtest: one phone per volunteer on the binder list, inactive volunteers and an optional email column.
+- [N91 Volunteer list by assignment or group](handoff/N91-2026-11-28.md) closed 2026-12-01 by the owner (archive: `retired/BACKLOG-done-2026-12-02.md`). Built on playtest: one phone per volunteer on the binder list, inactive volunteers and an optional email column.
 - [N92 Statistics column widths](handoff/N92-2026-12-01.md) closed 2026-12-01. Column widths stay the same across views.
 - [Deterministic person UUIDs](handoff/person-uuid-2026-12-01.md) (N93 prerequisite; supports N97 location codes). Built on playtest.
 - N88 Attendance follow-up. Implemented for 1.51.22 in the working tree at `889d31c`. The prior checkpoint recorded 8 attendance follow-up and 5 version checks passing. Browser verification and independent review were pending. [Earlier handoff](retired/handoff-full-2026-11-27.md)

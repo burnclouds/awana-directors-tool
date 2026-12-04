@@ -256,6 +256,9 @@ node test/make-deploy-channel-3.test.js       # make-deploy.sh plain, public/mai
 node test/handoff-dir.test.js        # docs/handoff.md index and docs/handoff/ task files agree
 node test/anonymizer-atomic.test.js           # the anonymizer writes its files only when every check passes (on the TEST data; the real-file test is anonymized-data.test.js), and stops on any key it does not know
 NODE_PATH=<dir with playwright> node test/pc-capture-browser.test.js   # the import keeps every column and row through save and reopen, is one History entry (one undo step), the same export twice changes nothing, an export opened before a data file is applied after it as its own entry
+NODE_PATH=<dir with playwright> node test/undo-autosave-browser.test.js   # an auto-save keeps the Undo steps; a Drive refresh keeps them too; the Undo list beside Undo lists the last 10 steps and a pick undoes that many
+NODE_PATH=<dir with playwright> node test/attendance-volunteers-n106-browser.test.js   # class room attendance sheets list assigned volunteers with only the Attendance box in use; other cells grey and printed
+node test/open-season-date-repair.test.js   # a bad date returns a pending Promise and Fix resolves to true; valid dates return true synchronously
 node test/pc-capture.test.js                  # nothing from a Planning Center export is lost: every column, row, blank row, extra cell and spaces-only value is kept, a club-like column name is stored as pc:, and the whole export can be rebuilt from the data file (R17; uses test/pc-fixture.js)
 node test/planning-center.test.js             # disabled Planning Center OAuth and API reader, browser load without network or storage, and verified identity links
 node test/pc-registrations.test.js            # mocked signup reads, field coverage and roster preview without changing stored records

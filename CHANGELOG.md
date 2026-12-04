@@ -4,7 +4,10 @@ What changed in each app version (the `app-version` in `dev/app/index.html`, sho
 
 **Published:** 1.51.12q (live on GitHub Pages, Nov 16). 1.51.13 (below, combining all work since 1.51.12q) is live on GitHub Pages as of Nov 16 (pushed Nov 17 UTC). The public repo was reset to ONE commit for it, because the 1.51.12q commit had real children's names and a phone number in BACKLOG.md; the old commit is no longer on any branch but GitHub still serves it by its hash until it is purged (ask GitHub Support). Earlier: 1.51.12b (Nov 15), 1.51.12 (Nov 14), 1.51.11 (Nov 14), 1.51.10 (Nov 14), 1.51.08 (Nov 13), 1.51.07 (Nov 13), 1.51.05 (Nov 12), 1.51.04 (Nov 12), 1.51.03c (Nov 12), 1.51.01 (Nov 12), 1.51.00 (Nov 12), 1.50.45d (Nov 10), 1.50.38 (Nov 10), 1.50.36 (Nov 6). The version number is set only when a release is deployed; work in between is identified by commit. A change to the data-file format always gets its own mention here and an upgrade path; older files always open.
 
-## 1.51.24 (built 2026-12-03, not yet released)
+## 1.51.25 (live 2026-12-03)
+- **Drive keeps the file after a recovered save.** A save that Drive answers with a different body now keeps its Drive file and merge base; a fix in `app-drive.js` (two guards), with Node tests.
+- **Update check tests answer their own dialogs.** The update-autosave browser test no longer lets a catch-all handler answer the app's dialogs; it passes 12/12 outside the sandbox.
+- **Date repair resolves to true.** Node tests cover a repaired date (pending, then true) and a valid date (true synchronously).
 - **Volunteers on class room attendance sheets (N106).** Volunteers assigned to the room are listed after the children. Each has the Attendance box; the other columns are grey, and the grey prints.
 - **Undo history survives a Drive refresh, with a list (N107).** A Drive refresh keeps the nearest safe Undo and Redo steps; the first overlapping step and older steps on that stack are dropped, and the app says so. The ▾ beside Undo lists the last 10 steps, newest first; picking one undoes back to it.
 - **Unsaved edits say what changed (N108).** Each entry in the unsaved list gives the change in History wording (person and mark for attendance), in the order made.
