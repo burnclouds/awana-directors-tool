@@ -46,10 +46,6 @@ See the [unified implementation and test plan](docs/superpowers/plans/2026-11-23
   - Status (2026-11-30): the local sign-off review, the club time zone (default Eastern), the season end prompt and the Check-Ins comparison panel are built. The Check-Ins path and the event-times listing were checked read-only; the panel shows "not linked" until identity links exist.
   - Blocked by the same two items as N71 (browser access to the Planning Center API, and the OAuth application). The Check-Ins panel needs both before it can compare live data.
   - Next when unblocked: verify the Registrations person ID matches the Check-Ins person ID on a real session, then store person-level links.
-  - Limit both the Check-Ins comparison and sign-off warnings to the current season in the open file. Use the app’s effective season start and rollover boundary to exclude earlier-year attendance and carried-forward sign-offs. A sign-off on a non-club date within the current season still qualifies for review.
-  - Flag a dated sign-off on a date that was not a club night or on a club night when the child was not marked present. Start with the local calendar and attendance so this check can work before Check-Ins is connected. Skip sign-offs marked as having no known date.
-  - Show the child, date and section so a leader can verify the student and date. Both cases can be legitimate. Warnings are for review and never block, move or change a sign-off or attendance mark.
-  - See the [N72 implementation and test plan](docs/superpowers/plans/2026-11-23-check-ins-attendance-signoffs-plan.md).
 
 
 

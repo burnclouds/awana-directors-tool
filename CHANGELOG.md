@@ -2,7 +2,10 @@
 
 What changed in each app version (the `app-version` in `dev/app/index.html`, shown in the title bar and on the Debug tab). Dates are 2026. Versions before 1.50 are taken from the commit messages, which skip some numbers; the work on 1.46 to 1.49 was committed only as part of 1.47 and 1.50.1, so those entries are reconstructed. Versioning for now: stay in the **1.51.x** series (it was 1.50.x before 1.51.00) and bump only the third number; the minor number waits until leaders are told about releases. **1.50.2 was never shipped** (reserved by the Color teams plan, which will renumber).
 
-**Published:** 1.51.12q (live on GitHub Pages, Nov 16). 1.51.13 (below, combining all work since 1.51.12q) is live on GitHub Pages as of Nov 16 (pushed Nov 17 UTC). The public repo was reset to ONE commit for it, because the 1.51.12q commit had real children's names and a phone number in BACKLOG.md; the old commit is no longer on any branch but GitHub still serves it by its hash until it is purged (ask GitHub Support). Earlier: 1.51.12b (Nov 15), 1.51.12 (Nov 14), 1.51.11 (Nov 14), 1.51.10 (Nov 14), 1.51.08 (Nov 13), 1.51.07 (Nov 13), 1.51.05 (Nov 12), 1.51.04 (Nov 12), 1.51.03c (Nov 12), 1.51.01 (Nov 12), 1.51.00 (Nov 12), 1.50.45d (Nov 10), 1.50.38 (Nov 10), 1.50.36 (Nov 6). The version number is set only when a release is deployed; work in between is identified by commit. A change to the data-file format always gets its own mention here and an upgrade path; older files always open.
+**Published:** the newest entry marked "live" is the one on GitHub Pages. 1.51.28a is the current release (live 2026-12-04). Older entries are kept as a record.
+
+## 1.51.28b (built 2026-12-04, letter update to 1.51.28a)
+- **Release records corrected.** CHANGELOG labels for 1.51.20 and 1.51.21 are fixed, the Published line is current, and the 1.51.22 release notes now include the Tonight and My class, substitute packet and attendance follow-up work. The duplicate N72 backlog bullets are removed. No app behaviour change.
 
 ## 1.51.28a (built 2026-12-04, letter update to 1.51.28)
 - **Pages deploy keeps its permissions and record straight (N78).** Each job has only the permissions it needs. The deploy record is written after upload, from the attempt that succeeded, with its URL. A failed run writes no success record.
@@ -58,7 +61,10 @@ What changed in each app version (the `app-version` in `dev/app/index.html`, sho
 - **Statistics column widths stay the same across views (N92).** The Night by night table no longer changes widths when you switch views.
 - **Report controller extracted from `app.js` (N84).** A code change with no visible effect; the report screens behave as before.
 - **Explicit deployment channel (N74).** The builder requires the channel (`live` or `playtest`); no default.
-- Save receipt (N86), attendance follow-up (N88) and the handoff directory (N90) also shipped in this release. Their detail is in the archives under `docs/retired/`.
+- **Tonight and My class (N85).** The Tonight strip opens the kept class on Attendance for a meeting night, and on Sign-offs for a cancelled or no-club night. Reports previews the standard Class binder, with an ordered list of the sheets it includes.
+- **Substitute packet (N87).** The Tonight and Binders pages open a packet for one class or all active classes. Each class has its own preview and print job, and the packet uses the existing quarter-lock prompt.
+- **Attendance follow-up (N88).** Attendance page changes shipped in this release. Browser verification was still pending when it was recorded.
+- Save receipt (N86) and the handoff directory (N90) also shipped in this release. Their detail is in the archives under `docs/retired/`.
 
 ## 1.51.21b (built 2026-11-23; in origin/main as b678106)
 - **Options.** AppleSeed appears above HoneyComb in Books. One help button covers book codes and this year’s book.
@@ -67,11 +73,11 @@ What changed in each app version (the `app-version` in `dev/app/index.html`, sho
 ## 1.51.21a (built 2026-11-23)
 - **Debug.** Shows what each check finds, with examples and the effect of each fix. The main scan includes bare handbook codes and flags red Progress tabs without a received entry or sign-offs. The bulk Cubbies handbook assignment was removed.
 
-## 1.51.21 (unreleased)
+## 1.51.21 (built 2026-11-23; superseded by 1.51.21a and 1.51.21b, the live build)
 - **Report bundles.** Quarter controls stay visible in Options when a bundle has quarter choices but no title or ordering fields.
 - **Progress sheets.** An early-given warning appears once per award when the same award is listed in more than one place on the sheet.
 
-## 1.51.20 (built 2026-11-22; live on GitHub Pages once pushed)
+## 1.51.20 (built 2026-11-22; live until 1.51.21b)
 Every leader should press Update now.
 
 - **Uniform tracking printout (N37 F16).** The Notes column is wider and rows have more room for handwriting. Size and date columns have reserved widths, including on files with older size fields.
