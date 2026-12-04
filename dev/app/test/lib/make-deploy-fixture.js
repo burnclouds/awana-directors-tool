@@ -1,6 +1,21 @@
 // Temporary build fixtures shared by the release and transaction suites.
 const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process');
 
+function writeDemoFixtures(root, dir) {
+  const fixtures = path.join(dir, 'dev/test-data');
+  fs.mkdirSync(path.join(fixtures, 'demo'), { recursive: true });
+  fs.writeFileSync(path.join(fixtures, 'demo/manifest.json'), JSON.stringify({
+    data: 'club-TEST.json',
+    export: 'z baseline TEST.csv',
+    import: 'a import TEST.csv'
+  }));
+  fs.writeFileSync(path.join(fixtures, 'club-TEST.json'), '{"fake":true}');
+  fs.writeFileSync(path.join(fixtures, 'z baseline TEST.csv'), 'TEST,baseline\n');
+  fs.writeFileSync(path.join(fixtures, 'a import TEST.csv'), 'TEST,import\n');
+  const selector = 'dev/tools/select-demo-fixtures.js';
+  fs.copyFileSync(path.join(root, selector), path.join(dir, selector));
+}
+
 function makeDeployFixture() {
   const root = path.join(__dirname, '..', '..', '..', '..');
   const tmps = [];
@@ -19,8 +34,7 @@ function makeDeployFixture() {
       sh('cp -r "' + root + '/dev/app" dev/app && rm -rf dev/app/test');
       fs.mkdirSync(path.join(dir, 'dev/app/test'));
       fs.copyFileSync(path.join(root, 'dev/app/test/deploy-contents.test.js'), path.join(dir, 'dev/app/test/deploy-contents.test.js'));
-      fs.mkdirSync(path.join(dir, 'dev/test-data'));
-      fs.writeFileSync(path.join(dir, 'dev/test-data/club-TEST.json'), '{"fake":true}');
+      writeDemoFixtures(root, dir);
       sh('cp "' + root + '/dev/tools/minify.js" dev/tools/');
       sh('cp "' + root + '/dev/tools/pc-credentials.js" dev/tools/');      // the content check loads this (Planning Center credential rules)
       sh('cp "' + root + '/dev/tools/backlog-html.js" dev/tools/');
@@ -75,4 +89,4 @@ function makeDeployFixture() {
   const clean = () => tmps.forEach(t => fs.rmSync(t, { recursive: true, force: true }));
   return { tmps, gitEnv, deployCopy, run, runWithEnv, checkedOutput, read, write, release, sum, bumpApp, clean };
 }
-module.exports = { makeDeployFixture };
+module.exports = { makeDeployFixture, writeDemoFixtures };

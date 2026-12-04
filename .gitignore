@@ -19,6 +19,7 @@ node_modules/
 !dev/app/icon-*.png
 !dev/test-data/*TEST*.json
 !dev/test-data/*TEST*.csv
+!dev/test-data/demo/manifest.json
 !deploy/app/manifest.json
 !deploy/app/icon-*.png
 !deploy/app/try/manifest.json

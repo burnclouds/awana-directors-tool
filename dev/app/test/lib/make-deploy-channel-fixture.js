@@ -1,5 +1,6 @@
 // Temporary build fixtures shared by the three make-deploy channel suites.
 const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process');
+const { writeDemoFixtures } = require('./make-deploy-fixture');
 
 const usage = /STOP: say which channel to build/;
 const scratchStop = /STOP: the scratch folder must be outside deploy\//;
@@ -26,8 +27,7 @@ function makeDeployChannelFixture() {
       sh('cp -r "' + root + '/dev/app" dev/app && rm -rf dev/app/test');
       fs.mkdirSync(path.join(template, 'dev/app/test'));
       fs.copyFileSync(path.join(root, 'dev/app/test/deploy-contents.test.js'), path.join(template, 'dev/app/test/deploy-contents.test.js'));
-      fs.mkdirSync(path.join(template, 'dev/test-data'));
-      fs.writeFileSync(path.join(template, 'dev/test-data/club-TEST.json'), '{"fake":true}');
+      writeDemoFixtures(root, template);
       sh('cp "' + root + '/dev/tools/minify.js" dev/tools/');
       sh('cp "' + root + '/dev/tools/pc-credentials.js" dev/tools/');      // the content check loads this (Planning Center credential rules)
       sh('cp "' + root + '/dev/tools/backlog-html.js" dev/tools/');

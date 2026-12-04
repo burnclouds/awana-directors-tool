@@ -60,18 +60,87 @@ test('a stray data file in dev/app is refused and deploy/ is byte-identical afte
   const r = run(tmp, 'live'); assert.strictEqual(r.code, 1, 'exit ' + r.code); assert(/STOP: non-code files/.test(r.out), r.out.slice(0, 300));
   assert.strictEqual(sum(tmp), before, 'deploy/ changed even though the build was refused');
 });
-test('a try data file that is not marked "fake": true is refused and deploy/ is unchanged', () => {
-  const tmp = deployCopy(), before = sum(tmp), d = path.join(tmp, 'dev/test-data');
-  const f = fs.readdirSync(d).filter(n => /TEST.*\.json$/.test(n)).sort().pop(), o = JSON.parse(read(tmp, 'dev/test-data/' + f));
-  delete o.fake; write(tmp, 'dev/test-data/' + f, JSON.stringify(o)); bumpApp(tmp, '9.9.9');
-  const r = run(tmp, 'live'); assert.strictEqual(r.code, 1, 'exit ' + r.code); assert(/not marked "fake": true/.test(r.out), r.out.slice(0, 300));
-  assert.strictEqual(sum(tmp), before, 'deploy/ changed even though the build was refused');
+const demoManifest = 'dev/test-data/demo/manifest.json';
+function editDemoManifest(tmp, edit) {
+  const manifest = JSON.parse(read(tmp, demoManifest));
+  edit(manifest);
+  write(tmp, demoManifest, JSON.stringify(manifest));
+}
+function assertDemo(tmp, dir, expected) {
+  assert.deepStrictEqual(JSON.parse(read(tmp, dir, 'manifest.json')), expected);
+  const names = Object.values(expected).filter(Boolean);
+  assert.deepStrictEqual(fs.readdirSync(path.join(tmp, dir)).sort(), [...names, 'manifest.json'].sort());
+  for (const name of names) {
+    assert.strictEqual(read(tmp, dir, name), read(tmp, 'dev/test-data', name), name);
+  }
+}
+
+test('demo roles select exact TEST files with spaces regardless of filename sort order', () => {
+  const tmp = deployCopy();
+  write(tmp, 'dev/test-data/zzz extra TEST.json', '{"fake":true,"unused":true}');
+  write(tmp, 'dev/test-data/zzz extra TEST.csv', 'TEST,unused\n');
+  const r = run(tmp, 'live');
+  assert.strictEqual(r.code, 0, r.out);
+  assertDemo(tmp, 'deploy/app/try', {
+    data: 'club-TEST.json', export: 'z baseline TEST.csv', import: 'a import TEST.csv'
+  });
 });
-test('a data file without TEST in its name in dev/test-data is refused and deploy/ is unchanged', () => {
+test('an empty import removes the previous import fixture and leaves the runtime import empty', () => {
+  const tmp = deployCopy();
+  editDemoManifest(tmp, manifest => { manifest.import = ''; });
+  const r = run(tmp, 'playtest');
+  assert.strictEqual(r.code, 0, r.out);
+  assertDemo(tmp, 'deploy/playtest/app/try', {
+    data: 'club-TEST.json', export: 'z baseline TEST.csv', import: ''
+  });
+});
+
+function refusedDemo(edit, diagnostic) {
   const tmp = deployCopy(), before = sum(tmp);
-  write(tmp, 'dev/test-data/zz-real-export.csv', 'a,b\n1,2\n'); bumpApp(tmp, '9.9.9');
-  const r = run(tmp, 'live'); assert.strictEqual(r.code, 1, 'exit ' + r.code); assert(/not marked TEST/.test(r.out), r.out.slice(0, 300));
+  edit(tmp);
+  const r = run(tmp, 'live');
+  assert.strictEqual(r.code, 1, r.out);
+  assert.match(r.out, diagnostic);
+  assert.match(r.out, /deploy\/ was not touched/);
   assert.strictEqual(sum(tmp), before, 'deploy/ changed even though the build was refused');
+}
+
+for (const role of ['data', 'export']) {
+  test('a demo manifest without required ' + role + ' is refused', () => {
+    refusedDemo(tmp => editDemoManifest(tmp, manifest => { delete manifest[role]; }), /must name a TEST/);
+  });
+}
+test('a missing referenced demo file is refused', () => {
+  refusedDemo(tmp => editDemoManifest(tmp, manifest => { manifest.import = 'missing TEST.csv'; }), /must reference an existing regular/);
+});
+test('demo fixture paths with traversal are refused', () => {
+  refusedDemo(tmp => editDemoManifest(tmp, manifest => { manifest.data = '../test-data/club-TEST.json'; }), /must name a TEST \.json basename/);
+});
+test('demo fixture names with the wrong file type are refused', () => {
+  refusedDemo(tmp => editDemoManifest(tmp, manifest => { manifest.export = manifest.data; }), /must name a TEST \.csv basename/);
+});
+test('a demo fixture that is a symlink is refused', () => {
+  refusedDemo(tmp => {
+    const baseline = path.join(tmp, 'dev/test-data/z baseline TEST.csv');
+    fs.unlinkSync(baseline);
+    fs.symlinkSync('a import TEST.csv', baseline);
+  }, /must reference an existing regular, non-symlink file/);
+});
+test('a demo fixture that is a directory is refused', () => {
+  refusedDemo(tmp => {
+    const baseline = path.join(tmp, 'dev/test-data/z baseline TEST.csv');
+    fs.unlinkSync(baseline);
+    fs.mkdirSync(baseline);
+  }, /must reference an existing regular, non-symlink file/);
+});
+test('two demo roles pointing to the same file are refused', () => {
+  refusedDemo(tmp => editDemoManifest(tmp, manifest => { manifest.import = manifest.export; }), /must name distinct files/);
+});
+test('a try data file that is not marked "fake": true is refused', () => {
+  refusedDemo(tmp => write(tmp, 'dev/test-data/club-TEST.json', '{"fake":false}'), /not marked "fake": true/);
+});
+test('an unselected data file without TEST in its name is refused', () => {
+  refusedDemo(tmp => write(tmp, 'dev/test-data/unmarked.csv', 'a,b\n1,2\n'), /not marked TEST/);
 });
 
 clean();

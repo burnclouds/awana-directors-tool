@@ -80,361 +80,383 @@ Running the suite: `sh dev/tools/run-tests.sh` runs everything, 4 tests at a tim
 
 Run from `dev/app/`. The Planning Center export is `dev/20261028 -- sc-awana-club-2026-27.csv`; the migration inputs (`calendar-2026-27.csv`, `colors-2026-27.csv`, `awana-master-2026-10-29.csv`, `rotation-2026-27.csv` and the old season-only file `season-2026-27.json`) are real children's data kept in a private folder outside the repository (not in `archive/`, which does not exist). Where a line below says `<season.json>` it means that old season-only file, not a current data file; `<data.json>` is a current data file in `dev/`. Browser tests need a `playwright` module (see Tests in the conventions notes); `browser.test.js` is the end-to-end session test (what only a whole session shows: edits reach the saved file, History, Debug, Validate, Calendar, the splash and leaving the page, crafted files, the migration import), and each tab's own behavior is tested in its own file.
 
-```
-node test/season.test.js                      # season store, history, handbooks, team moves
-node test/test-data-only-test-files.test.js   # privacy guard: no test or tool picks a .json or .csv from dev/test-data without TEST in the name
-node test/pace.test.js                       # progress pace: core against extra sections, per night attended, the lists, the room table and the watch list
-NODE_PATH=<dir with playwright> node test/a11y-browser.test.js   # table-cell inputs have names; Tab and Shift+Tab wrap inside an open dialog
-NODE_PATH=<dir with playwright> node test/progress-onepage-browser.test.js   # each child's progress sheet prints on one page, one page per child
-NODE_PATH=<dir with playwright> node test/progress-pdf-browser.test.js   # a real print to PDF: one page per child, whole dates, no blank first page on any report, bundles draw the progress sheets (page text checks use pdftotext if installed)
-NODE_PATH=<dir with playwright> node test/date-overtype-browser.test.js   # typing over a date that is already in a box: held until the box is left, an unfinished date keeps the saved one
-node test/mid-quarter-moves.test.js   # mid-quarter team moves: points by night, no-repeat with moves, Quarter 4 fallback, date checks, standings note
-node test/team-history.test.js   # earlier-year attendance counts (new season, Add an earlier year), the history blend in expected turnout, the balance numbers, the suggested move and its warnings, and the one-time carry of progress and awards at a new season (nothing carried counts as this season's work)
-NODE_PATH=<dir with playwright> node test/team-balance-browser.test.js   # the balance panel, the move box (turnout, colors had, suggestion, warnings), the (i), Options: Add an earlier year and the blend knob
-node test/team-effective.test.js   # the effective color: a move replaces the roster color (from the first night) or changes it (mid-quarter) in the history, Teams.effective, the repeated-colors audit and the planner
-NODE_PATH=<dir with playwright> node test/mid-quarter-moves-browser.test.js   # the Person tab move, the moves line, the standings report
-node test/backlog-open-items.test.js   # one check per open BACKLOG.md item that needs no browser (B2, B3, B6; none open now; it also pins B5, the No Photos parent note, as by design); an open item is expected to fail and stays green; it goes red when the item is fixed, as the cue to close it in the backlog
-node test/print-b9-items.test.js   # BACKLOG B9 items 1 to 5: no Given box for Flight 3:16 on the Achievement Record, Pace watch says leaders only, Awards earned shares pages between children, Dates attended counts club nights only, a slide with too many names is cut and marked instead
-node test/coaches-notes.test.js   # N1: the Coaches binder notes sheet (a whole quarter on one page, rows per night, M/D date, escaped theme, quarter from settings, standard bundle)
-NODE_PATH=<dir with playwright> node test/coaches-notes-browser.test.js   # N1: in the Binders group and the binders pop-up, real PDFs (a whole quarter on one letter page and one A4 page, portrait), phone width, no app chrome in print
-NODE_PATH=<dir with playwright> node test/progress-class-popup-browser.test.js   # N4: Progress sheets open on one class, All classes and big class binders draw behind the pop-up, Choose pages, PDF counts, phone, a throw closes the pop-up, Debug row
-node test/print-pdf-n1-browser.test.js   # N1/B4/B7, needs Playwright: Statistics tables fit the printed page, Awards earned per child is one PDF page per sheet with no split block, Binders PDF page sizes (landscape attendance first), 12px emergency pages, long attendance names not cut
-node test/progress-record-sheet-browser.test.js   # T6, needs Playwright and pdftotext: the printed progress sheet (recordSheet, also the Achievement Record body) is one PDF page per child for Sparks, T&T and Cubbies, section boxes at least 0.9in x 0.28in, two Given boxes per award, no-date prints a check, EARNED tag, held prints as earned, no announced date, Blue Jewels, T&T Discovery hook empty
-NODE_PATH=<dir with playwright> node test/debug-scripts-browser.test.js   # H9: the Debug tab names Google's two on-demand scripts as from another site instead of flagging them "not registered"; a missing or old app file is still flagged
-node test/print-b7.test.js   # B7: "Printed MM/DD/YY" on the binder pages only, long attendance names get a smaller size class
-node test/attendance-quarter-night.test.js   # N3/B8: a Night from another quarter prints the sheet's own quarter team and no star; a one-night fill-in counts on a chosen night but not on a binder printed before the quarter starts of running off the bottom
-node test/teams-gaps.test.js   # BACKLOG N2: Recalculate after a child leaves (T4, passes), two leaders placing a new child then merging (T3) and a color typed "red" (T2); all pass: T2 (opening a file normalizes typed colors) and T3 (the merge summary warns about uneven teams) were fixed after these checks found them; the file keeps an empty OPEN set (expected failures stay green, go red when fixed) for the next verified bug
-NODE_PATH=<dir with playwright> node test/teams-gaps-browser.test.js   # guard: the year grid's size row counts a "red" child as Red
-NODE_PATH=<dir with playwright> node test/teams-preview-browser.test.js   # Fill and Assign blanks preview first (Confirm applies exactly the rows shown, Draw again, Cancel changes nothing, 44px buttons at 390px) and the "calendar still has last season's dates" notice on Color teams and To do (BACKLOG T5, T1)
-node test/teams-effective-fixes.test.js   # Assign blanks and Re-draw leave a "No team" child alone, size teams by the color each child plays now (moves count), and do not write a second color for a child whose color came from a move; To do does not list that child; printed color lists, the coaches list and a binder printed after the quarter started show the moved color (Fable review A1 to A4)
-node test/teamplan-warnings.test.js   # what counts as "already had" (played, pinned, dated move; not a projection), hand-pick warnings, size warnings quiet while children are blank, the lopsided note, the history blend at 20 nights and above, the seeded shuffle (Fable review A8, A9)
-NODE_PATH=<dir with playwright> node test/teams-new-year-browser.test.js   # Start new year and New season archive last year's colors and clear "No team" marks, dated moves and accepted repeats; New season says the calendar must be replaced (A6, A7)
-NODE_PATH=<dir with playwright> node test/teamgrid-effective-browser.test.js   # the year grid shows the effective color with "moved from", keeps its scroll after a pick, scrolls in a capped box with a sticky header and frozen Name and Class columns; the Roster shows the same color
-NODE_PATH=<dir with playwright> node test/given-early-warning-browser.test.js   # an award given before its section is finished: no pop-up, a yellow warning until the file is saved
-NODE_PATH=<dir with playwright> node test/person-list-names-browser.test.js   # the Person list shows names only (the class only for two people with the same name)
-node test/book-status.test.js   # how far a child is in a book: not started, started, finished, finished with the Book Review
-NODE_PATH=<dir with playwright> node test/book-tabs-browser.test.js   # the colored book tabs on the Progress sheet
-node test/location-code.test.js   # location code validation and portable view filters
-node test/flagtrail.test.js   # Flag anything: the trail and label rules and the stored element flag
-NODE_PATH=<dir with playwright> node test/flag-anything-browser.test.js   # the Flag button, flag mode, To do, Go
-NODE_PATH=<dir with playwright> node test/flagpop-browser.test.js   # the yellow-flag popup: read, edit, Save, Clear, placement
-NODE_PATH=<dir with playwright> node test/flag-visibility-browser.test.js   # little flags show only where flagged; no add-a-flag buttons
-NODE_PATH=<dir with playwright> node test/flag-marks-browser.test.js   # yellow flags for Flag-anything flags (overlay), scroll, print
-NODE_PATH=<dir with playwright> node test/tab-sheet-browser.test.js    # Tab / Shift+Tab go date box to date box on the progress sheet
-node test/season-sections.test.js                                       # every section a file can write is tracked by History, undo, Discard and merge (R1)
-node test/emergency-phone.test.js   # the binder pages print the parent's primary phone (marked, with a note) when the registration has one, else the emergency contact's number; the name stays the contact's
-node test/legacy-spellings.test.js   # an older file opens in one spelling (Drive folders club/slides, no copy of the id in v), logged by File upgrade, a differing x_ClubberID kept
-node test/dead-code.test.js   # removed code stays removed: the progress-patch import, Season.givenOf, dueFor, the Drive folder leftovers
-node test/data-format-doc.test.js                                       # docs/DATA-FORMAT.md covers every section, top-level key, config key and flag level; its example opens and validates
-NODE_PATH=<dir with playwright> node test/awards-count-browser.test.js        # To do awards count = Awards tab Hand out + End-of-year; ignored / no-date not counted
-NODE_PATH=<dir with playwright> node test/pinned-person-bar-browser.test.js   # the person bar stays pinned on the Progress sheet
-NODE_PATH=<dir with playwright> node test/clear-nodate-browser.test.js   # taking back no date unmarks the sign-offs and the completion
-node test/datamerge.test.js   # merging another data file: what merges, what is flagged Review, what is a conflict, the summary
-NODE_PATH=<dir with playwright> node test/merge-files-browser.test.js   # File menu > Merge a data file: the three-step screen
-NODE_PATH=<dir with playwright> node test/reports-subtabs-browser.test.js    # the five report groups, the progress-sheet tick for class binders, the sticky header
-NODE_PATH=<dir with playwright> node test/reports-cleanup-browser.test.js    # print clean-up: one (i) in the Reports bar; Pages to print in a Choose pages pop-up; no Puggles progress sheets; the Print class binders quick-pick pop-up; report groups; bundle bar; as-of lines; Color teams on one page per group; Print ... button labels
-NODE_PATH=<dir with playwright> node test/field-reports-browser.test.js    # field reports: + Add sheet beside the book tabs, the Color teams report group, the Uniforms tab fits and has no parent size, the year grid legend (no pin), progress sheets drawn lazily
-NODE_PATH=<dir with playwright> node test/uniforms-cards-browser.test.js    # Uniforms as one card per child at 390 and 430 wide, a table at 1280
-NODE_PATH=<dir with playwright> node test/award-strips-browser.test.js    # Awards to hand out: a 4.5in strip per child, all groups, agrees with the Awards tab, one PDF page per sheet
-NODE_PATH=<dir with playwright> node test/handout-rule-browser.test.js    # the hand-out rule on the strips, the Awards tab list and badges for 13 seeded cases; no date / told, no date; weekly slips retired; strips on a phone and on paper
-NODE_PATH=<dir with playwright> node test/games-both-browser.test.js         # Sparks and T&T scored on one screen (side by side; stacked with 44px boxes on a phone; a whole night saves in the same shape)
-node test/todo-emergency-note.test.js          # To do: a child with no emergency phone is ONE action item in its own group (counted once), not repeated under Details missing; N/A and a name alone are not a phone
-NODE_PATH=<dir with playwright> node test/todo-emergency-note-browser.test.js   # the missing emergency phone on the To do page: header, card, by-task group, badge
-NODE_PATH=<dir with playwright> node test/todo-badge-browser.test.js         # the To do badge's hover title lists its cards, and its number equals the sum of them
-NODE_PATH=<dir with playwright> node test/todo-book-medical-browser.test.js  # To do: book code on the row, medical read tick, best-choice color, print updated medical sheets
-node test/date-fixes.test.js                  # impossible dates in a file: found, guessed and corrected
-NODE_PATH=<dir with playwright> node test/date-fixes-browser.test.js   # the Validate tab's date fixes in real Chromium
-node test/fake-data.test.js                   # the demo club is flagged fake and Try it out moves its dates forward to today (Season.freshenFake)
-node test/book-codes.test.js                   # book codes are 2 or 3 letters (HG, AoG), no "written as"; older files (AO written AoG) move to the new form
-NODE_PATH=<dir with playwright> node test/book-todo-browser.test.js   # add or correct a book on Options, Apply: the To do page and its badge follow
-node test/compact-file.test.js                # version 5 file: no indentation, field names once, older files still open
-node test/nights.test.js                      # one rule for which nights count (Attendance Summary, Statistics, store, Blue Jewels, Validate)
-node test/season-fixes.test.js                # game points follow the group of the night; handbook text round-trips
-node test/import-fixes.test.js                # the weekly import: hand-made inactive, hand-added people, sibling pairing, accents, newest data file
-node test/quarter.test.js                     # default quarter from the calendar
-node test/check.test.js                       # data checks: impossible values vs warnings, unrecognized books, the scan
-node test/awards-lifecycle.test.js            # Earned / Announced / Given: the Given record, old-file upgrade, history
-node test/given-nodate.test.js                # Given, date unknown: the mark, the shown date, the small file, history and undo
-NODE_PATH=<dir with playwright> node test/given-nodate-browser.test.js   # no date on Awards and Progress; the printed record never shows the ticked day
-node test/past-years-given.test.js               # Earlier years given, no date: which awards, per child and whole club, small file
-NODE_PATH=<dir with playwright> node test/past-years-browser.test.js   # the Progress button and the two-step Options card
-NODE_PATH=<dir with playwright> NODE_PATH=<dir with playwright> node test/print-layout-browser.test.js   # Achievement Record: one page per book, no blank first page
-NODE_PATH=<dir with playwright> node test/tab-scroll-browser.test.js   # clicking a top-level tab scrolls to the top
-node test/awards-ledger.test.js                # the award ledger (earned / announced / given / held)
-node test/pending.test.js                      # earned and not announced: the slide list, Mark all announced, setAnnounced, holds
-node test/held.test.js                         # the held section: file round trip, History, rename, merge
-NODE_PATH=<dir with playwright> node test/announce-progress-browser.test.js   # Announced and Hold on the Progress sheet, the same flags as the Awards tab
-NODE_PATH=<dir with playwright> node test/assumed-given-browser.test.js   # Debug: count and clear Given dates nobody entered
-NODE_PATH=<dir with playwright> node test/header-browser.test.js   # the short desktop header, one (i), idle draft bar hidden
-NODE_PATH=<dir with playwright> node test/more-menu-browser.test.js   # every item of the More menu is on top of the page, also over Reports' sticky toolbar
-NODE_PATH=<dir with playwright> node test/roster-quarter-browser.test.js   # the Roster tab's quarter picker sets the app-wide quarter (Reports pills, Color teams) and is 44px on a phone
-node test/contact-lists.test.js                # the Volunteer Contact List prints several phones or emails as "a; b", each kept whole so a long list wraps between them
-NODE_PATH=<dir with playwright> node test/received-browser.test.js   # Progress: date received per book, the worked-out book, the Person tab
-NODE_PATH=<dir with playwright> node test/more-tabs-browser.test.js   # one-row tab strip, the More menu, keyboard, phone
-NODE_PATH=<dir with playwright> node test/awards-manager-browser.test.js   # the Awards manager: four lists, filter and sort, end-of-year ceremony
-node test/bundles.test.js                     # report bundles: standard bundle, quarter default, medical reports
-NODE_PATH=<dir with playwright> node test/bundles-browser.test.js   # bundles in the page: choose, quarter, lock question, Options editor
-node test/books-complete.test.js               # T&T per book, the upgrade of an older file, finished books, book awards
-NODE_PATH=<dir with playwright> node test/books-browser.test.js   # T&T book tabs, finished-before ticks, the T&T record
-NODE_PATH=<dir with playwright> node test/awards-badge-browser.test.js   # the Awards tab badge and the group / menu totals
-NODE_PATH=<dir with playwright> node test/handbook-date-browser.test.js   # typing a Date received by hand is not rejected half way
-NODE_PATH=<dir with playwright> node test/roster-color-browser.test.js   # the Roster color team box is colored and follows changes
-node test/review-leftovers.test.js            # new year starts clean, the attendance sheet's Color Team follows the Quarter pills (a night from another quarter does not change it), Attendance Summary columns, print column widths
-node test/leftovers-browser.test.js           # (Chromium) saved/unsaved line, Apply/Discard drafts, Undo labels, tab roles, store tab, cancelled import, drop anywhere
-node test/slides.test.js                      # slide model, wording, ZIP
-node test/teammoves.test.js                   # printed sheets follow the team on the night
-node test/versions.test.js                    # version lines, script order, manual covers every tab
+Run a test by filename with `sh dev/tools/run-tests.sh <name-filter>` from the repository root. To run a test directly from `dev/app/`, use `node test/<name>.test.js` and set `NODE_PATH` to the directory with Playwright for browser tests.
+
+`dev/tools/run-tests.sh` loads `test/lib/pw-dialog-compat.js` into every test (NODE_OPTIONS): a test's `page.on('dialog', handler)` also answers the app's own dialogs (d.type(), d.message(), d.accept(value), d.dismiss(); a "choose" reports as a confirm and a typed phrase as a prompt). A test that loads `test/lib/app-dialogs.js` drives the dialogs itself and is exempt. To run one test by hand the same way: `NODE_OPTIONS="--require $PWD/test/lib/pw-dialog-compat.js" node test/<name>.test.js`.
+
+### Special invocations
+
+Run these commands from `dev/app/`.
+
+```sh
 node test/validate.test.js <data.json> <export.csv>
 node test/test.js <export.csv>                # Planning Center import and merge (picks its people from the export it is given; no names in the test)
 node test/roster.test.js <export.csv>
 node test/teams.test.js <export.csv>
-node test/intake.test.js                      # registration rules: ages, grades, groups, emails, names
 node test/import-test-file.test.js <export.csv>   # the generated test export: what the file check and the To do list must catch
-node test/cubbies.test.js   # Cubbies template, awards, switching one box per unit / per Bear Hug, an older file
-node test/cubbies-browser.test.js   # Cubbies on the Progress sheet (Person tab) and the Options switch
-node test/reports-new-browser.test.js   # title-bar version click, printable Statistics, books and end-of-year report, hand-out list, Coaches binder bundle
 node test/anonymized-data.test.js <real-data.json> <export.csv>   # the anonymized set: no real name, phone, email, ID or street left; same structure as the real files
-#   Use a current data file (format 5) and the export it was opened with (e.g. awana-2026-27-20261106-000010.json with its "20261105-2 -- sc-awana-club-2026-27.csv"). The tool loads the file with the app's own loader, anonymizes the saved History too (ignored To do items, whole-person changes, Medical Notes edits) and leaves out Drive folder IDs.
-#   To make a fresh set: node dev/tools/make-test-data.js <real-data.json> <export.csv> <out-dir>; read the "words in free-text fields" list at the end before using it.
-node test/store.test.js                       # Awana store points: weights, methods, projection, saved settings
-NODE_PATH=<dir with playwright> node test/store-browser.test.js   # the store points tab in real Chromium
-node test/teamplan.test.js                    # color team plan: quarter states, locks, pins, attendance turnout, projection, minimum-change recalculation, priorities, History wording
-NODE_PATH=<dir with playwright> node test/teamgrid-browser.test.js   # the year grid in Chromium: states, scope, editing, pins, dated moves, Recalculate and its preview, the Why panel, Lock / Unlock, the print prompt
-NODE_PATH=<dir with playwright> node test/a11y-browser.test.js       # names on table-cell inputs, Tab wraps inside dialogs
-NODE_PATH=<dir with playwright> node test/import-browser.test.js  # several data files at once; a hand-made inactive child stays inactive
-NODE_PATH=<dir with playwright> node test/quarter-browser.test.js # fresh browser on 2027-01-15 is in Q3; a typed quarter expires
 NODE_PATH=<dir with playwright> node test/phone-attendance.test.js [screenshot-dir]   # club night at 390 x 844
-NODE_PATH=<dir with playwright> node test/club-title.test.js      # the automatic report title
-node test/stats.test.js                       # statistics checked against raw attendance
-node test/stats-frame.test.js                 # the Statistics time frame (This quarter, Club year to date, All time to date): frames, points, undated awards
-node test/validate-future.test.js             # Validate warns about attendance, sign-offs and awards dated after today
-node test/playtest-strip-parse.test.js        # every app script still parses with the PLAYTEST blocks removed (the live build)
-node test/location-registry.test.js           # the location registry: generated output, lint for duplicate, computed or interpolated keys
-node test/person-uuid.test.js                 # person UUIDs: a keyed hash of the roster key, stored once; kept on open
-NODE_PATH=<dir with playwright> node test/location-row-browser.test.js   # a code names a row by UUID or position; the exact spot is highlighted; a missing UUID is unavailable
-NODE_PATH=<dir with playwright> node test/search-location-browser.test.js # a location code typed in the search box opens its place with Debug on
-NODE_PATH=<dir with playwright> node test/person-volphone-browser.test.js # the volunteer phone on the Person tab: saved as primary, shown on the list
-NODE_PATH=<dir with playwright> node test/review-signoff-scope-browser.test.js # Review sign-off dates is on the Validate tab; season end and coverage saved in the file
-NODE_PATH=<dir with playwright> node test/todo-note-child-browser.test.js # a To do note saved without its child names the child in its trail
-NODE_PATH=<dir with playwright> node test/todo-note-layout-browser.test.js # the To do note layout keeps the Where column usable at phone width
-NODE_PATH=<dir with playwright> node test/todo-notes-layout-real-browser.test.js # the To do notes layout on the real list, at phone and desktop width
-NODE_PATH=<dir with playwright> node test/pcneed-bar-browser.test.js   # the bar under the tabs: changes Planning Center still needs, beside Apply or alone; top line no longer repeats them
-NODE_PATH=<dir with playwright> node test/stats-subtabs-browser.test.js   # Statistics: three groups, one at a time; pressed state, focus, refresh, phone
-NODE_PATH=<dir with playwright> node test/attend-person-browser.test.js   # a name on Attendance opens the Person tab; Back to Attendance returns to the same night, class and place
-NODE_PATH=<dir with playwright> node test/trail-browser.test.js   # the Recent places list: build, jump back, 10 at most, same-tab replace, not stored, phone menu
-node test/merge.test.js                       # merging two people's saves (Season.merge3): disjoint edits, clashes, removed nights, the same new night started by two people
-node test/info.test.js                        # the (i) notes: well formed, all placed, the manual's option guide is the same text
-NODE_PATH=<dir with playwright> node test/info-browser.test.js    # (i) hover, expand, fold, none on a phone; manual search and contents
-NODE_PATH=<dir with playwright> node test/drive-inplace-browser.test.js   # Drive in place with a fake Drive that keeps revisions: merge, the gap, pinning, what may never be overwritten
-node test/uniform-given.test.js               # Uniforms: Given out as a date or the no-date box; the To do item, report and new season follow it
-NODE_PATH=<dir with playwright> node test/uniform-given-browser.test.js   # the no-date box on the Uniforms and Person tabs, the filter, the To do item
-NODE_PATH=<dir with playwright> node test/no-nested-scroll-browser.test.js   # one vertical scroll bar only (the page's), on a desktop and a phone; wide tables scroll sideways; fitting tables keep their header in view
-NODE_PATH=<dir with playwright> node test/import-button-browser.test.js   # the one Import button (data file, Planning Center export, calendar, rotation, colors), and the wording that follows
-node test/doc-examples.test.js                # the manual's example of every importable file is run through the real loader (data file, Planning Center export, calendar, rotation, colors, older master)
-node test/pc-columns.test.js                  # Planning Center columns renamed, missing or new: found by meaning, reported with what they affect, the import still works
-NODE_PATH=<dir with playwright> node test/fresh-start-browser.test.js   # starting from one export alone (club year, data file, calendar) and the columns window and bar
-node test/uniform-order.test.js               # next year's form: one Uniform column (ordered and paid), the kind from the class, size and dates recorded here; the older columns still work
-NODE_PATH=<dir with playwright> node test/uniform-order-browser.test.js   # the Uniforms and Person tabs for that form
-NODE_PATH=<dir with playwright> node test/awards-recalc-browser.test.js   # an award earned by an edit (Progress, attendance) shows in the To do count at once; Awards offers it; Undo takes it back
-NODE_PATH=<dir with playwright> node test/progress-reviews-browser.test.js   # Sparks Progress: jewels, then the reviews numbered 1 to 4, then the Review Emblem
-node test/reviews-before.test.js  # Sparks Reviews: prior completion satisfies the Review Emblem without adding review sign-offs or finishing sections
-NODE_PATH=<dir with playwright> node test/reviews-before-browser.test.js  # Progress sheet: mark Reviews finished before joining, with no review rows or section changes
-NODE_PATH=<dir with playwright> node test/table-wrap-browser.test.js   # long messages in a table wrap inside their cell (Data checks, To do, Validate) instead of running under the link beside them
-NODE_PATH=<dir with playwright> node test/update-launch-browser.test.js   # N5: one version check as the app opens (bar within seconds, one check only, silent offline, none from a file)
-NODE_PATH=<dir with playwright> node test/update-autosave-browser.test.js   # version check and bar, Update now carrying the session through a reload, auto-save
-NODE_PATH=<dir with playwright> node test/splash-update-check-browser.test.js   # the start screen's version line checks for updates and says what it found (latest, newer with Update now, unreachable)
-node test/deploy-stamp.test.js                # make-deploy.sh stamps ?v=<version> on the published page and still refuses an unbumped change
-node test/make-deploy.test.js                 # make-deploy.sh checks release IDs and privacy in temporary copies
-node test/make-deploy-transaction.test.js     # make-deploy.sh candidate validation and rollback in temporary copies
-node test/make-deploy-transaction-2.test.js   # make-deploy.sh recovery after failed or killed renames in temporary copies
-node test/make-deploy-transaction-3.test.js   # make-deploy.sh swap renames and TERM handling in temporary copies
-node test/make-deploy-transaction-4.test.js   # make-deploy.sh recovery journals, orphans, published commits and cleanup in temporary copies
-node test/make-deploy-transaction-5.test.js   # make-deploy.sh sync failures, locking and first deployment in temporary copies
-node test/make-deploy-channel.test.js         # make-deploy.sh checks channels, scratch and detached builds in temporary copies
-node test/make-deploy-channel-2.test.js       # make-deploy.sh detached builds and handoff records in temporary copies
-node test/make-deploy-channel-3.test.js       # make-deploy.sh plain, public/main, banned-name and linked-worktree builds in temporary copies
-node test/handoff-dir.test.js        # docs/handoff.md index and docs/handoff/ task files agree
-node test/anonymizer-atomic.test.js           # the anonymizer writes its files only when every check passes (on the TEST data; the real-file test is anonymized-data.test.js), and stops on any key it does not know
-NODE_PATH=<dir with playwright> node test/pc-capture-browser.test.js   # the import keeps every column and row through save and reopen, is one History entry (one undo step), the same export twice changes nothing, an export opened before a data file is applied after it as its own entry
-NODE_PATH=<dir with playwright> node test/undo-autosave-browser.test.js   # an auto-save keeps the Undo steps; a Drive refresh keeps them too; the Undo list beside Undo lists the last 10 steps and a pick undoes that many
-NODE_PATH=<dir with playwright> node test/attendance-volunteers-n106-browser.test.js   # class room attendance sheets list assigned volunteers with only the Attendance box in use; other cells grey and printed
-node test/open-season-date-repair.test.js   # a bad date returns a pending Promise and Fix resolves to true; valid dates return true synchronously
-NODE_PATH=<dir with playwright> node test/signoff-review-gate-off-browser.test.js   # with the Planning Center gate off (live build), the sign-off review opens without a page error and has no Check-Ins panel
-node test/pc-capture.test.js                  # nothing from a Planning Center export is lost: every column, row, blank row, extra cell and spaces-only value is kept, a club-like column name is stored as pc:, and the whole export can be rebuilt from the data file (R17; uses test/pc-fixture.js)
-node test/planning-center.test.js             # disabled Planning Center OAuth and API reader, browser load without network or storage, and verified identity links
-node test/pc-registrations.test.js            # mocked signup reads, field coverage and roster preview without changing stored records
-node test/pc-registrations-responses.test.js  # mocked Registrations responses replicated from the 2025-05-01 docs
-node test/pc-checkins-responses.test.js       # mocked Check-Ins responses replicated from the 2025-05-28 docs, incl. sensitive fields kept out
-node test/pc-roster-links.test.js             # N71 roster review: confirmed links, re-links, refusals and unlinks (pure)
-node test/pc-roster-browser.test.js           # N71 roster review in the browser: read a mocked signup, link, unlink, no change to the season
-node test/pc-connect-browser.test.js          # N71 connection step: not registered yet, sign-in return with mocked token (memory only), organization ID on Options
-node test/anon-pc.test.js                     # the anonymizer's rule for every Planning Center column, the unknown-key list, and how the kept export record is scrubbed (dev/tools/anon-pc.js)
-node test/validate.test.js                    # the file check (Validate tab): every section and every config key has a check, a section that would be emptied on open is an error, and a new section or setting cannot be added without a check
-node test/check-file.test.js                  # dev/tools/check-file.js <data.json>: the Validate tab's result as counts only ("error held 1"), safe to paste; exit 0/1/2
-node test/check-docs-for-names.test.js        # dev/tools/check-docs-for-names.js <real-data.json>: finds real full names in tracked files (file and line, never the name); run it by hand against a real data file kept outside the repo
-node test/backlog-html.test.js                 # public backlog rendering, private markers, and prepublication backlog checks
-NODE_PATH=<dir with playwright> node test/touch-targets-browser.test.js   # on a phone, every sign-off date box, picker and button on a child's Progress sheet is at least 44px tall
-node test/options.test.js                     # team color order, this year's T&T book, place points: defaults, old files, new season, Validate
-NODE_PATH=<dir with playwright> node test/options-browser.test.js   # the Options tab in Chromium: color order on the Games and Person tabs, the T&T book offer, place points, jewel weeks, store settings
 NODE_PATH=<dir with playwright> node test/mobile-audit.js [screenshot-dir]   # every tab and report on a phone-size screen, light and dark: nothing may scroll sideways
-node test/drive.test.js                       # Google Drive calls against a pretend Google; nothing Google loads by default
-NODE_PATH=<dir with playwright> node test/drive-browser.test.js   # the Drive menu on the save button in real Chromium, Google stubbed
-NODE_PATH=<dir with playwright> node test/drive-autosave-browser.test.js   # automatic Drive saves wait quietly when they cannot sign in; saved only after Drive confirms; a merged save that was edited over merges again (R11, R7)
-NODE_PATH=<dir with playwright> node test/attend-steps-browser.test.js   # Attendance: previous / next buttons beside the night and room pickers
-node test/attendance-fill-print.test.js       # the attendance sheet prints the recorded marks and leaves the rest blank
-NODE_PATH=<dir with playwright> node test/attendance-landscape-browser.test.js   # the attendance report prints on letter landscape
-NODE_PATH=<dir with playwright> node test/attendance-n8-n11-browser.test.js   # attendance sheet: heading centered (none for Puggles), 20 rows a page, room at the top for the punch holes (N8, N11)
-node test/flag-hide.test.js                       # hide a note or flag on To do: the hidden field, merge, History, the file check, older copy (N19)
-NODE_PATH=<dir with playwright> node test/flag-hide-browser.test.js   # Hide, Show hidden (remembered), Unhide on To do, the child's sheet and the popup (N19)
-node test/flag-spot.test.js                   # a flag is tied to the view it was made in: scopeOk, find, the stored fields, the file check (N20)
-NODE_PATH=<dir with playwright> node test/flag-spot-browser.test.js   # a flag shows only on its child, book, sub-tab, night and class; Go opens that view (N20)
-node test/calendar-maker.test.js                 # calendar generation, breaks, quarter starts and protected schedule changes (N3)
-node test/calendar-signoff-pace.test.js       # N3/N72/N68: protected attendance, warning refresh, and Pace after schedule Apply and Undo
-NODE_PATH=<dir with playwright> node test/calendar-maker-browser.test.js   # preview, apply and undo one generated calendar (N3)
-node test/calendar-lessons.test.js               # lessons by week, data side: one lesson column per group, the older Puggles columns joined, config.lessons, its file check, the report (N2)
-NODE_PATH=<dir with playwright> node test/calendar-lessons-browser.test.js   # the Calendar tab Lessons by week view: groups on and off, typing a lesson, the report (N2)
-NODE_PATH=<dir with playwright> node test/coaches-notes-long-themes-browser.test.js   # the coaches notes sheet stays on one page with long themes (N16)
-NODE_PATH=<dir with playwright> node test/emergency-widths-browser.test.js   # Emergency, Medical and Photos: the same column widths on every class (N15)
-NODE_PATH=<dir with playwright> node test/person-default-sub-browser.test.js   # a volunteer or Puggle opens on Registration, a child on Progress (N6)
-NODE_PATH=<dir with playwright> node test/progress-reviews-bottom-browser.test.js   # the printed Sparks sheet: review rows after the last jewel, bands recomputed (N12)
-NODE_PATH=<dir with playwright> node test/splash-update-line-browser.test.js   # the start screen says when updates were last checked, or that it is offline (N7)
-NODE_PATH=<dir with playwright> node test/binders-dialog-browser.test.js   # the Binders dialog: eleven boxes, one document for the ticked ones
-NODE_PATH=<dir with playwright> node test/binders-paper-browser.test.js   # the Binders button sets the paper from the first sheet and shows the page ticks (B3)
-NODE_PATH=<dir with playwright> node test/blue-hand-browser.test.js   # Blue Jewels by hand on the Progress sheet: grant and drop
-node test/blue-wings.test.js                  # Sparks Blue Jewels in the book's wings: four slots per book, held gems, the end of the year
-node test/coaches-binder.test.js              # the coaches binder: volunteers and one sheet per color team
-node test/cubbies-record.test.js              # the Cubbies achievement record, and no pace strip for Cubbies
-NODE_PATH=<dir with playwright> node test/date-year-default-browser.test.js   # a date box typed as month and day gets this year
-node test/docs-in-step.test.js                # README test list, script order and tab groups match the code; no stale wording about where Progress is, uploads, or settings kept in the browser (R13)
-node test/extra-sheets.test.js                # "+ Add sheet" on the Person tab is kept in the file
-NODE_PATH=<dir with playwright> node test/flags-browser.test.js   # notes and flags in the real app: flag, jump, clear, Undo
-node test/flags.test.js                       # notes and flags: pinned to a child, a book, a section or a box
-NODE_PATH=<dir with playwright> node test/hand-out-given-browser.test.js   # the Hand out list: "Given today" and "no date" record the award as handed over
-node test/handbooks-nobook.test.js            # handbooks by book, optionally listing children with no book
-NODE_PATH=<dir with playwright> node test/import-conflicts-browser.test.js   # the "Needs your decision" screen for a pending change a new export contradicts
-node test/nodate-reads.test.js                # a "no date" sign-off never shows its hidden tick day; a guard against new direct reads (R21)
-NODE_PATH=<dir with playwright> node test/nodate-sheet-browser.test.js   # on the Progress sheet "Same date" never copies a hidden tick day
-NODE_PATH=<dir with playwright> node test/person-bar-browser.test.js   # the Person bar: search, sort, previous / next, the Progress foot buttons
-NODE_PATH=<dir with playwright> node test/person-flags-browser.test.js   # Person tab notes: a flag is drawn only once a field has a note
-NODE_PATH=<dir with playwright> node test/person-sheets-browser.test.js   # a child's Progress sub-tab: one tab per book, + Add sheet, Finished before
-NODE_PATH=<dir with playwright> node test/print-blank-dates-browser.test.js   # an empty date box prints blank
-node test/received-nodate.test.js             # book received with no date: counts as received, shows no day
-node test/replay-causes.test.js               # History replay: one test per way the data can drift from its History (R20)
-NODE_PATH=<dir with playwright> node test/replay-open-browser.test.js   # the History tab's Reconcile History line and button (R20)
-node test/replay-report.test.js               # dev/tools/replay-report.js prints counts and shapes only (R20)
-NODE_PATH=<dir with playwright> node test/save-dot-browser.test.js   # the unsaved pill (#seasonStatus) and its list, the phone Save bar, the Present row tint (R12)
-NODE_PATH=<dir with playwright> node test/absences-browser.test.js   # volunteer absences: entered on a Person page, shown in the Attendance Volunteers room and To do, cleared by night or remaining nights (S11)
-NODE_PATH=<dir with playwright> node test/color-teams-widths-browser.test.js   # Color teams at 1280 and 390 wide: no sideways scroll, only the grid and an open side list scroll, the attendance table fits (S7)
-node test/absences.test.js   # volunteer absences: the data functions (club nights only, clear one, the whole or the remaining nights), the validator, per-night status and expected nights
-NODE_PATH=<dir with playwright> node test/absences-browser.test.js   # (listed above) also: the Planned out column, Person page table, and the two labels
-node test/stats-nights.test.js   # night-by-night statistics (S15): children and adults, mean, median, mode, both standard deviations, hand-worked numbers
-NODE_PATH=<dir with playwright> node test/stats-nights-browser.test.js   # the Night by night section on Statistics: span buttons, figures, phone size, print heading, no stray commas
-node test/bug-reports.test.js   # bug reports and feature requests (flag level bug): add, reply and status, kept out of the notes lists, History, merge, validation, new season
-NODE_PATH=<dir with playwright> node test/bug-button-browser.test.js   # the Bug button, shared location codes, and earlier reports
-NODE_PATH=<dir with playwright> node test/ux-small-fixes-browser.test.js   # Skip to content link and the hidden file inputs out of the tab order (UX-21), the Announce heading space, the History "g" key, one Recent place per child, the menu badge words (UX-27), night labels with last/next (UX-16), phone checkbox footprint, (i) size, Move button and placeholder contrast in light and dark (UX-30)
-NODE_PATH=<dir with playwright> node test/app-ask-browser.test.js   # the app's own pop-up (app-ask.js): alert, confirm, choose, form with validation, typed phrase, queueing, nesting over another dialog, focus, Esc, the Undo message, phone layout; and the test helper `test/lib/app-dialogs.js` (`onAppDialog(page, handler)` answers the app's dialogs like native ones)
-NODE_PATH=<dir with playwright> node test/ux20-club-night-browser.test.js   # UX-20 step 1: Clear this room is done at once with an Undo message, a refused Progress sheet edit shows the app's own message, no native dialog opens (1280 and 390)
-NODE_PATH=<dir with playwright> node test/ux20-roster-teams-calendar-browser.test.js   # UX-20 step 2: Add column is a form (Kind, name/date/quarter, live preview, duplicate check), Delete a calendar date and Move dates are done at once (Apply or Discard on the staged Calendar tab), no native dialog (1280 and 390)
-node test/teams-redraw.test.js   # Re-draw preview: previewRedo puts every color back (even a missing column), the same seed gives the same proposal, applyRedo writes exactly what was shown, No team children are left alone
-NODE_PATH=<dir with playwright> node test/ux20-files-drafts-browser.test.js   # UX-20 step 3: the Unapplied changes choice (Apply / Discard / Stay, and the answer re-runs the tab change), New season's year form and unsaved-work choice, no native dialog
-`dev/tools/run-tests.sh` loads `test/lib/pw-dialog-compat.js` into every test (NODE_OPTIONS): a test's `page.on('dialog', handler)` also answers the app's own dialogs (d.type(), d.message(), d.accept(value), d.dismiss(); a "choose" reports as a confirm and a typed phrase as a prompt). A test that loads `test/lib/app-dialogs.js` drives the dialogs itself and is exempt. To run one test by hand the same way: `NODE_OPTIONS="--require $PWD/test/lib/pw-dialog-compat.js" node test/<name>.test.js`.
-NODE_PATH=<dir with playwright> node test/topbar-phone-browser.test.js   # batch 8: the phone top bar (Undo and Download on screen, Redo/Flag/Bug/Search behind the "..." menu), the File menu, Tonight always open in the phone menu, Recent places in the menu, the Person Filter line, the search button and ranking
-NODE_PATH=<dir with playwright> node test/roster-filters-browser.test.js   # UX-17 (decided): Roster Class, Role and Active filters are the header row's dropdowns; a Showing line; a phone Filter line; Clear covers them
-NODE_PATH=<dir with playwright> node test/new-ui-contrast-browser.test.js   # contrast (4.5:1) of the 1.51.14 controls and panels in the light and the dark scheme
-node test/wording.test.js   # batch 9: the label glossary (Class, Clubbers/Volunteers, Active/Inactive/Everyone, Print class binders)
-NODE_PATH=<dir with playwright> node test/batch9-browser.test.js   # batch 9: Person Status select, read-only Class cell on Roster, balance follows the grid quarter, scope labels
-NODE_PATH=<dir with playwright> node test/start-tab-browser.test.js   # UX-05: Start on (config.startTab): Roster by default, Tonight's tab, To do; applied once when a file opens
-NODE_PATH=<dir with playwright> node test/todo-tonight-browser.test.js   # UX-12: the Tonight strip on To do (counts, Go buttons, not in the badge, absent on other days)
-NODE_PATH=<dir with playwright> node test/uniform-bulk-browser.test.js   # UX-25: Uniforms bulk "mark the N shown as ordered/received today"
-NODE_PATH=<dir with playwright> node test/todo-collapse-browser.test.js   # UX-23 and UX-22: To do grouped by class under collapsible lines, captions on phone card boxes
-NODE_PATH=<dir with playwright> node test/options-index-browser.test.js   # UX-29: the sticky Options index, focus on the section, separated cards, the "Go to section" list on a phone
-NODE_PATH=<dir with playwright> node test/teams-fill-scope-browser.test.js   # UX-18: one Fill blanks button with a scope choice, the More menu (keyboard), no change on Cancel
-NODE_PATH=<dir with playwright> node test/batch11-browser.test.js   # UX-24 (Roster Edit opens the Person page, Add person grouped) and UX-13 (the new club year checklist)
-(The UX-08 help sheet is tested in `topbar-phone-browser.test.js`, above.)
-node test/no-native-dialogs.test.js   # UX-20: native alert/confirm/prompt calls per script may only go DOWN (the OPEN map in the test); it reaches zero when every dialog is the app's own
-node test/held-nights-agree.test.js   # a volunteer-only night changes no number anywhere (Statistics, store, Pace, turnout, held list, expected nights) with no setup call; an earlier year is judged by its own roster; a pending room change to Volunteers counts
-node test/club-night-rule.test.js   # one "club night" rule: Season.counted, Calendar.nights and the validator agree (Event and No Club rows are not club nights); a guard fails if the inline rule comes back
-node test/release-consistency.test.js   # the top CHANGELOG entry is the page version; once it says "built", deploy/ is that version with the same script versions as dev
-node test/anon-phones.test.js   # the test-data anonymizer replaces phone numbers of any length (7+ digits), and the public test data holds only invented shapes
-NODE_PATH=<dir with playwright> node test/hidden-attr-browser.test.js   # no element with the hidden attribute is drawn on any tab or report at 390, 430, 600 and 1280 wide; the Reports toolbar fits; bundle mode has one quarter control
-NODE_PATH=<dir with playwright> node test/save-bar-rotation-browser.test.js   # the phone Save bar in landscape, and back in portrait without an edit (S9)
-NODE_PATH=<dir with playwright> node test/general-note-edit-browser.test.js   # Edit, Save and Cancel on a General note in To do
-NODE_PATH=<dir with playwright> node test/save-style-browser.test.js   # the local save style is a setting of the data file
-NODE_PATH=<dir with playwright> node test/service-worker-browser.test.js   # the service worker caches each release whole and starts offline
-node test/sign-nodate.test.js                 # sign-offs marked "no date" when an award is given before its section is finished
-NODE_PATH=<dir with playwright> node test/splash-covered-browser.test.js   # on a phone the opening screen is not covered by the menu bar (R22)
-node test/teams-report-order.test.js          # the Color teams report: four list orders
-NODE_PATH=<dir with playwright> node test/todo-date-entry-browser.test.js   # To do "Needs a date received" rows take the date directly
-NODE_PATH=<dir with playwright> node test/told-no-date-browser.test.js   # "Announced, no date" on the Progress sheet
-NODE_PATH=<dir with playwright> node test/unchecked-features-browser.test.js   # To do Ignore, and two other features that had no test
-node test/ceremony-list.test.js            # the end-of-year awards list: every group, sorted Sparks, T&T, Cubbies
-node test/not-awards.test.js                 # N23: Flight 3:16, Start Zone and Apple Acres are not awards
-node test/no-book-warning.test.js            # N33: a child with no progress is not given a missing-book warning
-node test/section-rules.test.js              # N9 point 6: every section has a make-test-data rule; drop sections are empty in TEST data
-node test/drive-errors.test.js               # N9 point 9: each Drive failure has a kind (signin, folder, busy, offline, other)
-NODE_PATH=<dir with playwright> node test/calendar-correction-browser.test.js   # calendar corrections and cancellations: confirmations, History and Undo
-node test/cancellation-summary.test.js      # cancellation summaries: season start, attendance grace, earned jewels and Undo
-node test/drive-calendar-review.test.js     # Exercise the save queue and the real Drive adapter with an in-memory HTTP transport.
-node test/playtest-channel.test.js          # Playtest data paths, using invented files in a temporary folder and a fake Drive.
-node test/deploy-contents.test.js           # N9 point 1, N73 and N89: check required assets, invented TEST data, and secrets in both deploy channels
-node test/deploy-stamp.test.js              # N9 point 7: the published page names its source commit (+changes when uncommitted)
-NODE_PATH=<dir with playwright> node test/bundles-club-night-browser.test.js  # N9 point 13: the Club night pack and the add-missing button
-NODE_PATH=<dir with playwright> node test/offline-chip-browser.test.js        # N9 point 8: the offline chip in the top bar, at both widths
-NODE_PATH=<dir with playwright> node test/debug-source-browser.test.js        # N9 point 7: the Debug tab shows Built from
 AWANA_STRICT_DEPLOY=1 node test/release-consistency.test.js                   # N9 point 1: deploy/ must match dev (the Pages test job sets this)
-NODE_PATH=<dir with playwright> node test/punch-margin-browser.test.js     # N37, N47: only the hole-punched pages (progress sheets, achievement records) print with a 0.85in left margin; attendance is punched along the top; every other report uses the whole page
-node test/note-linebreaks.test.js                # N45: notes, flags and bug reports keep their line breaks (CRLF saved as LF)
-node test/note-replies.test.js                # N44: a reply on any note; a flag on a filter keeps the filter id and value for Go
-NODE_PATH=<dir with playwright> node test/todo-note-reply-browser.test.js  # N44: on To do, edit a note and reply to it (the reply shows under the note)
-NODE_PATH=<dir with playwright> node test/flag-filter-browser.test.js  # N44: a flag on a filter (Attendance Class) sets the class back on Go; bug reports keep the filter
-NODE_PATH=<dir with playwright> node test/no-date-clear-browser.test.js   # N43: a typed date clears no-date marks; the Date received tick is on its line; a book finished before shows reviews only
-node test/handbook-clear-offer.test.js      # N38: a bare book code with no date is offered for clearing when its received date is cleared
-node test/signoff-review.test.js             # N72: read-only warnings for dated sign-offs against current-season attendance and calendar
-NODE_PATH=<dir with playwright> node test/signoff-review-browser.test.js  # N72 review entry points, coverage and unapplied edits
-node test/attendance-followup.test.js      # N88: attendance exclusions and consecutive absences from the applied calendar and Present marks
-NODE_PATH=<dir with playwright> node test/attendance-followup-browser.test.js  # N88: attendance follow-up in the browser using the invented TEST club and synthetic records
-node test/no-date-books.test.js             # Debug: a bare book code with no dates is reset (Cubbies, Sparks, T&T); a child with a date is never touched
-NODE_PATH=<dir with playwright> node test/debug-nodate-browser.test.js  # Debug tab: Books with no dates counts, lists and resets
-node test/oddballs.test.js                  # N39: records that look wrong (handbook for another class's book, received date or sign-offs for an unknown book, notes about a missing child or book, a color outside the four, an award listed twice); a fix only where it loses nothing; the list never changes the data
-NODE_PATH=<dir with playwright> node test/debug-oddballs-browser.test.js  # Debug tab: Records that look wrong lists with names, a button only where the fix is safe, one labelled History entry and one Undo step
-NODE_PATH=<dir with playwright> node test/person-default-book-browser.test.js  # N38: a Sparks child with no records opens on Hangglider; a bare WR code makes it open on WingRunner; Debug Reset puts it back; Cubbies and T&T open on this year's book, else the first
-NODE_PATH=<dir with playwright> node test/print-clean-browser.test.js  # N37: what the paper says, read from a real PDF: no heading ends a page, screen help stays off paper (and on screen), the "* = changes team" note only with a star, the year once
-NODE_PATH=<dir with playwright> node test/print-rows-browser.test.js  # N37: no table row is split across a printed page (six multi-page reports, several row heights; a control row taller than a page proves the detector can see a split)
-node test/readable-copy.test.js                # N40: Season.readableCopy spells out the codes, is lossless, never changes the data, and Season.fromJson refuses the copy
-NODE_PATH=<dir with playwright> node test/progress-sheet-n56-browser.test.js  # N56: the Sparks progress sheet: Section 1 to 8 and Review 1 to 8, award cells without "Jewel", one Wings/Red 1 cell, one band column, 6pt init/date captions, dates in full
-node test/progress-books-blank.test.js  # N57: Progress sheets with Books = current / every book started / blank, the blank count, blanks after a class's sheets in a binder, the hidden Achievement alias
-NODE_PATH=<dir with playwright> node test/progress-books-blank-browser.test.js  # N57 in the app: the Books picker and blank count, no Achievement report in the list, Person tab Print record, the binder pop-up's blank count
-NODE_PATH=<dir with playwright> node test/coaches-teams-layout-browser.test.js  # N53: the coaches color teams list: same layout for both groups, one page each (even with twice the names), the date on the title line, no column headings, List order
-node test/print-no-explanations.test.js     # N51: what prints under a report title is a fact (printed date, data date, tally, club year, caution, symbol legend); explanations are screen-only
-NODE_PATH=<dir with playwright> node test/standings-no-group-picker-browser.test.js  # N54: Game standings has no Group picker and always has a page for Sparks and one for T&T
-NODE_PATH=<dir with playwright> node test/progress-done-shading-browser.test.js  # N58: a completed Progress section (and its date boxes) is visibly shaded in light and dark mode
-node test/changelog-html.test.js              # the version history page: lists nest properly, no markdown shows as text, short titles, grouped into series with the newest open, every changelog bullet is on it, nothing private, one self-contained file
-NODE_PATH=<dir with playwright> node test/award-strips-layout-browser.test.js  # award slips: 3px between strips across and down, all text 8 to 10pt, no page overflows, 54 one-award slips fit on 3 pages
-NODE_PATH=<dir with playwright> node test/debug-readable-browser.test.js  # N40: Debug, Readable copy downloads a read-only JSON with the codes spelled out; the data file is unchanged
-NODE_PATH=<dir with playwright> node test/not-awards-browser.test.js     # N23 on the Awards tab and Progress sheet
-NODE_PATH=<dir with playwright> node test/announce-list-browser.test.js  # N29: the Announce page prints the club-night list
-NODE_PATH=<dir with playwright> node test/tnt-extra-credit-browser.test.js  # N32: the Silver and Gold heading on a T&T progress page
-NODE_PATH=<dir with playwright> node test/sticky-headers-browser.test.js   # sticky headers on the report tables, no horizontal scroll
-node test/cover-packet.test.js              # substitute packet page selection, order and ordinary report compatibility
-NODE_PATH=<dir with playwright> node test/cover-packet-browser.test.js   # substitute packet preview, printing and session safety
-node test/save-receipt.test.js              # count saved changes and compare the saved copy
-NODE_PATH=<dir with playwright> node test/save-receipt-browser.test.js   # save receipt and saved-copy checks
-node test/save-outcome.test.js              # local save outcomes and download fallback
-NODE_PATH=<dir with playwright> node test/tonight-class-browser.test.js  # Tonight, My class and the Class binder
-node test/run-one-test-classification.test.js   # a failed test that prints the skip marker is still a failure
 node test/reports-season.test.js <export.csv> <calendar.csv> <season.json>
 NODE_PATH=<dir with playwright> node test/browser.test.js <export.csv> <calendar.csv> <season.json> <old-master.csv>   # real Chromium, optional
-node test/jewel-wing-hold.test.js                                     # Green, Red and Blue jewels wait for the book's Pilot Wing (N28)
-node test/bluejewel-earned-look-browser.test.js                       # earned Blue Jewels look different on Person (N101)  [browser]
-node test/date-clear-keys-browser.test.js                             # Delete and Backspace clear a whole date box (N100)  [browser]
-node test/location-views-browser.test.js                              # location codes open each screen's shared filters (N97)  [browser]
-node test/location-privacy-browser.test.js                            # location codes carry no names or typed text (N97)  [browser]
-node test/location-occurrence-subject-browser.test.js                 # location codes name the chosen person by UUID (N97)  [browser]
-node test/person-clubbers-bluejewel-order-browser.test.js             # Person opens on clubbers; Sparks Blue Jewels under the Wings (N103, N104)  [browser]
-node test/person-name-sticky-browser.test.js                          # the child's name stays on the progress sheet while it scrolls (N102)  [browser]
-node test/tnt-silver-whole-unit-browser.test.js                       # a T&T Silver or Gold check waits for the whole unit (N105)  [browser]
-# (the one-time migration tools and tests, migrate.test.js and migrate-db.test.js, are retired: see dev/retired/migration/README.md)
 ```
+
+For `test/anonymized-data.test.js`, use a current format 5 data file and the export it was opened with. The test anonymizes saved History as well and leaves out Drive folder IDs. To make a fresh set from the repository root, run `node dev/tools/make-test-data.js <real-data.json> <export.csv> <out-dir>` and review the reported words in free-text fields.
+
+The progress record sheet test requires Playwright and `pdftotext`. The progress PDF test uses `pdftotext` for page text checks when available. See [retired migration tools and tests](dev/retired/migration/README.md) for the one-time migration commands.
+
+### Test inventory
+
+Regenerate from the repository root with `node dev/tools/generate-readme-inventory.js`. Pass `--check` to verify both inventories without writing.
+
+<!-- test-inventory:start -->
+
+- `test/a11y-browser.test.js`
+- `test/absences-browser.test.js`
+- `test/absences.test.js`
+- `test/announce-list-browser.test.js`
+- `test/announce-progress-browser.test.js`
+- `test/anon-pc.test.js`
+- `test/anon-phones.test.js`
+- `test/anonymized-data.test.js`
+- `test/anonymizer-atomic.test.js`
+- `test/app-ask-browser.test.js`
+- `test/assumed-given-browser.test.js`
+- `test/attend-person-browser.test.js`
+- `test/attend-steps-browser.test.js`
+- `test/attendance-fill-print.test.js`
+- `test/attendance-followup-browser.test.js`
+- `test/attendance-followup.test.js`
+- `test/attendance-landscape-browser.test.js`
+- `test/attendance-n8-n11-browser.test.js`
+- `test/attendance-quarter-night.test.js`
+- `test/attendance-volunteers-n106-browser.test.js`
+- `test/award-strips-browser.test.js`
+- `test/award-strips-layout-browser.test.js`
+- `test/awards-badge-browser.test.js`
+- `test/awards-count-browser.test.js`
+- `test/awards-ledger.test.js`
+- `test/awards-lifecycle.test.js`
+- `test/awards-manager-browser.test.js`
+- `test/awards-recalc-browser.test.js`
+- `test/backlog-html.test.js`
+- `test/backlog-open-items.test.js`
+- `test/batch11-browser.test.js`
+- `test/batch9-browser.test.js`
+- `test/binders-dialog-browser.test.js`
+- `test/binders-paper-browser.test.js`
+- `test/blue-hand-browser.test.js`
+- `test/blue-wings.test.js`
+- `test/bluejewel-earned-look-browser.test.js`
+- `test/book-codes.test.js`
+- `test/book-status.test.js`
+- `test/book-tabs-browser.test.js`
+- `test/book-todo-browser.test.js`
+- `test/books-browser.test.js`
+- `test/books-complete.test.js`
+- `test/browser.test.js`
+- `test/bug-button-browser.test.js`
+- `test/bug-reports.test.js`
+- `test/bundles-browser.test.js`
+- `test/bundles-club-night-browser.test.js`
+- `test/bundles.test.js`
+- `test/calendar-correction-browser.test.js`
+- `test/calendar-lessons-browser.test.js`
+- `test/calendar-lessons.test.js`
+- `test/calendar-maker-browser.test.js`
+- `test/calendar-maker.test.js`
+- `test/calendar-signoff-pace.test.js`
+- `test/cancellation-summary.test.js`
+- `test/ceremony-list.test.js`
+- `test/changelog-html.test.js`
+- `test/check-docs-for-names.test.js`
+- `test/check-file.test.js`
+- `test/check.test.js`
+- `test/clear-nodate-browser.test.js`
+- `test/club-night-rule.test.js`
+- `test/club-title.test.js`
+- `test/coaches-binder.test.js`
+- `test/coaches-notes-browser.test.js`
+- `test/coaches-notes-long-themes-browser.test.js`
+- `test/coaches-notes.test.js`
+- `test/coaches-teams-layout-browser.test.js`
+- `test/color-teams-widths-browser.test.js`
+- `test/compact-file.test.js`
+- `test/contact-lists.test.js`
+- `test/cover-packet-browser.test.js`
+- `test/cover-packet.test.js`
+- `test/cubbies-browser.test.js`
+- `test/cubbies-record.test.js`
+- `test/cubbies.test.js`
+- `test/data-format-doc.test.js`
+- `test/datamerge.test.js`
+- `test/date-clear-keys-browser.test.js`
+- `test/date-fixes-browser.test.js`
+- `test/date-fixes.test.js`
+- `test/date-overtype-browser.test.js`
+- `test/date-year-default-browser.test.js`
+- `test/dead-code.test.js`
+- `test/debug-nodate-browser.test.js`
+- `test/debug-oddballs-browser.test.js`
+- `test/debug-readable-browser.test.js`
+- `test/debug-scripts-browser.test.js`
+- `test/debug-source-browser.test.js`
+- `test/deploy-contents.test.js`
+- `test/deploy-stamp.test.js`
+- `test/doc-examples.test.js`
+- `test/docs-in-step.test.js`
+- `test/drive-autosave-browser.test.js`
+- `test/drive-browser.test.js`
+- `test/drive-calendar-review.test.js`
+- `test/drive-errors.test.js`
+- `test/drive-inplace-browser.test.js`
+- `test/drive.test.js`
+- `test/emergency-phone.test.js`
+- `test/emergency-widths-browser.test.js`
+- `test/extra-sheets.test.js`
+- `test/fake-data.test.js`
+- `test/field-reports-browser.test.js`
+- `test/flag-anything-browser.test.js`
+- `test/flag-filter-browser.test.js`
+- `test/flag-hide-browser.test.js`
+- `test/flag-hide.test.js`
+- `test/flag-marks-browser.test.js`
+- `test/flag-spot-browser.test.js`
+- `test/flag-spot.test.js`
+- `test/flag-visibility-browser.test.js`
+- `test/flagpop-browser.test.js`
+- `test/flags-browser.test.js`
+- `test/flags.test.js`
+- `test/flagtrail.test.js`
+- `test/fresh-start-browser.test.js`
+- `test/games-both-browser.test.js`
+- `test/general-note-edit-browser.test.js`
+- `test/gitignore.test.js`
+- `test/given-early-warning-browser.test.js`
+- `test/given-nodate-browser.test.js`
+- `test/given-nodate.test.js`
+- `test/hand-out-given-browser.test.js`
+- `test/handbook-clear-offer.test.js`
+- `test/handbook-date-browser.test.js`
+- `test/handbooks-nobook.test.js`
+- `test/handoff-dir.test.js`
+- `test/handout-rule-browser.test.js`
+- `test/header-browser.test.js`
+- `test/held-nights-agree.test.js`
+- `test/held.test.js`
+- `test/hidden-attr-browser.test.js`
+- `test/import-browser.test.js`
+- `test/import-button-browser.test.js`
+- `test/import-conflicts-browser.test.js`
+- `test/import-fixes.test.js`
+- `test/import-test-file.test.js`
+- `test/info-browser.test.js`
+- `test/info.test.js`
+- `test/intake.test.js`
+- `test/jewel-wing-hold.test.js`
+- `test/leftovers-browser.test.js`
+- `test/legacy-spellings.test.js`
+- `test/location-code.test.js`
+- `test/location-occurrence-subject-browser.test.js`
+- `test/location-privacy-browser.test.js`
+- `test/location-registry.test.js`
+- `test/location-row-browser.test.js`
+- `test/location-views-browser.test.js`
+- `test/make-deploy-channel-2.test.js`
+- `test/make-deploy-channel-3.test.js`
+- `test/make-deploy-channel.test.js`
+- `test/make-deploy-transaction-2.test.js`
+- `test/make-deploy-transaction-3.test.js`
+- `test/make-deploy-transaction-4.test.js`
+- `test/make-deploy-transaction-5.test.js`
+- `test/make-deploy-transaction.test.js`
+- `test/make-deploy.test.js`
+- `test/merge-files-browser.test.js`
+- `test/merge.test.js`
+- `test/mid-quarter-moves-browser.test.js`
+- `test/mid-quarter-moves.test.js`
+- `test/more-menu-browser.test.js`
+- `test/more-tabs-browser.test.js`
+- `test/new-ui-contrast-browser.test.js`
+- `test/nights.test.js`
+- `test/no-args.test.js`
+- `test/no-book-warning.test.js`
+- `test/no-date-books.test.js`
+- `test/no-date-clear-browser.test.js`
+- `test/no-native-dialogs.test.js`
+- `test/no-nested-scroll-browser.test.js`
+- `test/nodate-reads.test.js`
+- `test/nodate-sheet-browser.test.js`
+- `test/not-awards-browser.test.js`
+- `test/not-awards.test.js`
+- `test/note-linebreaks.test.js`
+- `test/note-replies.test.js`
+- `test/oddballs.test.js`
+- `test/offline-chip-browser.test.js`
+- `test/open-season-date-repair.test.js`
+- `test/options-browser.test.js`
+- `test/options-index-browser.test.js`
+- `test/options.test.js`
+- `test/pace.test.js`
+- `test/past-years-browser.test.js`
+- `test/past-years-given.test.js`
+- `test/pc-capture-browser.test.js`
+- `test/pc-capture.test.js`
+- `test/pc-checkins-responses.test.js`
+- `test/pc-columns.test.js`
+- `test/pc-connect-browser.test.js`
+- `test/pc-registrations-responses.test.js`
+- `test/pc-registrations.test.js`
+- `test/pc-roster-browser.test.js`
+- `test/pc-roster-links.test.js`
+- `test/pcneed-bar-browser.test.js`
+- `test/pending.test.js`
+- `test/person-bar-browser.test.js`
+- `test/person-clubbers-bluejewel-order-browser.test.js`
+- `test/person-default-book-browser.test.js`
+- `test/person-default-sub-browser.test.js`
+- `test/person-flags-browser.test.js`
+- `test/person-list-names-browser.test.js`
+- `test/person-name-sticky-browser.test.js`
+- `test/person-sheets-browser.test.js`
+- `test/person-uuid.test.js`
+- `test/person-volphone-browser.test.js`
+- `test/phone-attendance.test.js`
+- `test/pinned-person-bar-browser.test.js`
+- `test/planning-center.test.js`
+- `test/playtest-channel.test.js`
+- `test/playtest-strip-parse.test.js`
+- `test/print-b7.test.js`
+- `test/print-b9-items.test.js`
+- `test/print-blank-dates-browser.test.js`
+- `test/print-clean-browser.test.js`
+- `test/print-layout-browser.test.js`
+- `test/print-no-explanations.test.js`
+- `test/print-pdf-n1-browser.test.js`
+- `test/print-rows-browser.test.js`
+- `test/progress-books-blank-browser.test.js`
+- `test/progress-books-blank.test.js`
+- `test/progress-class-popup-browser.test.js`
+- `test/progress-done-shading-browser.test.js`
+- `test/progress-onepage-browser.test.js`
+- `test/progress-pdf-browser.test.js`
+- `test/progress-record-sheet-browser.test.js`
+- `test/progress-reviews-bottom-browser.test.js`
+- `test/progress-reviews-browser.test.js`
+- `test/progress-sheet-n56-browser.test.js`
+- `test/punch-margin-browser.test.js`
+- `test/quarter-browser.test.js`
+- `test/quarter.test.js`
+- `test/readable-copy.test.js`
+- `test/received-browser.test.js`
+- `test/received-nodate.test.js`
+- `test/release-consistency.test.js`
+- `test/replay-causes.test.js`
+- `test/replay-open-browser.test.js`
+- `test/replay-report.test.js`
+- `test/reports-cleanup-browser.test.js`
+- `test/reports-new-browser.test.js`
+- `test/reports-season.test.js`
+- `test/reports-subtabs-browser.test.js`
+- `test/review-leftovers.test.js`
+- `test/review-signoff-scope-browser.test.js`
+- `test/reviews-before-browser.test.js`
+- `test/reviews-before.test.js`
+- `test/roster-color-browser.test.js`
+- `test/roster-filters-browser.test.js`
+- `test/roster-quarter-browser.test.js`
+- `test/roster.test.js`
+- `test/run-one-test-classification.test.js`
+- `test/save-bar-rotation-browser.test.js`
+- `test/save-dot-browser.test.js`
+- `test/save-outcome.test.js`
+- `test/save-receipt-browser.test.js`
+- `test/save-receipt.test.js`
+- `test/save-style-browser.test.js`
+- `test/search-location-browser.test.js`
+- `test/season-fixes.test.js`
+- `test/season-sections.test.js`
+- `test/season.test.js`
+- `test/section-rules.test.js`
+- `test/service-worker-browser.test.js`
+- `test/sign-nodate.test.js`
+- `test/signoff-review-browser.test.js`
+- `test/signoff-review-gate-off-browser.test.js`
+- `test/signoff-review.test.js`
+- `test/slides.test.js`
+- `test/splash-covered-browser.test.js`
+- `test/splash-update-check-browser.test.js`
+- `test/splash-update-line-browser.test.js`
+- `test/standings-no-group-picker-browser.test.js`
+- `test/start-tab-browser.test.js`
+- `test/stats-frame.test.js`
+- `test/stats-nights-browser.test.js`
+- `test/stats-nights.test.js`
+- `test/stats-subtabs-browser.test.js`
+- `test/stats.test.js`
+- `test/sticky-headers-browser.test.js`
+- `test/store-browser.test.js`
+- `test/store.test.js`
+- `test/tab-scroll-browser.test.js`
+- `test/tab-sheet-browser.test.js`
+- `test/table-wrap-browser.test.js`
+- `test/team-balance-browser.test.js`
+- `test/team-effective.test.js`
+- `test/team-history.test.js`
+- `test/teamgrid-browser.test.js`
+- `test/teamgrid-effective-browser.test.js`
+- `test/teammoves.test.js`
+- `test/teamplan-warnings.test.js`
+- `test/teamplan.test.js`
+- `test/teams-effective-fixes.test.js`
+- `test/teams-fill-scope-browser.test.js`
+- `test/teams-gaps-browser.test.js`
+- `test/teams-gaps.test.js`
+- `test/teams-new-year-browser.test.js`
+- `test/teams-preview-browser.test.js`
+- `test/teams-redraw.test.js`
+- `test/teams-report-order.test.js`
+- `test/teams.test.js`
+- `test/test-data-only-test-files.test.js`
+- `test/tnt-extra-credit-browser.test.js`
+- `test/tnt-silver-whole-unit-browser.test.js`
+- `test/todo-badge-browser.test.js`
+- `test/todo-book-medical-browser.test.js`
+- `test/todo-collapse-browser.test.js`
+- `test/todo-date-entry-browser.test.js`
+- `test/todo-emergency-note-browser.test.js`
+- `test/todo-emergency-note.test.js`
+- `test/todo-note-child-browser.test.js`
+- `test/todo-note-layout-browser.test.js`
+- `test/todo-note-reply-browser.test.js`
+- `test/todo-notes-layout-real-browser.test.js`
+- `test/todo-tonight-browser.test.js`
+- `test/told-no-date-browser.test.js`
+- `test/tonight-class-browser.test.js`
+- `test/topbar-phone-browser.test.js`
+- `test/touch-targets-browser.test.js`
+- `test/trail-browser.test.js`
+- `test/unchecked-features-browser.test.js`
+- `test/undo-autosave-browser.test.js`
+- `test/uniform-bulk-browser.test.js`
+- `test/uniform-given-browser.test.js`
+- `test/uniform-given.test.js`
+- `test/uniform-order-browser.test.js`
+- `test/uniform-order.test.js`
+- `test/uniforms-cards-browser.test.js`
+- `test/update-autosave-browser.test.js`
+- `test/update-launch-browser.test.js`
+- `test/ux-small-fixes-browser.test.js`
+- `test/ux20-club-night-browser.test.js`
+- `test/ux20-files-drafts-browser.test.js`
+- `test/ux20-roster-teams-calendar-browser.test.js`
+- `test/validate-future.test.js`
+- `test/validate.test.js`
+- `test/versions.test.js`
+- `test/wording.test.js`
+
+<!-- test-inventory:end -->
 
 ## Changing and deploying
 
@@ -445,7 +467,78 @@ node test/tnt-silver-whole-unit-browser.test.js                       # a T&T Si
 5. Hard-refresh the page. The splash screen and the header show the version; the Debug tab shows every file's version and date.
 6. **After a deploy, update the private version history artifact.** Publish the same history file with the Artifact tool to the private link https://claude.ai/artifact/DSVoBfFjNvpxf1WcYdeyT5 (only the owner can open it until shared).
 
-Script load order matters and is enforced by `versions.test.js`: `csv, info, model, planning-center, planning-center-identity, pc-registrations, calendar, rotation, teams, catalog, season, datamerge, flagtrail, location-registry, location-code, teamplan, calendar-safety, pace, signoff-review, attendance-followup, intake, check, validate, todo, reports, reports-season, slides, stats, store, save-receipt, app, app-reports, app-ask, app-season, app-calendar-maker, app-person, app-signoff-review, app-pc-connect, app-pc-roster, app-attendance-followup, app-todo, app-teamgrid, app-stats, app-store, app-options, app-update, app-sw, app-info, app-flagpop, app-help, app-trail, app-merge, app-flagmode, app-flagmarks, app-tools, app-search, app-topbar`, then the optional Drive files `drive-config, drive, app-drive`.
+Script load order matters and is enforced by `versions.test.js`. Google Drive is optional and stays off until configured. The Drive integration uses `drive-config.js`, `drive.js` and `app-drive.js`.
+
+<!-- script-inventory:start -->
+
+### Page scripts in load order
+
+- `csv.js`
+- `info.js`
+- `model.js`
+- `planning-center.js`
+- `planning-center-identity.js`
+- `pc-registrations.js`
+- `calendar.js`
+- `rotation.js`
+- `teams.js`
+- `catalog.js`
+- `season.js`
+- `datamerge.js`
+- `flagtrail.js`
+- `location-registry.js`
+- `location-code.js`
+- `teamplan.js`
+- `calendar-safety.js`
+- `pace.js`
+- `signoff-review.js`
+- `attendance-followup.js`
+- `intake.js`
+- `check.js`
+- `validate.js`
+- `todo.js`
+- `reports.js`
+- `reports-season.js`
+- `slides.js`
+- `stats.js`
+- `store.js`
+- `save-receipt.js`
+- `app.js`
+- `app-reports.js`
+- `app-ask.js`
+- `app-season.js`
+- `app-calendar-maker.js`
+- `app-person.js`
+- `app-signoff-review.js`
+- `app-pc-connect.js`
+- `app-pc-roster.js`
+- `app-attendance-followup.js`
+- `app-todo.js`
+- `app-teamgrid.js`
+- `app-stats.js`
+- `app-store.js`
+- `app-options.js`
+- `app-update.js`
+- `app-sw.js`
+- `app-info.js`
+- `app-flagpop.js`
+- `app-help.js`
+- `app-trail.js`
+- `app-merge.js`
+- `app-flagmode.js`
+- `app-flagmarks.js`
+- `app-tools.js`
+- `app-search.js`
+- `app-topbar.js`
+- `drive-config.js`
+- `drive.js`
+- `app-drive.js`
+
+### Other top-level app scripts
+
+- `sw.js`
+
+<!-- script-inventory:end -->
 
 ## Known open items
 

@@ -3,6 +3,7 @@
 // Usage: NODE_PATH=<dir with playwright> node test/service-worker-browser.test.js
 const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process'), http = require('http');
 const { chromium } = require('playwright');
+const { writeDemoFixtures } = require('./lib/make-deploy-fixture');
 const root = path.join(__dirname, '..', '..', '..'), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'awana-sw-'));
 let passed = 0, failed = 0;
 async function test(name, fn) { try { await fn(); passed++; console.log('  ok   ' + name); } catch (e) { failed++; console.log('  FAIL ' + name + '\n       ' + String(e.message).split('\n')[0]); } }
@@ -18,7 +19,8 @@ function command(cmd, cwd) {
     fs.closeSync(fd);
   }
 }
-command('mkdir -p "' + tmp + '/dev" "' + tmp + '/deploy" && cp "' + root + '/make-deploy.sh" "' + tmp + '/" && cp "' + root + '/BACKLOG.md" "' + root + '/version-history.html" "' + tmp + '/" && cp -r "' + root + '/dev/app" "' + tmp + '/dev/app" && mkdir "' + tmp + '/dev/test-data" && printf \'%s\' \'{"fake":true}\' > "' + tmp + '/dev/test-data/club-TEST.json" && rm -rf "' + tmp + '/dev/app/test" && mkdir -p "' + tmp + '/dev/tools" "' + tmp + '/dev/app/test" && cp "' + root + '/dev/app/test/deploy-contents.test.js" "' + tmp + '/dev/app/test/" && cp "' + root + '/dev/tools/minify.js" "' + root + '/dev/tools/backlog-html.js" "' + root + '/dev/tools/pc-credentials.js" "' + tmp + '/dev/tools/" &&cp "' + root + '/dev/tools/stamp-source.sh" "' + tmp + '/dev/tools/" && ln -s "' + root + '/node_modules" "' + tmp + '/node_modules"');
+command('mkdir -p "' + tmp + '/dev" "' + tmp + '/deploy" && cp "' + root + '/make-deploy.sh" "' + tmp + '/" && cp "' + root + '/BACKLOG.md" "' + root + '/version-history.html" "' + tmp + '/" && cp -r "' + root + '/dev/app" "' + tmp + '/dev/app" && rm -rf "' + tmp + '/dev/app/test" && mkdir -p "' + tmp + '/dev/tools" "' + tmp + '/dev/app/test" && cp "' + root + '/dev/app/test/deploy-contents.test.js" "' + tmp + '/dev/app/test/" && cp "' + root + '/dev/tools/minify.js" "' + root + '/dev/tools/backlog-html.js" "' + root + '/dev/tools/pc-credentials.js" "' + tmp + '/dev/tools/" &&cp "' + root + '/dev/tools/stamp-source.sh" "' + tmp + '/dev/tools/" && ln -s "' + root + '/node_modules" "' + tmp + '/node_modules"');
+writeDemoFixtures(root, tmp);
 command('sh make-deploy.sh live', tmp);
 const deploy = path.join(tmp, 'deploy'), types = { '.js': 'application/javascript', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json', '.csv': 'text/csv', '.woff2': 'font/woff2' };
 const server = http.createServer((req, res) => {

@@ -1,8 +1,8 @@
-// R13: the documents say what the code does. Pins the parts that drift: the README's test list, script order and tab groups, the words "Progress tab" and "nothing is uploaded",
-// where settings are kept, and release numbers in headers. Reads source text only (README, BACKLOG, index.html, dev/app/*.js).
-// Usage: node test/docs-in-step.test.js     (no arguments)
-const assert = require('assert'), fs = require('fs'), path = require('path');
-const appDir = path.join(__dirname, '..'), root = path.join(appDir, '..', '..'), testDir = __dirname;
+// R13: check the README inventories, tab groups, wording, settings and headers against the source.
+// Usage: node dev/app/test/docs-in-step.test.js
+const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path');
+const { updateReadme } = require('../../tools/generate-readme-inventory.js');
+const appDir = path.join(__dirname, '..'), root = path.join(appDir, '..', '..');
 const read = rel => fs.readFileSync(path.join(root, rel), 'utf8');
 let passed = 0, failed = 0;
 function test(name, fn) { try { fn(); passed++; console.log('  ok   ' + name); } catch (e) { failed++; console.log('  FAIL ' + name + '\n       ' + String(e.message).split('\n')[0]); } }
@@ -12,16 +12,80 @@ const lineOf = (text, i) => text.slice(0, i).split('\n').length;
 const readme = read('README.md'), backlog = read('BACKLOG.md'), html = read('dev/app/index.html');
 const appJs = fs.readdirSync(appDir).filter(f => f.endsWith('.js') && f !== 'sw.js');
 
-test('every test file is named in the README', () => {
-  assert(!'test/person-flags.test.js'.includes('test/flags.test.js'), 'the prefix rule would hide a substring match');      // self-check: "test/<file>" cannot match inside another name
-  const missing = fs.readdirSync(testDir).filter(f => /\.test\.js$/.test(f)).filter(f => !readme.includes('test/' + f));
-  assert.deepStrictEqual(missing, [], missing.length + ' tests not in the README: ' + missing.join(', '));
+test('the generated README inventories are up to date', () => {
+  updateReadme(root, { check: true });
 });
-test("the README's script order is the page's script order", () => {
-  const m = /Script load order matters[^:]*:\s*`([^`]+)`/.exec(readme); assert(m, 'the README sentence about script load order was not found');
-  const doc = m[1].split(/,\s*/).map(s => s.trim() + '.js'), tags = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(x => x[1]).filter(f => !['drive-config.js', 'drive.js', 'app-drive.js'].includes(f));
-  assert.deepStrictEqual(doc, tags, 'README order differs from index.html');
-  const after = readme.slice(m.index); ['drive-config', 'drive', 'app-drive'].forEach(n => assert(after.includes(n), 'the README does not name ' + n + ' after the script list'));
+
+const fixtureReadme = [
+  '# Inventory fixture', '',
+  '<!-- test-inventory:start -->', '<!-- test-inventory:end -->', '',
+  'Run from dev/app/.', '',
+  '<!-- script-inventory:start -->', '<!-- script-inventory:end -->', '',
+  'Optional Drive instructions.', ''
+].join('\n');
+const firstScript = '<script src="first.js"></script>';
+const secondScript = '<script defer src=\'second.js\'></script>';
+function withInventoryTree(fn) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'readme-inventory-'));
+  const write = (file, contents = '') => fs.writeFileSync(path.join(dir, file), contents);
+  try {
+    fs.mkdirSync(path.join(dir, 'dev/app/test'), { recursive: true });
+    write('README.md', fixtureReadme);
+    write('dev/app/test/first.test.js');
+    write('dev/app/first.js');
+    write('dev/app/second.js');
+    write('dev/app/index.html', firstScript + '\n' + secondScript);
+    updateReadme(dir);
+    fn(dir, write, () => fs.readFileSync(path.join(dir, 'README.md')));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const inventoryChanges = [
+  ['adding a test', (dir, write) => write('dev/app/test/added.test.js'), text => {
+    assert.match(text, /- `test\/added\.test\.js`\n- `test\/first\.test\.js`/);
+  }],
+  ['adding an app script', (dir, write) => write('dev/app/worker.js'), text => {
+    assert.match(text, /### Other top-level app scripts\n\n- `worker\.js`/);
+  }],
+  ['reordering script tags', (dir, write) => write('dev/app/index.html', secondScript + '\n' + firstScript), text => {
+    assert.match(text, /### Page scripts in load order\n\n- `second\.js`\n- `first\.js`/);
+  }],
+  ['removing a test', dir => fs.unlinkSync(path.join(dir, 'dev/app/test/first.test.js')), text => {
+    assert(!text.includes('first.test.js'));
+  }]
+];
+for (const [change, mutate, verify] of inventoryChanges) {
+  test(change + ' requires README regeneration', () => {
+    withInventoryTree((dir, write, readInventory) => {
+      const stale = readInventory();
+      mutate(dir, write);
+      assert.throws(() => updateReadme(dir, { check: true }), /Run node dev\/tools\/generate-readme-inventory\.js/);
+      assert.deepStrictEqual(readInventory(), stale);
+
+      assert.strictEqual(updateReadme(dir), true);
+      const updated = readInventory();
+      verify(updated.toString('utf8'));
+      assert.strictEqual(updateReadme(dir, { check: true }), false);
+      assert.strictEqual(updateReadme(dir), false);
+      assert.deepStrictEqual(readInventory(), updated);
+    });
+  });
+}
+
+test('missing and duplicate markers prevent regeneration without writing', () => {
+  withInventoryTree((dir, write, readInventory) => {
+    const valid = readInventory().toString('utf8');
+    const marker = '<!-- script-inventory:end -->';
+    write('dev/app/test/added.test.js');
+    for (const replacement of ['', marker + '\n' + marker]) {
+      write('README.md', valid.replace(marker, replacement));
+      const before = readInventory();
+      assert.throws(() => updateReadme(dir), /must contain exactly one <!-- script-inventory:end --> marker/);
+      assert.deepStrictEqual(readInventory(), before);
+    }
+  });
 });
 test("the README's tab groups are the tab strip", () => {
   const strip = html.slice(html.indexOf('<nav class="tabs"'), html.indexOf('</nav>', html.indexOf('<nav class="tabs"')));
