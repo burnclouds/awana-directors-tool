@@ -127,6 +127,91 @@ test('a head change after manual summary approval requires another summary and c
 test('a second ignored condition during repair preserves both displaced edits', () => racingSave('two ignored conditions'));
 test('a changed plan at the same revision requires a new summary after a cancelled calendar review', () => racingSave('changed plan'));
 
+function recoveredSave(editDuringUpload = false) {
+  const local = Season.blank('2040-41');
+  local.config.clubTitle = 'Original';
+  local.config.drivePinDays = 0;
+  const confirmed = Season.fromJson(Season.toJson(local));
+  confirmed.config.clubTitle = 'Confirmed';
+  const savedBody = Season.toJson(confirmed);
+  const remote = Season.fromJson(savedBody);
+  remote.config.clubTagline = 'Edited on Drive';
+  const uploads = [];
+  let seq = 1, opens = 0;
+  const element = { after() {}, addEventListener() {}, setAttribute() {}, removeAttribute() {},
+    style: { setProperty() {} }, classList: { toggle() {}, add() {}, remove() {} } };
+  element.parentElement = element;
+  const App = { season: local, onRefresh: [], testFiles: () => [], editSeq: () => seq, today: () => '2040-09-05',
+    flash() {}, openSeason(text, opts) {
+      assert.equal(opts.refresh, true);
+      opens++;
+      seq++;
+      App.season = Season.fromJson(text);
+      App.seasonSource = { season: App.season, text };
+      return true;
+    }
+  };
+  const adapter = {
+    configured: () => true, connected: () => true, unreadableWarnings: () => [],
+    async updateMerged(id, name, buildBody) {
+      assert.equal(id, 'file');
+      const first = uploads.length === 0;
+      const body = await buildBody(first ? 'r1' : 'r3');
+      uploads.push(Season.fromJson(body));
+      if (first && editDuringUpload) {
+        App.season.config.clubTitle = 'Edited during upload';
+        seq++;
+      }
+      return first ? { name, headRevisionId: 'r2', recovered: true, savedBody } : { name, headRevisionId: 'r4', savedBody: body };
+    },
+    async readContent(id, revision) {
+      assert.equal(id, 'file');
+      assert.equal(revision, 'r3');
+      return Season.toJson(remote);
+    }
+  };
+  const context = { App, Season, CalendarSafety, DataMerge, Drive: { create: () => adapter }, AwanaDriveConfig: {},
+    document: { createElement: () => ({}), addEventListener() {}, getElementById: () => element }, setTimeout() {}, clearTimeout() {} };
+  context.window = context;
+  vm.runInNewContext(fs.readFileSync(require.resolve('../app-drive.js'), 'utf8'), context);
+  App.driveHandoff.set({ save: true, cur: { id: 'file', name: 'club.json', rev: 'r1' } });
+  return {
+    App, uploads, opens: () => opens,
+    save: () => App.driveSave.go('club.json', Season.toJson(App.season), 'application/json', { auto: true, seq }),
+    editTitle(title) { App.season.config.clubTitle = title; seq++; }
+  };
+}
+
+test('a recovered body keeps the Drive file attached and becomes the base for the next merge', async () => {
+  const { App, uploads, opens, save, editTitle } = recoveredSave();
+  await save();
+  assert.equal(opens(), 1);
+  assert.equal(App.season.config.clubTitle, 'Confirmed');
+  const { cur } = App.driveHandoff.get();
+  assert.ok(cur, 'the recovered season stays attached to the Drive file');
+  assert.equal(cur.id, 'file');
+  assert.equal(cur.rev, 'r2');
+  assert.equal(cur.remerge, false);
+
+  editTitle('Edited after recovery');
+  await save();
+  assert.equal(uploads.length, 2);
+  assert.equal(uploads[1].config.clubTitle, 'Edited after recovery');
+  assert.equal(uploads[1].config.clubTagline, 'Edited on Drive');
+});
+
+test('an edit during upload keeps the local season and marks a recovered save for remerge', async () => {
+  const { App, opens, save } = recoveredSave(true);
+  await save();
+  assert.equal(opens(), 0);
+  assert.equal(App.season.config.clubTitle, 'Edited during upload');
+  const { cur } = App.driveHandoff.get();
+  assert.ok(cur);
+  assert.equal(cur.id, 'file');
+  assert.equal(cur.rev, 'r2');
+  assert.equal(cur.remerge, true);
+});
+
 test('Drive save explanations preserve recovery messages and acknowledge uncertainty', () => {
   const element = { after() {}, addEventListener() {}, setAttribute() {}, removeAttribute() {},
     style: { setProperty() {} }, classList: { toggle() {}, add() {}, remove() {} } };

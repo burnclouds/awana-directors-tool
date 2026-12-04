@@ -283,8 +283,8 @@
     if (App.season !== ours) return up;
     st.wait = null; st.last = 'saved ' + hhmm() + (up.recovered ? ' (checked the earlier save)' : ''); label(); flashSaved();
     if (up.savedBody !== undefined && up.savedBody !== body) {
-      if (!editedSince()) App.openSeason(up.savedBody, { refresh: true });
-      if (!editedSince() && App.seasonSource?.text === up.savedBody) {
+      const refreshed = !editedSince() && App.openSeason(up.savedBody, { refresh: true }) === true;
+      if (refreshed && App.seasonSource?.text === up.savedBody) {
         c.season = App.season; c.year = App.season.year;
         c.base = Season.snapshot(Season.fromJson(up.savedBody)); c.remerge = false;
       } else {
