@@ -579,7 +579,7 @@ label.btn { position:relative; } label.btn:focus-within { outline:2px solid var(
   #attendBar .stepsel label { flex:1 1 auto; min-width:0; }
   #attendBar .stepsel select { flex:1 1 auto; width:auto; min-width:0; max-width:none; }
 }
-/* TOUCH SIZE NOTE (UX-03, decided by Mike): the Attendance Night and Room steppers use 38px-tall buttons on a phone, which is below the 44px touch rule in the README. This is deliberate: it matches the select beside them, and the phone attendance test is set around it. If a "too small to tap" comment comes in about these steppers, check here first. Any change to the height must also update the stepper tests in attend-steps-browser.test.js and phone-attendance.test.js. */
+/* TOUCH SIZE NOTE (UX-03, decided by burnclouds): the Attendance Night and Room steppers use 38px-tall buttons on a phone, which is below the 44px touch rule in the README. This is deliberate: it matches the select beside them, and the phone attendance test is set around it. If a "too small to tap" comment comes in about these steppers, check here first. Any change to the height must also update the stepper tests in attend-steps-browser.test.js and phone-attendance.test.js. */
 .stepsel { display:inline-flex; align-items:center; gap:3px; } .stepsel button { padding:3px 9px; font-size:16px; line-height:1.1; } .stepsel button:disabled { opacity:.35; cursor:default; }
 @media (max-width: 760px), (pointer: coarse) { .stepsel button { min-width:36px; min-height:34px; padding:0 6px; font-size:20px; } .stepsel select { max-width:64vw; min-width:9em; } .stepsel label { display:inline-flex; flex-direction:row; align-items:center; gap:4px; } }
 /* Notes and flags: a small flag on each box and block, lit when something is flagged there */
@@ -849,10 +849,10 @@ table.tg select.tgsel.tgset.team-Red { background-color:#ea9999; border-color:#c
 /* Long reports on screen: sheets off screen are not laid out until they scroll near (about a third of the time to show 100 progress sheets). Print and the PDF still lay out every page. */
 @media screen { #report > .onepage, #report > .sheet { content-visibility:auto; contain-intrinsic-size:auto 440px; } }
 /* Awards to hand out: a narrow strip per child (4.5in), two columns on landscape Letter, to cut apart for the distribution box. No colour, so it prints on any printer. */
-.sheet.strips .striprow { display:flex; width:calc(9in + 3px); max-width:100%; margin:0 auto; gap:3px; align-items:stretch; }      /* Mike 2026-11-20: 3px between strips, across and down (the dashed border is the cut line); as much of the page as possible */
+.sheet.strips .striprow { display:flex; width:calc(9in + 3px); max-width:100%; margin:0 auto; gap:3px; align-items:stretch; }      /* burnclouds 2026-11-20: 3px between strips, across and down (the dashed border is the cut line); as much of the page as possible */
 .sheet.strips .striprow + .striprow { margin-top:3px; }
 .strip { width:4.5in; box-sizing:border-box; border:1px dashed #000; padding:3px 8px 4px; break-inside:avoid; background:#fff; color:#000; }
-.stripname { display:flex; justify-content:space-between; gap:8px; font-size:10pt; line-height:1.25; border-bottom:1px solid #999; margin-bottom:2px; } .stripname span { font-size:9pt; }      /* type is 8 to 10pt on a strip (Mike 2026-11-20) */
+.stripname { display:flex; justify-content:space-between; gap:8px; font-size:10pt; line-height:1.25; border-bottom:1px solid #999; margin-bottom:2px; } .stripname span { font-size:9pt; }      /* type is 8 to 10pt on a strip (burnclouds 2026-11-20) */
 .stripaward { display:flex; align-items:center; gap:8px; min-height:0.24in; font-size:10pt; } .stlabel { flex:1; min-width:0; overflow-wrap:anywhere; } .stlabel small { color:#555; font-size:8pt; }
 .stdate { width:0.8in; height:0.22in; border:1px solid #000; flex:none; } .stinit { width:0.5in; height:0.22in; border:1px solid #000; flex:none; }
 .stcap { display:flex; justify-content:flex-end; gap:8px; font-size:8pt; line-height:1.1; color:#444; } .stcap .cd { width:0.8in; text-align:center; } .stcap .ci { width:0.5in; text-align:center; }
