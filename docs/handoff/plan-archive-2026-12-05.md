@@ -15,3 +15,7 @@
 - Next step: Review the archive index and the working-tree renames.
 
 Codex usage, 2026-12-05 16:59 EST: Weekly usage and reset unavailable.
+
+## Closed 2026-12-05
+
+- Closed by the owner on 2026-12-05. Index row moved to Closed in docs/handoff.md.

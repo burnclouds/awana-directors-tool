@@ -14,3 +14,7 @@
 - Next step: Review the builder and regenerated playtest diff. The owner controls any commit or publication.
 
 Codex usage, 2026-12-04 15:55 EST: weekly usage and reset unavailable (`/status` not provided).
+
+## Closed 2026-12-05
+
+- Closed by the owner on 2026-12-05. Index row moved to Closed in docs/handoff.md.

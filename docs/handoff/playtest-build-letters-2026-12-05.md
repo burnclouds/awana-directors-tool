@@ -12,3 +12,7 @@
 - The orchestrator will build playtest and verify `deploy/playtest/app/index.html` reports `1.51.29d` and `deploy/playtest/app/sw.js` stamps `1.51.29d+2026-12-05` for the current source build date. Then run strict playtest release consistency. Deploy output was untouched at this checkpoint.
 
 Codex usage, 2026-12-05 16:56 EST: weekly usage and reset unavailable (`/status` unavailable).
+
+## Closed 2026-12-05
+
+- Closed by the owner on 2026-12-05. Index row moved to Closed in docs/handoff.md.

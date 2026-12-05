@@ -116,3 +116,7 @@ Codex usage, 2026-12-05 11:55 EST: weekly reading and reset unavailable.
 - Private version history artifact republished from `deploy/app/version-history.html` for live 1.51.28e.
 - Still open, owner decisions only: the live-version format, which branches may build a release, whether private history stays published after each deploy, and retiring finished plans.
 - Not yet pushed at the time of this checkpoint.
+
+## Closed 2026-12-05
+
+- Closed by the owner on 2026-12-05. Index row moved to Closed in docs/handoff.md.
