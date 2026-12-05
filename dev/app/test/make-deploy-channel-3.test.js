@@ -71,8 +71,8 @@ test('playtest changes require a new version compared with the committed playtes
   write(tmp, deployed, updated);
   checkRefusals(tmp, /STOP: source files changed but playtest app-version is unchanged/, [['playtest']]);
   const index = 'dev/app/index.html';
-  write(tmp, index, read(tmp, index).replace(/(name="app-candidate-build" content=")([0-9]+)"/,
-    (_, prefix, build) => prefix + (Number(build) + 1) + '"'));
+  write(tmp, index, read(tmp, index).replace(/(name="app-candidate-build" content=")([a-z])"/,
+    (_, prefix, build) => prefix + (build === 'a' ? 'b' : 'a') + '"'));
   succeeded(run(tmp, 'playtest'));
   assert.strictEqual(read(tmp, deployed), updated);
 });

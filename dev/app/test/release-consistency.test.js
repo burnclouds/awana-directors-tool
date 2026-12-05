@@ -14,14 +14,14 @@ const topVer = top[1] || '', topNote = top[2] || '';
 const sourcePage = read(path.join(dev, 'index.html'));
 const liveVer = meta(sourcePage, 'app-version');
 const candidate = meta(sourcePage, 'app-candidate'), build = meta(sourcePage, 'app-candidate-build');
-const suffix = '-playtest.' + build, playtestVer = candidate + suffix;
+const playtestVer = candidate + build;
 const expectedPage = channel === 'playtest' ? playtestVer : liveVer;
 
 test('the top CHANGELOG entry matches the live version or the selected playtest candidate', () => {
   assert.match(liveVer || '', /^\d+\.\d+\.\d+[A-Za-z]$/, 'source app-version');
   if (channel === 'playtest') {
     assert.match(candidate || '', /^\d+\.\d+\.\d+$/, 'source app-candidate');
-    assert.match(build || '', /^[1-9]\d*$/, 'source app-candidate-build');
+    assert.match(build || '', /^[a-z]$/, 'source app-candidate-build');
   }
   assert(topVer === liveVer || (channel === 'playtest' && topVer === playtestVer),
     'CHANGELOG says ' + topVer + ', expected ' + (channel === 'playtest' ? liveVer + ' or ' + playtestVer : liveVer));
@@ -36,7 +36,7 @@ test('when the top entry says it is built in deploy/, deploy/ is that version, w
     (!/built/.test(topNote) && !(channel === 'playtest' && topVer === playtestVer)))) return 'skip';
   assert(fs.existsSync(path.join(dep, 'index.html')), 'deploy/app/index.html is missing');
   const pageVer = meta(read(path.join(dep, 'index.html')), 'app-version') || '';
-  assert.strictEqual(pageVer, expectedPage, channel + ' deploy page version');
+  assert.strictEqual(pageVer, expectedPage, channel + ' deploy page version is ' + pageVer + ', expected ' + expectedPage);
   const bad = [];
   // Playtest-only scripts (N71): make-deploy.sh leaves them out of the live build on purpose, so a live check does not expect them in deploy/.
   const LIVE_LEFT_OUT = channel === 'playtest' ? [] : ['app-pc-connect.js', 'app-pc-roster.js'];
@@ -46,7 +46,7 @@ test('when the top entry says it is built in deploy/, deploy/ is that version, w
     // Selected playtest scripts carry the current build suffix.
     const sourceVersion = v(read(path.join(dev, f)));
     const builtVersion = v(read(path.join(dep, f)));
-    if (builtVersion !== sourceVersion && !(channel === 'playtest' && builtVersion === sourceVersion + suffix)) {
+    if (builtVersion !== sourceVersion && !(channel === 'playtest' && builtVersion === sourceVersion + build)) {
       bad.push(f + ' ' + sourceVersion + ' (dev) vs ' + builtVersion + ' (deploy)');
     }
   });

@@ -115,9 +115,9 @@ if [ "$channel" = playtest ]; then
   candidate_build=$(meta app-candidate-build "$source_index")
   printf '%s\n' "$candidate_version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' ||
     refuse 'app-candidate in dev/app/index.html must be N.N.N'
-  printf '%s\n' "$candidate_build" | grep -Eq '^[1-9][0-9]*$' ||
-    refuse 'app-candidate-build in dev/app/index.html must be a positive integer'
-  playtest_suffix="-playtest.$candidate_build"
+  printf '%s\n' "$candidate_build" | LC_ALL=C grep -Eq '^[a-z]$' ||
+    refuse 'app-candidate-build in dev/app/index.html must be a single lowercase letter (a-z)'
+  playtest_suffix="$candidate_build"
   app_version="$candidate_version$playtest_suffix"
 else
   app_version=$(ver "$source_index")
@@ -668,7 +668,7 @@ if [ "$channel" = playtest ] && [ "$plain_copy" = no ] && [ "$mode" != scratch ]
   [ "$(ver "$build/committed-index.html")" = "$app_version" ]; then
   playtest_base=$(git log -1 --format=%H HEAD -- deploy/playtest/app/index.html)
   if ! git diff --quiet "$playtest_base" -- dev/app ':(exclude)dev/app/test'; then
-    refuse "source files changed but playtest app-version is unchanged ($app_version). Increment app-candidate-build in dev/app/index.html"
+    refuse "source files changed but playtest app-version is unchanged ($app_version). Advance the app-candidate-build letter in dev/app/index.html"
   fi
   git archive -o "$build/committed.tar" HEAD deploy/playtest/app &&
     tar -xf "$build/committed.tar" -C "$build" || refuse 'cannot read the committed playtest build'
@@ -676,7 +676,7 @@ if [ "$channel" = playtest ] && [ "$plain_copy" = no ] && [ "$mode" != scratch ]
   grep -Ev 'name="app-(source|build-kind|detached)"' "$build/committed-index.html" > "$build/playtest-head.html"
   if ! cmp -s "$build/playtest-index.html" "$build/playtest-head.html" ||
     ! diff -qr -x index.html "$build/deploy/playtest/app" "$cand_target/app" >/dev/null; then
-    refuse "files changed but playtest app-version is unchanged ($app_version). Increment app-candidate-build in dev/app/index.html"
+    refuse "files changed but playtest app-version is unchanged ($app_version). Advance the app-candidate-build letter in dev/app/index.html"
   fi
 fi
 # Use paths relative to the target so scratch names are never interpreted as find patterns.

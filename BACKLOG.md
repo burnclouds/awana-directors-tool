@@ -13,7 +13,7 @@ This is the only place open work is tracked. The two review files in `docs/revie
 
 ## State on 2026-12-04
 
-- **Branches:** one working branch. Local `public` is pushed as `main`; both the live and playtest builds come from it (`make-deploy.sh live` / `playtest`). The remote `playtest` branch was retired. Live is 1.51.28c; the playtest candidate is 1.51.29-playtest.1.
+- **Branches:** one working branch. Local `public` is pushed as `main`; both the live and playtest builds come from it (`make-deploy.sh live` / `playtest`). The remote `playtest` branch was retired. Live is 1.51.28c. Playtest builds append one lowercase letter to the candidate, for example `1.51.29d`.
 - **Open:** N71 and N72 (Planning Center), both partly built and blocked; see Open work.
 - **Tests:** the full sweep has not been run for this state. Targeted checks ran for 1.51.27: the sign-off review with the Planning Center gate off, and the To do ignored-items scenarios.
 - **Names check:** recorded for `8ba2d7a` on 2026-12-04 against the owner's real data file. The pre-push hook refuses `public` → `main` unless the record matches the commit being pushed.
