@@ -14,5 +14,11 @@ function test(name, fn) {
     assert(/\d+ passed, 0 failed/.test(out) || /SKIP: needs real files/.test(out), 'neither "passed" nor SKIP in the output');
   });
 });
+test('pc-import-merge.test.js uses the TEST export and prints only its result', () => {
+  const r = cp.spawnSync('node', [path.join(__dirname, 'pc-import-merge.test.js')], { encoding: 'utf8', timeout: 120000 });
+  assert.strictEqual(r.status, 0, 'import and merge test did not pass');
+  assert(/^[1-9]\d* passed, 0 failed\n$/.test(r.stdout || ''), 'expected only a positive pass summary');
+  assert(!r.stderr, 'expected no stderr');
+});
 console.log(passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

@@ -44,7 +44,7 @@ The file check (errors and warnings about the file itself) should find no errors
 
 ## What it does not cover
 
-Every added row is a brand-new person, so these import cases need a hand-edited copy of an existing row and are not in this file: a **renamed** child (same registration ID, new name), someone **missing** from the export (marked inactive), a child who **reappears**, a changed phone, medical note or class on a **matched** child, and a **pending change** you made here that Planning Center now matches. `test/test.js` and `test/roster.test.js` cover those with small fixtures.
+Every added row is a brand-new person, so these import cases need a hand-edited copy of an existing row and are not in this file: a **renamed** child (same registration ID, new name), someone **missing** from the export (marked inactive), a child who **reappears**, a changed phone, medical note or class on a **matched** child, and a **pending change** you made here that Planning Center now matches. `test/pc-import-merge.test.js` and `test/roster.test.js` cover those with small fixtures.
 
 Colors and handbooks are not part of a Planning Center export, so every new Sparks or T&T child needs them after the import.
 

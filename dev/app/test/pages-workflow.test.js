@@ -71,14 +71,25 @@ test('only the deploy job has Pages and OIDC write permissions', () => {
   });
 });
 
-test('the strict Node test job must pass before deploy', () => {
-  const nodeTests = step(steps(testJob), 'run: sh dev/tools/run-tests.sh --node-only');
-  assert.equal(fields(block(nodeTests, 8, 'env:'), 10).AWANA_STRICT_DEPLOY, '1');
-  assert.equal(fields(nodeTests, 8).if, undefined);
-  assert.equal(fields(nodeTests, 8)['continue-on-error'], undefined);
+test('strict live and playtest checks must pass before deploy', () => {
+  const testSteps = steps(testJob);
+  const checks = [
+    ['run: sh dev/tools/run-tests.sh --node-only', 'live'],
+    ['run: node dev/app/test/release-consistency.test.js', 'playtest']
+  ];
+  for (const [command, channel] of checks) {
+    const check = step(testSteps, command);
+    assert.deepEqual(fields(block(check, 8, 'env:'), 10), {
+      AWANA_STRICT_DEPLOY: '1', AWANA_RELEASE_CHANNEL: channel
+    });
+    assert.equal(fields(check, 8).if, undefined);
+    assert.equal(fields(check, 8)['continue-on-error'], undefined);
+  }
+  assert.equal(fields(testJob, 4).if, undefined);
   assert.equal(fields(testJob, 4)['continue-on-error'], undefined);
   assert.equal(fields(deployJob, 4).needs, 'test');
   assert.equal(fields(deployJob, 4).if, undefined);
+  assert.doesNotMatch(workflow, /github\.ref_name/);
 });
 
 test('one upload precedes all three attempts, which reuse it and retry only after failure', () => {

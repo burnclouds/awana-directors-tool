@@ -90,9 +90,11 @@ for f in $files; do
 done
 echo "-- $ok ok, $skip skipped, $fail failed  ($(( ($(date +%s) - t_start) / 60 ))m$(( ($(date +%s) - t_start) % 60 ))s)"
 [ "$fail" = 0 ] || echo "failed-file logs kept in: $keep"
-# A clean full sweep (browser tests included, every file ran, strict deploy check on) on a committed, clean tree is recorded.
-# The pre-push hook skips its node run for that exact commit. Any other run records nothing.
-if [ "$fail" = 0 ] && [ "$skip" = 0 ] && [ "$nodeonly" != 1 ] && [ "${AWANA_STRICT_DEPLOY:-}" = 1 ] && [ -z "$(git -C "$repo" status --porcelain 2>/dev/null)" ]; then
+# Record only a strict, unfiltered run on a clean tree, with browser tests included,
+# no --changed selection, and at least one test file with every result passing.
+if [ "$fail" = 0 ] && [ "$skip" = 0 ] && [ "$nodeonly" != 1 ] && [ -z "$filter" ] && [ "$changed" = 0 ] &&
+  [ "$total" -gt 0 ] && [ "$ok" = "$total" ] && [ "${AWANA_STRICT_DEPLOY:-}" = 1 ] &&
+  [ -z "$(git -C "$repo" status --porcelain 2>/dev/null)" ]; then
   sha=$(git -C "$repo" rev-parse HEAD 2>/dev/null) && printf '%s %s\n' "$sha" "$(date +%Y-%m-%d)" > "$(git -C "$repo" rev-parse --git-path awana-last-sweep)" && echo "-- sweep recorded for $sha (the pre-push hook skips its node run for this commit)"
 fi
 [ "$fail" = 0 ]

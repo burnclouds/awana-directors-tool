@@ -27,7 +27,11 @@ The roster, attendance, games, awards, progress and print reports for the club, 
 
 ## The data file
 
-One JSON file named `awana-<year>-<yyyymmdd-hhmmss>.json`. The tag is the time it was downloaded, so **every save is a new file** and the older ones are automatic backups. Always open the newest. It holds children's names and medical details: keep it private.
+The club's data is saved as a JSON file. It holds children's names and medical details, so keep it private.
+
+- **Download data file.** With **A new dated file** selected, each save downloads a separate `awana-<year>-<yyyymmdd-hhmmss>.json` file. Keep older downloads as backups and always open the newest. With **One file** (the default), browsers that support Save As let you choose the file to keep updating, and earlier versions are not kept. Other browsers download a copy using the data file's name. For backups, switch to **A new dated file**.
+- **Google Drive, one file (the default).** Reopen the same Drive file. Saves update it in place. Drive keeps recent versions for about 30 days, and the app pins one version every 30 days by default (`drivePinDays`), so older ones stay reachable. The first Drive save of a new season or a file opened from this computer creates the Drive file.
+- **Google Drive, dated files.** Each save creates a separate dated file on Drive, so earlier files stay in the folder as backups.
 
 | Section | What it holds |
 |---|---|
@@ -76,7 +80,7 @@ Tabs, in four groups (the same order on the desktop strip; on a phone each group
 
 Running the suite: `sh dev/tools/run-tests.sh` runs everything, 4 tests at a time, and prints a line as each test starts and finishes, with a heartbeat every 30 seconds (what is still running, and any test over 120 seconds is marked slow). The same lines go to a progress file whose path is printed first, so `tail -f` on it from another window shows the run. Options: `--node-only` (no browser tests), `--changed` (the node tests, plus the browser tests that name a file changed since the last commit), a name filter, and `JOBS=6` to run more at once.
 
-**Run everything:** `NODE_PATH=<dir with playwright> sh dev/tools/run-tests.sh [--node-only] [name-filter]` runs every `dev/app/test/*.test.js` four at a time and prints `ok`, `FAIL` or `SKIP` per file, then a summary; it exits non-zero only if a file failed. `--node-only` skips the browser tests (they are also skipped when `playwright` does not resolve). `roster.test.js` and `import-test-file.test.js` use the invented files in `dev/test-data/` when given no arguments; `browser.test.js`, `anonymized-data.test.js` and `reports-season.test.js` need real files and print `SKIP: needs real files` without them (run those by hand, below). `test/no-args.test.js` and `test/gitignore.test.js` pin both rules.
+**Run everything:** `NODE_PATH=<dir with playwright> sh dev/tools/run-tests.sh [--node-only] [name-filter]` runs every `dev/app/test/*.test.js` four at a time and prints `ok`, `FAIL` or `SKIP` per file, then a summary; it exits non-zero only if a file failed. `--node-only` skips the browser tests (they are also skipped when `playwright` does not resolve). `roster.test.js`, `import-test-file.test.js` and `pc-import-merge.test.js` use the invented files in `dev/test-data/` when given no arguments; `browser.test.js`, `anonymized-data.test.js` and `reports-season.test.js` need real files and print `SKIP: needs real files` without them (run those by hand, below). `test/no-args.test.js` and `test/gitignore.test.js` pin both rules.
 
 Run from `dev/app/`. The Planning Center export is `dev/20261028 -- sc-awana-club-2026-27.csv`; the migration inputs (`calendar-2026-27.csv`, `colors-2026-27.csv`, `awana-master-2026-10-29.csv`, `rotation-2026-27.csv` and the old season-only file `season-2026-27.json`) are real children's data kept in a private folder outside the repository (not in `archive/`, which does not exist). Where a line below says `<season.json>` it means that old season-only file, not a current data file; `<data.json>` is a current data file in `dev/`. Browser tests need a `playwright` module (see Tests in the conventions notes); `browser.test.js` is the end-to-end session test (what only a whole session shows: edits reach the saved file, History, Debug, Validate, Calendar, the splash and leaving the page, crafted files, the migration import), and each tab's own behavior is tested in its own file.
 
@@ -90,7 +94,7 @@ Run these commands from `dev/app/`.
 
 ```sh
 node test/validate.test.js <data.json> <export.csv>
-node test/test.js <export.csv>                # Planning Center import and merge (picks its people from the export it is given; no names in the test)
+node test/pc-import-merge.test.js [<export.csv>]           # Planning Center import and merge (picks its people from the export it is given; no names in the test)
 node test/roster.test.js <export.csv>
 node test/teams.test.js <export.csv>
 node test/import-test-file.test.js <export.csv>   # the generated test export: what the file check and the To do list must catch
@@ -307,6 +311,7 @@ Regenerate from the repository root with `node dev/tools/generate-readme-invento
 - `test/pc-checkins-responses.test.js`
 - `test/pc-columns.test.js`
 - `test/pc-connect-browser.test.js`
+- `test/pc-import-merge.test.js`
 - `test/pc-registrations-responses.test.js`
 - `test/pc-registrations.test.js`
 - `test/pc-roster-browser.test.js`
@@ -370,6 +375,7 @@ Regenerate from the repository root with `node dev/tools/generate-readme-invento
 - `test/roster-quarter-browser.test.js`
 - `test/roster.test.js`
 - `test/run-one-test-classification.test.js`
+- `test/run-tests-sweep-record.test.js`
 - `test/save-bar-rotation-browser.test.js`
 - `test/save-dot-browser.test.js`
 - `test/save-outcome.test.js`

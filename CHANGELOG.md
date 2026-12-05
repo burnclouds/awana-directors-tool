@@ -4,7 +4,7 @@ What changed in each app version (the `app-version` in `dev/app/index.html`, sho
 
 **Published:** the newest entry marked "live" is the one on GitHub Pages. 1.51.28c is the current release (live 2026-12-04). The next playtest candidate is 1.51.29-playtest.1, built from `main`. Older entries are kept as a record.
 
-## 1.51.28c (built 2026-12-04, letter update to 1.51.28b)
+## 1.51.28c (built 2026-12-04, live 2026-12-04, letter update to 1.51.28b)
 - **Two-version deployment.** Live keeps its released version. Playtest is the next release candidate and is built as `<candidate>-playtest.<build>`, set in `dev/app/index.html` by `app-candidate` and `app-candidate-build`. Both sites now come from `main`. No app behaviour change; comments and documentation use the GitHub account name. The playtest site is now built as the candidate 1.51.29-playtest.1 from this source.
 
 ## 1.51.28b (built 2026-12-04, letter update to 1.51.28a)
@@ -488,11 +488,20 @@ Deployed with `make-deploy.sh` and copied to `static_sites/static/awana/gonkulat
 - **A child's page has tabs: General, then one progress sheet per book, then + Add sheet.** A child gets a sheet for the book of their class, their handbook, every book with dates, and every book marked finished before; any other book is one **+ Add sheet** away (nine books fit: AS, HC, HG, WR, SS, AoG, DoG, GiA, EoG). The sheets are the same ones as on the Progress tab: dates entered in either place are the same dates. Flight 3:16, Start Zone and Apple Acres show only on the first book of their group. "Finished before" is a tick in each sheet (the Books-finished strip is gone). General holds everything the page held before. The Progress tab keeps its child picker, pace strip and book tabs, and the child's page has an "Open on the Progress tab" button.
 - **File menu is one full menu.** The main button saves (Download data file, or Save to Google Drive when that is on); the arrow beside it opens a single menu: Import from this computer (and from Google Drive), a separator, Save now, then where Save goes (this computer, a new dated Drive file, one Drive file updated in place), Drive settings and Sign out. With no Drive set up it is just Import and Download.
 - **The Recent places bar sits above the scroller** (so the scroll bar starts below it) and can be folded to one thin line with the arrow beside "Recent:"; the choice is remembered in this browser.
+- **Click the version in the title bar to check for a new version now** (Shift-click opens the Debug tab as before). It says "you are on the latest", "a new version is available" or why it could not check.
+- **Statistics has a Printable button** (Reports: "Statistics (all sections)"): Attendance, Progress/awards/pace and Color teams as separate pages, names as plain text.
+- **New report: Books and end-of-year awards (by group)**: each child's finished books and the end-of-year awards earned, given or not, with totals.
+- **A starting "Coaches binder" bundle** next to Quarterly Printables: attendance, color teams, medical for everyone, Statistics, and the books report for Sparks and T&T. Edit it under Options > Report bundles.
+- Tests: the import-test-file test now takes its matched count from the file (it passes 9 of 9 with the 10/28 and 11/03 exports).
 - Tests: `person-sheets-browser` (new); the Progress "Today" test and the end-to-end suite follow the new sheets.
 
 ## 1.50.24 (Nov 4)
 - **Uniforms, Statistics and Options are under More** (with Calendar, Rotation, Awana store points, History and How it works). The strip is now To do, Attendance, Color team games, Awards, Progress, Roster, Person, Reports and More. While you are on Validate or Debug (pages of Options) the More button says "More: Options".
 - With no data file open, the bar now says "No data file · not saved" instead of "1 unsaved edit".
+- **Awards has two pages: Announce and Hand out.** Announce holds *To tell the group* (one **Announce all** button; the per-row ticks are gone) and the *Told to the group* history, each page with a count badge. Hand out holds *To hand out* and *End-of-year awards*, with a new **Printable list by class** (Reports: "Awards to hand out (one page per class)"; one page per class, Given box, to-have-ready counts). The weekly list report is now called "Announcements to read off".
+- **Announce and hand out at the same time** (Award lists, per group, saved as `config.together`, omitted when empty): that group's awards get a Given tick on the Announce page. Given is still only a person's tick.
+- **Type filter** on the Awards bar with a count per type (book code and number dropped), and Sort by award type.
+- **The first Given box says "today"**; **N/A** (and None, not applicable) is accepted in an adult's phone box (a child's parent or emergency number still warns); the title bar date is 2026-11-04 (it had stuck at 11-02).
 - Tests: `fresh-start-browser` passes again (it was reading the bar text), and the end-to-end `browser.test.js` passes 26 of 26 (tabs in More, the File menu, the Awards manager and the Progress handbook boxes had changed under it). Run it with the 10/28 export: `node test/browser.test.js "dev/20261028 -- sc-awana-club-2026-27.csv" archive/migration-inputs/calendar-2026-27.csv archive/migration-inputs/season-2026-27.json archive/migration-inputs/awana-master-2026-10-29.csv`.
 
 ## 1.50.23 (Nov 4)
@@ -508,19 +517,6 @@ Deployed with `make-deploy.sh` and copied to `static_sites/static/awana/gonkulat
 - **Calendar moves under More** (with Rotation, Awana store points, History and How it works).
 - **Validate and Debug are pages of Options.** They are gone from the tab strip and More; Options, Validate and Debug have a small pill bar at the top of each, and Options stays marked while you are on either.
 - **The Quarter box on Reports is four pills (Q1 to Q4)**, the one for the current quarter lit. (The box only took "Q2", not "2", which was easy to get wrong.)
-
-### Also in the next version: 1.50.25 notes
-- **Click the version in the title bar to check for a new version now** (Shift-click opens the Debug tab as before). It says "you are on the latest", "a new version is available" or why it could not check.
-- **Statistics has a Printable button** (Reports: "Statistics (all sections)"): Attendance, Progress/awards/pace and Color teams as separate pages, names as plain text.
-- **New report: Books and end-of-year awards (by group)**: each child's finished books and the end-of-year awards earned, given or not, with totals.
-- **A starting "Coaches binder" bundle** next to Quarterly Printables: attendance, color teams, medical for everyone, Statistics, and the books report for Sparks and T&T. Edit it under Options > Report bundles.
-- Tests: the import-test-file test now takes its matched count from the file (it passes 9 of 9 with the 10/28 and 11/03 exports).
-
-### Also in the next version: 1.50.24 notes
-- **Awards has two pages: Announce and Hand out.** Announce holds *To tell the group* (one **Announce all** button; the per-row ticks are gone) and the *Told to the group* history, each page with a count badge. Hand out holds *To hand out* and *End-of-year awards*, with a new **Printable list by class** (Reports: "Awards to hand out (one page per class)"; one page per class, Given box, to-have-ready counts). The weekly list report is now called "Announcements to read off".
-- **Announce and hand out at the same time** (Award lists, per group, saved as `config.together`, omitted when empty): that group's awards get a Given tick on the Announce page. Given is still only a person's tick.
-- **Type filter** on the Awards bar with a count per type (book code and number dropped), and Sort by award type.
-- **The first Given box says "today"**; **N/A** (and None, not applicable) is accepted in an adult's phone box (a child's parent or emergency number still warns); the title bar date is 2026-11-04 (it had stuck at 11-02).
 
 ## 1.50.21 (Nov 4)
 - **Earned is the main idea; announced and given sit on top of it.** Earned is worked out from sign-offs and attendance (or recorded by hand); *announced* is only your reminder to tell the group at the opening; *given* is whether you physically handed over what was earned. **Statistics** (*Most awards earned*, *most awards earned in <group>*, *Awards earned per night attended*), the **Awana store points** awards count, and the report *Awards earned (one page per child)* now count and list what was **earned**, not what was announced (an award recorded by hand counts as earned; the ones everybody gets stay out; earlier years' do not count). The Awards tab: **To tell the group**, **To hand out** (everything earned and not given, announced or not), **End-of-year awards** (Given tick, no separate "presented"), **Told to the group** (history). Awards status: *Earned*, *Told to the group*, *Given*, status *Given* or *Earned, not given*. The word "awarded" appears nowhere. The slides keep Awana's title "Awards Earned".
