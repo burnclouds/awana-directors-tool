@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-pc-roster.js'] = '1.0.1';
+(this.AwanaVersions = this.AwanaVersions || {})['app-pc-roster.js'] = '1.0.2';
 // N71 roster review: read one Planning Center signup, show what it would change, let the leader confirm which
 // attendee is which person on this roster (stored on the person, undoable), and Apply the matched proposals as
 // pending Planning Center changes. Needs App.pcClient (set by app-pc-connect.js) and the file's organization (App.pcOrg, from Options).
@@ -34,9 +34,6 @@
   // Each write is one undoable change to the data file.
   const commit = fn => App.commitScope(() => { fn(); App.changed(); });
 
-  function fieldText(value) {
-    return value && value.status === 'value' ? value.value : value && value.status === 'blank' ? '(blank)' : '(not shared)';
-  }
   function personName(id) {
     const person = App.master && App.master.people.find(p => p[Model.X.ID] === id);
     return person ? Model.fullName(person) : 'Unknown person';

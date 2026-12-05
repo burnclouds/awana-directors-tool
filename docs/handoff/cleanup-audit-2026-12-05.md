@@ -108,3 +108,11 @@ Codex usage, 2026-12-05 11:55 EST: weekly reading and reset unavailable.
 - Passed strict `release-consistency.test.js` for live and playtest (3 checks each), `info` (6), and `options` (8). Both strict checks compare version markers, so they passed with the wording retained and version strings unchanged. Browser tests, the repository full suite, and deployment builds were skipped.
 - The updated help is ready for review and an authorized playtest build. The live builder separately checks file content and version changes. No save defaults were changed. Step 8, `no-args` wrapper verification, the heartbeat fix, and prior owner decisions and review remain open.
 Codex usage, 2026-12-05 11:55 EST: weekly reading and reset unavailable.
+
+## Checkpoint 2026-12-05 (open items)
+
+- Step 8 done: removed the unused `fieldText` helper from `dev/app/app-pc-roster.js` and bumped it to 1.0.2 (playtest-only script). Playtest candidate build 4 (`1.51.29-playtest.4`). `git grep fieldText -- dev/app` is empty. Tests: pc-roster (1 ok, 1 skipped for the Playwright browser check), versions 5/5, release-consistency 3/3 for both channels.
+- Heartbeat done: `dev/tools/run-tests.sh` now polls every 2 s and prints a heartbeat every 30 s, so a sweep no longer waits a full 30 s after the last test. Verified with `run-tests-sweep-record` (8 s, passing).
+- Private version history artifact republished from `deploy/app/version-history.html` for live 1.51.28e.
+- Still open, owner decisions only: the live-version format, which branches may build a release, whether private history stays published after each deploy, and retiring finished plans.
+- Not yet pushed at the time of this checkpoint.

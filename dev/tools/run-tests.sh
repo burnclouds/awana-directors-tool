@@ -59,11 +59,15 @@ if [ -n "$parallel_files" ]; then
   # Worker pool: JOBS tests at a time, a new one starts as soon as one finishes (no waiting for a whole batch).
   printf '%s\n' $parallel_files | xargs -P "$JOBS" -I{} sh "$here/run-one-test.sh" "$app" "$out" "$nodeonly" "$have_pw" {} &
   pool=$!
+  last_hb=$(date +%s)
   while kill -0 "$pool" 2>/dev/null; do
-    sleep 30
+    # Poll every 2 s so the sweep ends promptly; print a heartbeat only every 30 s.
+    sleep 2
     kill -0 "$pool" 2>/dev/null || break
-    done_n=$(ls "$out"/*.res 2>/dev/null | wc -l)
-    now=$(date +%s); running=""
+    now=$(date +%s)
+    [ $(( now - last_hb )) -ge 30 ] || continue
+    last_hb=$now
+    done_n=$(ls "$out"/*.res 2>/dev/null | wc -l); running=""
     for r in "$out"/*.run; do
       [ -f "$r" ] || continue
       name=$(basename "$r" .run); age=$(( now - $(cat "$r") ))
