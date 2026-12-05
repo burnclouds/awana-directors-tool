@@ -2,7 +2,7 @@
 
 What changed in each app version (the `app-version` in `dev/app/index.html`, shown in the title bar and on the Debug tab). Dates are 2026. Versions before 1.50 are taken from the commit messages, which skip some numbers; the work on 1.46 to 1.49 was committed only as part of 1.47 and 1.50.1, so those entries are reconstructed. Versioning for now: stay in the **1.51.x** series (it was 1.50.x before 1.51.00) and bump only the third number; the minor number waits until leaders are told about releases. **1.50.2 was never shipped** (reserved by the Color teams plan, which will renumber).
 
-**Published:** the newest entry marked "live" is the one on GitHub Pages. 1.51.28a is the current release (live 2026-12-04). Older entries are kept as a record.
+**Published:** the newest entry marked "live" is the one on GitHub Pages. 1.51.28c is the current release (live 2026-12-04). The next playtest candidate is 1.51.29-playtest.1, built from `main`. Older entries are kept as a record.
 
 ## 1.51.28c (built 2026-12-04, letter update to 1.51.28b)
 - **Two-version deployment.** Live keeps its released version. Playtest is the next release candidate and is built as `<candidate>-playtest.<build>`, set in `dev/app/index.html` by `app-candidate` and `app-candidate-build`. Both sites now come from `main`. No app behaviour change; comments and documentation use the GitHub account name. The playtest site is now built as the candidate 1.51.29-playtest.1 from this source.

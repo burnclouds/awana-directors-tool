@@ -324,6 +324,7 @@ Regenerate from the repository root with `node dev/tools/generate-readme-invento
 - `test/person-uuid.test.js`
 - `test/person-volphone-browser.test.js`
 - `test/phone-attendance.test.js`
+- `test/phone-debug-empty-print-browser.test.js`
 - `test/pinned-person-bar-browser.test.js`
 - `test/planning-center.test.js`
 - `test/playtest-channel.test.js`
@@ -428,6 +429,7 @@ Regenerate from the repository root with `node dev/tools/generate-readme-invento
 - `test/todo-date-entry-browser.test.js`
 - `test/todo-emergency-note-browser.test.js`
 - `test/todo-emergency-note.test.js`
+- `test/todo-new-people-ignored-browser.test.js`
 - `test/todo-note-child-browser.test.js`
 - `test/todo-note-layout-browser.test.js`
 - `test/todo-note-reply-browser.test.js`

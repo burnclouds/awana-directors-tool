@@ -13,11 +13,11 @@ This is the only place open work is tracked. The two review files in `docs/revie
 
 ## State on 2026-12-04
 
-- **Branches:** `playtest` (`ece2fad`) and `main` (`231c06c`) carry the same source, version 1.51.27. The live output on main is built from that source.
+- **Branches:** one working branch. Local `public` is pushed as `main`; both the live and playtest builds come from it (`make-deploy.sh live` / `playtest`). The remote `playtest` branch was retired. Live is 1.51.28c; the playtest candidate is 1.51.29-playtest.1.
 - **Open:** N71 and N72 (Planning Center), both partly built and blocked; see Open work.
 - **Tests:** the full sweep has not been run for this state. Targeted checks ran for 1.51.27: the sign-off review with the Planning Center gate off, and the To do ignored-items scenarios.
-- **Names check:** passed on 2026-12-04 against the owner's real data file, before the 1.51.27 push.
-- **Hosted site:** the pushes are confirmed; what GitHub Pages serves was not checked.
+- **Names check:** recorded for `8ba2d7a` on 2026-12-04 against the owner's real data file. The pre-push hook refuses `public` → `main` unless the record matches the commit being pushed.
+- **Hosted site:** the Pages deploys for `8ba2d7a` and the N78 workflow change both succeeded (2026-12-04).
 
 ## Open work
 
@@ -31,7 +31,7 @@ See the [unified implementation and test plan](docs/superpowers/plans/2026-11-23
 
 - [ ] **N71. Integrate the Planning Center API for roster updates.** Fetch the data needed for the existing Planning Center update workflow directly in the app, so users can update without exporting a file. Keep Planning Center CSV import available as an option. Preserve the existing review and apply workflow. During planning, verify that the API exposes the fields needed by the current import and determine how each organization authorizes access. [Planning Center developer documentation](https://www.planningcenter.com/developers)
   <!-- publish: Direct Planning Center updates | Partly built; blocked on access. Fetch roster updates through the API and keep Planning Center CSV import as an option. Estimate after planning. -->
-  - Status (2026-11-30): built in dev and on the playtest branch: roster review (read a signup, link an attendee, show proposed changes), Apply as pending changes, stored links, organization ID on Options. Live reads were checked with a personal access token; the browser sign-in is not working yet.
+  - Status (2026-11-30, playtest build from `main` since 2026-12-04): built in dev and in the playtest build: roster review (read a signup, link an attendee, show proposed changes), Apply as pending changes, stored links, organization ID on Options. Live reads were checked with a personal access token; the browser sign-in is not working yet.
   - Blocker 1: the browser cannot call the Planning Center API (no CORS permission for our site). The sign-in and every browser call fail with "Failed to fetch." Options: a small proxy on the home server (also holds any client secret), or scripts that write a file the app reads. Decide before more browser work.
   - Blocker 2: no OAuth application yet. It needs an Organization Administrator to create it in the Planning Center developer area; the file's ID is a personal access token app ID, and Planning Center returns 401 for it at sign-in. Redirect addresses to register: the live and playtest app pages (no index.html).
   - Local test path: a personal access token can be pasted on localhost only (dev), not deployed. Use read-only calls. The real club signup is in the report, not in this file.
