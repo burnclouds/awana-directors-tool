@@ -37,38 +37,44 @@ const { open } = require('./lib/app-page');
   const seasonBody = () => page.evaluate(() => { const s = JSON.parse(Season.toJson(App.season)); delete s.history; return JSON.stringify(s); });
   const seasonBefore = await seasonBody();
 
-  await review.locator('[name=pcSignup]').fill('12');
-  await review.getByRole('button', { name: 'Read signup' }).click();
-  await review.getByText('Pat Test').waitFor();
-  assert.match(await review.locator('#pcRosterRows').textContent(), /Not linked/);
-  assert.match(await review.locator('#pcRosterRows').textContent(), /1 attendees: 0 linked, 1 not linked/);
+  await t.test('reading a signup shows the attendee as not linked', async () => {
+    await review.locator('[name=pcSignup]').fill('12');
+    await review.getByRole('button', { name: 'Read signup' }).click();
+    await review.getByText('Pat Test').waitFor();
+    assert.match(await review.locator('#pcRosterRows').textContent(), /Not linked/);
+    assert.match(await review.locator('#pcRosterRows').textContent(), /1 attendees: 0 linked, 1 not linked/);
+  });
 
-  // Linking stores the confirmed pair on the person and changes no field.
-  await review.locator('[data-pc-select="0"]').selectOption(child);
-  await review.locator('[data-pc-link="0"]').click();
-  assert.match(await review.locator('#pcRosterRows').textContent(), /Linked:/);
-  assert.equal(await page.evaluate(id => App.master.people.find(p => p[Model.X.ID] === id)['x_PcAttendee:900:12'], child), '1');
-  assert.equal(await page.evaluate(() => Model.pendingChanges(App.master).length), pendingBefore);
+  await t.test('linking stores the confirmed pair on the person and changes no field', async () => {
+    await review.locator('[data-pc-select="0"]').selectOption(child);
+    await review.locator('[data-pc-link="0"]').click();
+    assert.match(await review.locator('#pcRosterRows').textContent(), /Linked:/);
+    assert.equal(await page.evaluate(id => App.master.people.find(p => p[Model.X.ID] === id)['x_PcAttendee:900:12'], child), '1');
+    assert.equal(await page.evaluate(() => Model.pendingChanges(App.master).length), pendingBefore);
+  });
 
-  // Apply records the matched proposal (Patrick → Pat) as a pending Planning Center change.
-  await review.locator('[data-pc-apply]').click();
-  assert.match(await review.locator('#pcRosterStatus').textContent(), /Applied 1 pending/);
-  assert.match(await review.locator('#pcRosterRows').textContent(), /Apply 0 as pending changes/);
-  assert.equal(await page.evaluate(() => Model.pendingChanges(App.master).length), pendingBefore + 1);
-  await review.getByRole('button', { name: 'Close', exact: true }).click();
+  await t.test('apply records the matched proposal (Patrick → Pat) as a pending change, and Undo reverses Apply and then the link', async () => {
+    await review.locator('[data-pc-apply]').click();
+    assert.match(await review.locator('#pcRosterStatus').textContent(), /Applied 1 pending/);
+    assert.match(await review.locator('#pcRosterRows').textContent(), /Apply 0 as pending changes/);
+    assert.equal(await page.evaluate(() => Model.pendingChanges(App.master).length), pendingBefore + 1);
+    await review.getByRole('button', { name: 'Close', exact: true }).click();
 
-  // Undo reverses Apply, then the link (the Undo labels name each step).
-  await page.locator('#btnUndo').click();
-  assert.equal(await page.evaluate(() => Model.pendingChanges(App.master).length), pendingBefore);
-  await page.locator('#btnUndo').click();
-  assert.equal(await rosterState(), rosterBefore);
-  assert.equal(await seasonBody(), seasonBefore, 'season data after undo (history aside)');
+    // Undo reverses Apply, then the link (the Undo labels name each step).
+    await page.locator('#btnUndo').click();
+    assert.equal(await page.evaluate(() => Model.pendingChanges(App.master).length), pendingBefore);
+    await page.locator('#btnUndo').click();
+    assert.equal(await rosterState(), rosterBefore);
+    assert.equal(await seasonBody(), seasonBefore, 'season data after undo (history aside)');
+  });
 
-  // Without a connection the dialog says so and cannot read a signup.
-  await page.evaluate(() => { App.pcClient = null; });
-  await page.locator('[data-pc-roster]').click();
-  assert.equal(await review.getByRole('button', { name: 'Read signup' }).isDisabled(), true);
-  assert.match(await review.locator('#pcRosterStatus').textContent(), /Not connected/);
-  await review.getByRole('button', { name: 'Close', exact: true }).click();
+  await t.test('without a connection the dialog says so and cannot read a signup', async () => {
+    await page.evaluate(() => { App.pcClient = null; });
+    await page.locator('[data-pc-roster]').click();
+    assert.equal(await review.getByRole('button', { name: 'Read signup' }).isDisabled(), true);
+    assert.match(await review.locator('#pcRosterStatus').textContent(), /Not connected/);
+    await review.getByRole('button', { name: 'Close', exact: true }).click();
+  });
+
   await t.done();
 })().catch(e => { console.error(e); process.exit(1); });
