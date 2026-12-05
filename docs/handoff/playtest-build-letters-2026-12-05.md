@@ -1,5 +1,9 @@
 # Playtest build letters
 
+- Item: playtest version letters (owner decision: letter suffix, so 1.51.29d).
+- Branch and worktree: `public` / `database`, base `f47f51f`.
+- Earlier notes: none.
+
 ## 2026-12-05 checkpoint
 
 - The owner approved a single lowercase letter for each playtest build suffix. The working tree is on `public` at base `f47f51f`. The changes are uncommitted.

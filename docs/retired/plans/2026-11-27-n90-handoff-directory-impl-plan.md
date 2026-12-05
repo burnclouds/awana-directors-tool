@@ -1,6 +1,6 @@
 # N90 implementation plan — one handoff file per task
 
-Astra planning checkpoint for 1.51.22. Baseline is `playtest` at `889d31c`. Ranges refer to that commit unless marked as post-T1. [Master plan](2026-11-27-n90-handoff-directory-master-plan.md)
+Astra planning checkpoint for 1.51.22. Baseline is `playtest` at `889d31c`. Ranges refer to that commit unless marked as post-T1. [Master plan](../../superpowers/plans/2026-11-27-n90-handoff-directory-master-plan.md)
 
 The owner approved D1, D2 and D8. Keep `docs/handoff.md` as the index and preserve the builder interface. Freeze the current note word for word under `docs/retired/`, and seed files only for confirmed open tasks. Apply the wording in master plan §(f) verbatim. The steps below use the master plan’s checkpoint, closing, test and sequencing defaults (D3–D7). They remain proposed defaults where they extend beyond the approved wording. Confirm the open-task list and cutover window with the owner before migration.
 

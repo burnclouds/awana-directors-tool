@@ -7,10 +7,11 @@ Use one handoff file in `handoff/` per task. Name it `<ID>-<YYYY-MM-DD>.md` usin
 | Task | Branch and worktree | Stage | State |
 |---|---|---|---|
 | [Two-version deployment](handoff/two-version-deployment-2026-12-04.md) | `main` / `database` | Implemented | ready for review |
-| [Playtest build letters](handoff/playtest-build-letters-2026-12-05.md) | `public` / `database` | Implemented | orchestration build and verification pending |
+| [Playtest build letters](handoff/playtest-build-letters-2026-12-05.md) | `public` / `database` | Implemented | built and verified as 1.51.29d |
 | [N71 Planning Center roster updates](handoff/N71-2026-11-28.md) | `main` / `database` | Partly built | blocked on access decision and OAuth app |
 | [N72 Planning Center Check-Ins and sign-offs](handoff/N72-2026-11-28.md) | `main` / `database` | Partly built | blocked on N71 access and one end-to-end comparison |
 | [Cleanup audit fixes](handoff/cleanup-audit-2026-12-05.md) | `main` / `database` | Implemented | wrapper verification and review pending |
+| [Finished plan archive](handoff/plan-archive-2026-12-05.md) | `public` / `database` | Implemented | ready for review |
 
 ## Closed
 
