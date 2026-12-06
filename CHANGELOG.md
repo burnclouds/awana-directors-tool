@@ -2,7 +2,10 @@
 
 What changed in each app version (the `app-version` in `dev/app/index.html`, shown in the title bar and on the Debug tab). Dates are 2026. Versions before 1.50 are taken from the commit messages, which skip some numbers; the work on 1.46 to 1.49 was committed only as part of 1.47 and 1.50.1, so those entries are reconstructed. Versioning for now: stay in the **1.51.x** series (it was 1.50.x before 1.51.00) and bump only the third number; the minor number waits until leaders are told about releases. **1.50.2 was never shipped** (reserved by the Color teams plan, which will renumber).
 
-**Published:** the newest entry marked "live" is the one on GitHub Pages. 1.51.28e is the current release (live 2026-12-05). The next playtest build from `main` will be 1.51.29d. Older entries are kept as a record.
+**Published:** the newest entry marked "live" is the one on GitHub Pages. 1.51.28f is the current release (live 2026-12-05). The next playtest build from `main` will be 1.51.29e. Older entries are kept as a record.
+
+## 1.51.28f (built 2026-12-05, live 2026-12-05, letter update to 1.51.28e)
+- **Review fixes.** The manual, Quick start and auto-save help say One file is the default and dated files are backups. The update check orders lettered playtest builds correctly against old numbered ones. The playtest builder refuses a letter that goes backwards. Strict release checks now read the service worker stamp. The Drive save-style help matches the code. The version history page shows 1.51.28f. No save defaults changed.
 
 ## 1.51.28e (built 2026-12-05, live 2026-12-05, letter update to 1.51.28c)
 - **Cleanup audit.** The import/merge test no longer prints per-person data and defaults to the TEST fixture; the sweep record is written only for an unfiltered, fully passing run; the Pages workflow runs the strict release check for both channels before deploy. The README and Drive guidance describe the backup behaviour accurately. The in-app help says One file is the default, and dated downloads are described as backups. Handoff and backlog indexes are corrected, and the 1.50.24 and 1.50.25 notes are moved under their own versions. No change to app behaviour.

@@ -1,6 +1,7 @@
 // Settings kept in the data file for the Options tab: the team color order, this year's T&T book, game place points.
 // Usage: node test/options.test.js
 const assert = require('assert'), S = require('../season.js'), V = require('../validate.js'), Cat = require('../catalog.js');
+const fs = require('fs'), vm = require('vm'), Info = require('../info.js');
 let passed = 0, failed = 0;
 function test(name, fn) { try { fn(); passed++; console.log('  ok   ' + name); } catch (e) { failed++; console.log('  FAIL ' + name + '\n       ' + String(e.message).split('\n')[0]); } }
 const night = (Date, Quarter) => ({ Date, Type: 'Club night', Quarter, 'No Club': '' });
@@ -68,5 +69,23 @@ test('Validate: a bad color order or place points are errors, a T&T book that is
   assert(/book for this year for T&T/.test(text(check(c => { c.yearBook['T&T'] = 'HG'; }))), 'a Sparks book is not a T&T book');
   assert(/Sparks books setting/.test(text(check(c => { c.sparksBooks = 'weekly'; }))));
   assert(!/book for this year/.test(text(check(c => { c.yearBook['T&T'] = 'AoG'; c.yearBook.Cubbies = 'HC'; }))));
+});
+test('Drive Options describes the next save based on the selected style and the open file', () => {
+  const panel = { addEventListener() {} };
+  const drive = { save: true, inPlace: true, style: 'inplace' };
+  const App = { driveInfo: () => drive, esc: String, tabs: {}, onRefresh: [] };
+  vm.runInNewContext(fs.readFileSync(require.resolve('../app-options.js'), 'utf8'), {
+    window: { App }, document: { getElementById: () => panel }, Info,
+  });
+  App.tabs.options();
+  assert.match(panel.innerHTML, /The next Drive save updates the open file/);
+  drive.style = 'dated';
+  App.tabs.options();
+  assert.match(panel.innerHTML, /The next Drive save creates a separate dated file/);
+  assert.doesNotMatch(panel.innerHTML, /The next Drive save updates the open file/);
+  drive.style = 'inplace';
+  drive.inPlace = false;
+  App.tabs.options();
+  assert.match(panel.innerHTML, /The next Drive save creates a file the app can keep up to date/);
 });
 console.log(passed + ' passed, ' + failed + ' failed'); process.exit(failed ? 1 : 0);

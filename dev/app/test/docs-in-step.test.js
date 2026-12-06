@@ -112,6 +112,21 @@ test('the README says settings are in the data file, not the browser', () => {
   // The only browser write allowed is the remembered Drive file (N41): a per-browser convenience, never a setting. Any other write fails.
   const writes = appJs.filter(f => (fs.readFileSync(path.join(appDir, f), 'utf8').match(/localStorage\.setItem\([^,]*/g) || []).some(c => !/LAST_KEY|awana-drive-last/.test(c))); assert.deepStrictEqual(writes, [], 'code writes localStorage: ' + writes.join(', '));
 });
+test('the release instructions require a live letter and carry over the playtest build letter', () => {
+  const instructions = readme.slice(readme.indexOf('## Changing and deploying'));
+  assert.match(instructions, /app-version` is the live release \(N\.N\.Nx, with a required letter/);
+  assert.match(instructions, /append its `app-candidate-build` letter to `app-candidate` and set `app-version` to that full version/);
+});
+test('the retired plan index lists each archived plan and uses the changelog build date for 1.51.20', () => {
+  const index = read('docs/retired/plans/README.md');
+  const links = [...index.matchAll(/\]\(([^)]+\.md)\)/g)].map(match => match[1]).sort();
+  const plans = fs.readdirSync(path.join(root, 'docs/retired/plans'), { recursive: true })
+    .filter(file => file.endsWith('.md') && file !== 'README.md').sort();
+  assert.deepStrictEqual(links, plans);
+  const build = /^## 1\.51\.20 \(built (\d{4}-\d{2}-\d{2})/m.exec(read('CHANGELOG.md'))[1];
+  const row = index.split('\n').find(line => line.includes('release-1-51-20-prep.md'));
+  assert(row.includes(build + ' (built)'), 'use the release build date from CHANGELOG.md');
+});
 test('README and BACKLOG headers carry no release number', () => {
   const head = readme.split('\n').slice(0, 5).join('\n'); assert(!/\bapp \d+\.\d+/.test(head), 'README header has a release number'); assert(!/\bapp \d+\.\d+/.test(backlog.split('\n')[0]), 'BACKLOG line 1 has a release number');
 });

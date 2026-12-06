@@ -5,7 +5,7 @@
 #   --changed     the node tests (no browser) plus the browser tests that name a file changed since the last commit
 #   name-filter   only files whose name contains this text
 #   JOBS=n        tests at once (default 4). Each test starts its own browser, so raise it only if the machine has the room.
-#   PROGRESS=path where the start and end of each test are written (default: a file in the run's temporary folder, printed first).
+#   PROGRESS=path where test starts, ends and heartbeats are written (default: a file in the run's temporary folder, printed first).
 #   While it runs: a line per test that starts and finishes, and a heartbeat every 30 s listing what is still running (a test over 120 s is marked slow).
 # Browser tests need Playwright: set NODE_PATH to a node_modules that holds it. When it does not resolve they are
 # reported "SKIP (no playwright)". Tests that need real files print "SKIP: needs real files" and count as a skip.
@@ -26,6 +26,13 @@ export PROGRESS="${PROGRESS:-$out/progress.log}"
 : > "$PROGRESS"
 echo "progress: $PROGRESS (tail -f it from another window to follow the run)"
 t_start=$(date +%s)
+heartbeat() {
+  hb_done=$(ls "$out"/*.res 2>/dev/null | wc -l)
+  hb_elapsed=$(( $1 - t_start ))
+  printf '[%s] heartbeat: %s/%s done, %sm%ss elapsed; running:%s\n' \
+    "$(date +%H:%M:%S)" "$hb_done" "$total" "$(( hb_elapsed / 60 ))" "$(( hb_elapsed % 60 ))" "$2" |
+    tee -a "$PROGRESS"
+}
 
 files=$(cd "$app/test" && ls *.test.js | grep -F -- "$filter")
 if [ "$changed" = 1 ]; then
@@ -67,17 +74,19 @@ if [ -n "$parallel_files" ]; then
     now=$(date +%s)
     [ $(( now - last_hb )) -ge 30 ] || continue
     last_hb=$now
-    done_n=$(ls "$out"/*.res 2>/dev/null | wc -l); running=""
+    running=""
     for r in "$out"/*.run; do
-      [ -f "$r" ] || continue
-      name=$(basename "$r" .run); age=$(( now - $(cat "$r") ))
+      started=$(cat "$r" 2>/dev/null) || continue
+      [ -n "$started" ] || continue
+      name=$(basename "$r" .run); age=$(( now - started ))
       if [ "$age" -gt 120 ]; then running="$running $name(slow ${age}s)"; else running="$running $name(${age}s)"; fi
     done
-    echo "[$(date +%H:%M:%S)] heartbeat: $done_n/$total done, $(( (now - t_start) / 60 ))m$(( (now - t_start) % 60 ))s elapsed; running:${running:- none}"
+    heartbeat "$now" "${running:- none}"
   done
   wait "$pool" 2>/dev/null
 fi
 for sf in $serial_files; do
+  heartbeat "$(date +%s)" " $sf(0s)"
   sh "$here/run-one-test.sh" "$app" "$out" "$nodeonly" "$have_pw" "$sf"
 done
 

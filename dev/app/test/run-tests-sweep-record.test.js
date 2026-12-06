@@ -72,3 +72,57 @@ test('sweep records require a complete passing run in a clean repository', async
     assert.equal(run('git', 'status', '--porcelain'), '');
   });
 });
+
+test('parallel and serial heartbeats are mirrored to the progress log', t => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'awana-heartbeat-'));
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const write = (file, contents, mode) => fs.writeFileSync(path.join(temp, file), contents, { mode });
+  for (const dir of ['dev/tools', 'dev/app/test', 'bin']) fs.mkdirSync(path.join(temp, dir), { recursive: true });
+  fs.copyFileSync(path.join(root, 'dev/tools/run-tests.sh'), path.join(temp, 'dev/tools/run-tests.sh'));
+  const serial = ['make-deploy-channel-2.test.js', 'make-deploy-channel-3.test.js'];
+  for (const file of ['heartbeat.test.js', ...serial]) write('dev/app/test/' + file, '');
+
+  // Advance the runner's clock without a 30-second delay. A stand-in worker keeps
+  // the parallel test running until it sees a heartbeat and records serial starts.
+  write('clock', '0\n');
+  write('bin/date', '#!/bin/sh\ncase "$1" in +%s) cat clock ;; *) echo 00:00:00 ;; esac\n', 0o755);
+  write('bin/sleep', [
+    '#!/bin/sh',
+    '[ "$1" = 2 ] || exit 1',
+    'now=$(cat clock)',
+    '[ "$now" -lt 30 ] || exec /bin/sleep 0.02',
+    'printf "%s\\n" "$(( now + 2 ))" > clock.next',
+    'mv clock.next clock',
+    '/bin/sleep 0.02',
+  ].join('\n') + '\n', 0o755);
+  write('dev/tools/run-one-test.sh', [
+    'echo "start $5" >> "$PROGRESS"',
+    'if [ "$5" = heartbeat.test.js ]; then',
+    '  echo 0 > "$2/$5.run"',
+    '  timeout 4 sh -c \'while ! grep -q heartbeat: "$PROGRESS"; do /bin/sleep 0.02; done\' || exit 1',
+    '  rm "$2/$5.run"',
+    'fi',
+    'echo "ok|" > "$2/$5.res"',
+  ].join('\n') + '\n');
+
+  const progress = path.join(temp, 'progress.log');
+  const stdout = path.join(temp, 'stdout.log');
+  const output = fs.openSync(stdout, 'w');
+  try {
+    const result = spawnSync('sh', ['dev/tools/run-tests.sh', '.test.js'], {
+      cwd: temp, env: { ...process.env, PATH: path.join(temp, 'bin') + ':' + process.env.PATH, PROGRESS: progress },
+      stdio: ['ignore', output, output], timeout: 10000,
+    });
+    assert.ifError(result.error);
+    assert.equal(result.status, 0);
+  } finally { fs.closeSync(output); }
+  const progressLines = fs.readFileSync(progress, 'utf8').trim().split('\n');
+  const heartbeats = progressLines.filter(line => line.includes('heartbeat:'));
+  assert.deepEqual(heartbeats, fs.readFileSync(stdout, 'utf8').split('\n').filter(line => line.includes('heartbeat:')));
+  assert.equal(heartbeats.length, 3);
+  assert.match(heartbeats[0], /0\/3 done, 0m30s elapsed; running: heartbeat\.test\.js\(30s\)/);
+  serial.forEach((file, i) => {
+    assert(heartbeats[i + 1].endsWith('running: ' + file + '(0s)'));
+    assert.equal(progressLines[progressLines.indexOf(heartbeats[i + 1]) + 1], 'start ' + file);
+  });
+});

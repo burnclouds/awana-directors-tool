@@ -8,12 +8,12 @@ Use one handoff file in `handoff/` per task. Name it `<ID>-<YYYY-MM-DD>.md` usin
 |---|---|---|---|
 | [N71 Planning Center roster updates](handoff/N71-2026-11-28.md) | `main` / `database` | Partly built | blocked on access decision and OAuth app |
 | [N72 Planning Center Check-Ins and sign-offs](handoff/N72-2026-11-28.md) | `main` / `database` | Partly built | blocked on N71 access and one end-to-end comparison |
+| [Cleanup audit fixes](handoff/cleanup-audit-2026-12-05.md) | `public` / `database` | Review fixes | fixes from review pending build |
 
 ## Closed
 
 - [Two-version deployment](handoff/two-version-deployment-2026-12-04.md) closed 2026-12-05 by the owner. Live and playtest build from the same source; live 1.51.28e, playtest 1.51.29d.
 - [Playtest build letters](handoff/playtest-build-letters-2026-12-05.md) closed 2026-12-05 by the owner. Playtest versions take a letter suffix (1.51.29d); built and verified.
-- [Cleanup audit fixes](handoff/cleanup-audit-2026-12-05.md) closed 2026-12-05 by the owner. Steps 1–8 done; released in live 1.51.28e and playtest 1.51.29d. Shipped on `main`.
 - [Finished plan archive](handoff/plan-archive-2026-12-05.md) closed 2026-12-05 by the owner. 16 finished, unreferenced plans moved to `retired/plans/`.
 - [N78 Pages permissions and deploy record](handoff/N78-2026-12-04.md) closed 2026-12-04 in 1.51.28a. Permissions scoped per job; the deploy record comes from the attempt that succeeded and is written after upload. Workflow test: 10 passed.
 - [N81 Named demo fixtures](handoff/N81-2026-12-04.md) closed 2026-12-04 in 1.51.28a. One manifest and one selector decide which TEST fixtures go in the demo deployment. make-deploy test: 20 passed.

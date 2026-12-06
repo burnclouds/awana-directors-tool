@@ -15,6 +15,12 @@ const lines = md.split('\n'), headings = lines.filter(l => /^## /.test(l)), bull
 const plain = s => s.replace(/^\s*- /, '').replace(/\*\*/g, '').replace(/`/g, '').replace(/(^|[^\w*])\*([^\s*][^*]*?[^\s*]|[^\s*])\*/g, '$1$2').replace(/\s+/g, ' ').trim();
 
 test('the generator runs and writes a page', () => { assert.strictEqual(r.status, 0, r.stderr); assert(html.length > 20000, 'page is ' + html.length + ' bytes'); });
+test('the checked-in public history matches the changelog, including the current live release', () => {
+  const history = fs.readFileSync(path.join(root, 'version-history.html'), 'utf8');
+  const live = headings.find(heading => /\blive \d{4}-\d{2}-\d{2}/.test(heading)).split(' ')[1];
+  assert(history.includes('<details class="ver" id="v-' + live + '"'), 'missing the current live release');
+  assert(history === html, 'regenerate version-history.html from CHANGELOG.md');
+});
 
 // ---- structure ----
 test('tags are balanced and lists nest properly: a ul holds only li, an li may hold a ul, depth at most 2', () => {

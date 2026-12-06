@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-options.js'] = '1.23.5';
+(this.AwanaVersions = this.AwanaVersions || {})['app-options.js'] = '1.23.7';
 // Options tab: the list of books, the club settings in one place (including the team color order, this year's T&T book, game points, the store settings and the Drive folders), and the data checks. Changes to the books are held as a draft like the other record-editing tabs (Apply changes / Discard).
 // The club settings here are the same settings as on the Reports and Calendar tabs (this tab changes those controls), so nothing is stored twice.
 (function () {
@@ -131,8 +131,10 @@
       '<h4>Save style' + Info.html('drive.style') + '</h4><div role="radiogroup" aria-label="How data files are saved to Drive">' +
       '<label class="sparkmode"><input type="radio" name="optDriveStyle" value="dated"' + (i.style === 'dated' ? ' checked' : '') + '> <b>Dated files</b>. Every save creates a complete file and keeps older files as backups.</label>' +
       '<label class="sparkmode"><input type="radio" name="optDriveStyle" value="inplace"' + (i.style === 'inplace' ? ' checked' : '') + '> <b>One file, updated in place</b> (default). Drive keeps earlier versions. If someone else saved since you opened the file, the app merges their changes with yours.</label></div>' +
-      '<p class="status">The save style is kept in the data file. ' + (i.inPlace ? 'The open data file would be updated in place on the next save.' : i.style === 'inplace' ? 'The open data file is not a Drive file this app can update, so the next save makes a new file (and that file is then kept up to date).' : '') + '</p>' +
-      '<div class="pgrid"><label class="pf"><span>File name for "one file" saves (empty = keep the name it has on Drive)</span><input type="text" id="optKeepName" value="' + esc(i.keepName || '') + '" placeholder="keep the current name"></label></div>' +
+      '<p class="status">The save style is kept in the data file. ' + (i.style === 'dated'
+        ? 'The next Drive save creates a separate dated file.'
+        : i.inPlace ? 'The next Drive save updates the open file.' : 'The next Drive save creates a file the app can keep up to date.') + '</p>' +
+      '<div class="pgrid"><label class="pf"><span>Name for in-place updates (leave blank to keep the Drive file&rsquo;s name)</span><input type="text" id="optKeepName" value="' + esc(i.keepName || '') + '" placeholder="keep the current name"></label></div>' +
       '<div class="pgrid"><label class="pf"><span>Keep a version forever every (days; 0 = never)' + Info.html('drive.pin') + '</span><input type="text" inputmode="numeric" id="optPinDays" value="' + esc(pin) + '"' + (season ? '' : ' disabled') + '></label></div>' +
       '<p class="status">' + (season ? 'The folders and the keep-a-version interval are saved in the data file, so everyone who opens it gets them. Each person confirms a shared folder once, the first time Google asks.' : 'Open a data file to share the folders through it.') + '</p>' +
       '<p>' + (i.connected ? '<span class="ok">Signed in to Google.</span> <button type="button" id="optSignOut">Sign out</button>' : '<span class="status">Not signed in: you will be asked the first time you save or import with Google Drive.</span>') + '</p></section>';

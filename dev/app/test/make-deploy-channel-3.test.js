@@ -70,10 +70,19 @@ test('playtest changes require a new version compared with the committed playtes
   // A matching local deploy cannot hide the changed source from the committed baseline.
   write(tmp, deployed, updated);
   checkRefusals(tmp, /STOP: source files changed but playtest app-version is unchanged/, [['playtest']]);
-  const index = 'dev/app/index.html';
-  write(tmp, index, read(tmp, index).replace(/(name="app-candidate-build" content=")([a-z])"/,
-    (_, prefix, build) => prefix + (build === 'a' ? 'b' : 'a') + '"'));
+  // Pin the committed letter for this case so future changes to the source release can still use this fixture.
+  const index = 'dev/app/index.html', committed = 'deploy/playtest/app/index.html';
+  const withLetter = (html, meta, letter) => html.replace(
+    new RegExp('(name="' + meta + '" content="[^"]*)[a-z]"'), (_, prefix) => prefix + letter + '"');
+  write(tmp, committed, withLetter(read(tmp, committed), 'app-version', 'd'));
+  git(tmp, 'add', '-f', committed);
+  git(tmp, '-c', 'user.email=test@example.invalid', '-c', 'user.name=TEST', 'commit', '-qm', 'TEST letter d baseline');
+
+  write(tmp, index, withLetter(read(tmp, index), 'app-candidate-build', 'a'));
+  checkRefusals(tmp, /STOP: playtest app-version moves backward/, [['playtest']]);
+  write(tmp, index, withLetter(read(tmp, index), 'app-candidate-build', 'e'));
   succeeded(run(tmp, 'playtest'));
+  assert.match(read(tmp, committed), /name="app-version" content="\d+\.\d+\.\d+e"/);
   assert.strictEqual(read(tmp, deployed), updated);
 });
 

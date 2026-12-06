@@ -1,5 +1,5 @@
 // The release records agree (CR-07): the top CHANGELOG entry names the live version or the current playtest candidate. The selected deploy/ must match its source version
-// (page, service worker stamp, and every script's version line). While the top entry says "unreleased" the deploy checks are skipped, so the suite stays green between builds.
+// (page and every script's version line, plus the playtest service worker stamp). While the top entry says "unreleased" the deploy checks are skipped unless strict mode is enabled.
 // Usage: node test/release-consistency.test.js
 const assert = require('assert'), fs = require('fs'), path = require('path');
 let passed = 0, failed = 0;
@@ -30,13 +30,22 @@ test('the Published line does not call the top version committed or live before 
   const pub = (/\*\*Published:\*\*[^\n]*/.exec(log) || [''])[0];
   assert(!new RegExp(topVer.replace(/\./g, '\\.') + '[^.\\n]{0,40}(committed|live on)', 'i').test(pub) || /unreleased/.test(topNote) === false, 'Published line: ' + pub.slice(0, 160));
 });
-test('when the top entry says it is built in deploy/, deploy/ is that version, with the same script versions as dev', () => {
+test('when the top entry says it is built in deploy/, the page, scripts and playtest worker agree with dev', () => {
   // N9 point 1: AWANA_STRICT_DEPLOY (set in pages.yml) makes the check real whatever the CHANGELOG says: dev and deploy/ must match.
   if (!process.env.AWANA_STRICT_DEPLOY && (/unreleased/.test(topNote) ||
     (!/built/.test(topNote) && !(channel === 'playtest' && topVer === playtestVer)))) return 'skip';
   assert(fs.existsSync(path.join(dep, 'index.html')), 'deploy/app/index.html is missing');
-  const pageVer = meta(read(path.join(dep, 'index.html')), 'app-version') || '';
+  const page = read(path.join(dep, 'index.html'));
+  const pageVer = meta(page, 'app-version') || '';
   assert.strictEqual(pageVer, expectedPage, channel + ' deploy page version is ' + pageVer + ', expected ' + expectedPage);
+  if (channel === 'playtest') {
+    const buildDate = meta(sourcePage, 'app-build') || '';
+    assert.match(buildDate, /^\d{4}-\d{2}-\d{2}$/, 'source app-build');
+    assert.strictEqual(meta(page, 'app-build'), buildDate, 'playtest deploy build date');
+    const workerRelease = dir => (/^const RELEASE = '([^']+)';$/m.exec(read(path.join(dir, 'sw.js'))) || [])[1];
+    assert.strictEqual(workerRelease(dev), '__RELEASE__', 'source sw.js release placeholder');
+    assert.strictEqual(workerRelease(dep), expectedPage + '+' + buildDate, 'playtest sw.js release ID');
+  }
   const bad = [];
   // Playtest-only scripts (N71): make-deploy.sh leaves them out of the live build on purpose, so a live check does not expect them in deploy/.
   const LIVE_LEFT_OUT = channel === 'playtest' ? [] : ['app-pc-connect.js', 'app-pc-roster.js'];

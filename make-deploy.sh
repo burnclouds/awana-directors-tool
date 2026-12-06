@@ -663,9 +663,18 @@ case "$mode:$channel" in
 esac
 sed -e "s|awana-shell-|$cache_prefix|g" -e "s|__RELEASE__|$rel|" -e "s|__SHELL__|$json|" dev/app/sw.js > "$cand_target/app/sw.js"
 # Compare with the committed playtest output so a local rebuild cannot move the version baseline.
+committed_version=
 if [ "$channel" = playtest ] && [ "$plain_copy" = no ] && [ "$mode" != scratch ] &&
-  git show HEAD:deploy/playtest/app/index.html > "$build/committed-index.html" 2>/dev/null &&
-  [ "$(ver "$build/committed-index.html")" = "$app_version" ]; then
+  git show HEAD:deploy/playtest/app/index.html > "$build/committed-index.html" 2>/dev/null; then
+  committed_version=$(ver "$build/committed-index.html")
+  case "$committed_version" in
+    "$candidate_version"[a-z])
+      if LC_ALL=C expr "$candidate_build" '<' "${committed_version#"$candidate_version"}" >/dev/null; then
+        refuse "playtest app-version moves backward ($committed_version to $app_version). Advance the app-candidate-build letter in dev/app/index.html"
+      fi ;;
+  esac
+fi
+if [ "$channel" = playtest ] && [ "$committed_version" = "$app_version" ]; then
   playtest_base=$(git log -1 --format=%H HEAD -- deploy/playtest/app/index.html)
   if ! git diff --quiet "$playtest_base" -- dev/app ':(exclude)dev/app/test'; then
     refuse "source files changed but playtest app-version is unchanged ($app_version). Advance the app-candidate-build letter in dev/app/index.html"

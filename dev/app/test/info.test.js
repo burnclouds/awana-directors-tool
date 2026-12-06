@@ -21,6 +21,20 @@ test('the manual\'s "Which option when" section is exactly the notes in info.js 
   const a = html.indexOf('<!-- guide:start -->') + '<!-- guide:start -->'.length, b = html.indexOf('<!-- guide:end -->');
   assert(a > 30 && b > a, 'markers'); assert.strictEqual(html.slice(a, b), Info.guideHtml());
 });
+test('Quick start, the file manual and auto-save describe One file as the local default and dated files as backups', () => {
+  const quick = html.slice(html.indexOf('id="m-quick"'), html.indexOf('id="m-files"'));
+  const files = html.slice(html.indexOf('id="m-f-0"'), html.indexOf('id="m-f-1"'));
+  for (const help of [quick, files, Info.get('options.autosave').html]) {
+    assert.match(Info.plain(help), /(?:default is One file|One file (?:is the default|\(the default\)))/);
+    assert.match(Info.plain(help), /A new dated file/);
+    assert.match(Info.plain(help), /separate backups?/);
+  }
+});
+test('Drive save help covers separate dated backups and keeping the name of an eligible TEST file', () => {
+  const help = Info.plain(Info.get('drive.style').html);
+  assert.match(help, /With Dated files\s*, each save creates a separate dated file and leaves the open Drive file as it was/);
+  assert.match(help, /including a file named with TEST in a test session\. It keeps the name it has on Drive/);
+});
 test('the contents lists every tab, every area of the notes and the sections inside the files section, and each link has its target', () => {
   const ids = new Set([...html.matchAll(/ id="([^"]+)"/g)].map(m => m[1])), toc = html.slice(html.indexOf('<nav class="toc"'), html.indexOf('</nav>', html.indexOf('<nav class="toc"')));
   ['todo', 'attend', 'games', 'awards', 'progress', 'roster', 'person', 'uniforms', 'calendar', 'stats', 'store', 'reports', 'history', 'options', 'help', 'validate', 'debug'].forEach(t => assert(toc.includes('href="#m-t-' + t + '"') && ids.has('m-t-' + t), 'tab ' + t));

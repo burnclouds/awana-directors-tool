@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-update.js'] = '1.7.0';
+(this.AwanaVersions = this.AwanaVersions || {})['app-update.js'] = '1.7.2';
 // App updates and auto-save.
 //  Updates: every few minutes (10 by default) the page asks the site for its index.html and compares the version in it with the one running. A newer one shows a bar with Update now / Later; nothing happens until you choose.
 //  Update now: anything held on a tab is settled, an unsaved data file is SAVED FIRST (the Save button's way: this computer or Drive), the open session is put in this tab's sessionStorage, the page reloads, and the new version
@@ -9,8 +9,17 @@
   const App = window.App, $ = id => document.getElementById(id), esc = App.esc, doc = document;
   const meta = (d, n) => { const m = d.querySelector('meta[name="' + n + '"]'); return m ? m.content : ''; };
   const RUN = { version: meta(doc, 'app-version'), build: meta(doc, 'app-build') };
-  // True only when version a is newer than b (1.50.45 > 1.50.44; 1.50.45b after 1.50.45). An older copy of the site (a stale cache) is not an update.
-  const newerVersion = (a, b) => { const na = String(a || '').match(/\d+/g) || [], nb = String(b || '').match(/\d+/g) || []; for (let i = 0; i < Math.max(na.length, nb.length); i++) { const x = +(na[i] || 0), y = +(nb[i] || 0); if (x !== y) return x > y; } return String(a || '').localeCompare(String(b || '')) > 0; };
+  const versionParts = /^(\d+)\.(\d+)\.(\d+)(?:([a-z])|-playtest\.(\d+))?$/i;
+  function newerVersion(a, b) {
+    const next = versionParts.exec(a), current = versionParts.exec(b);
+    if (!next || !current) return !!next;
+    for (let i = 1; i <= 3; i++) {
+      if (+next[i] !== +current[i]) return +next[i] > +current[i];
+    }
+    // Letter builds replaced numbered playtest builds of the same candidate.
+    if (next[4] || current[4]) return (next[4] || '').toLowerCase() > (current[4] || '').toLowerCase();
+    return +(next[5] ?? -1) > +(current[5] ?? -1);
+  }
   const HANDOFF = /* PLAYTEST: 'playtest:' + */ 'awana-handoff';
   const DEF_U = { on: true, minutes: 10 }, DEF_A = { on: false, minutes: 5 };
   const LAUNCH_CHECK_MS = 1500;      // after the page's load event: past the session restore (which runs at load + 0 ms) and the first paint

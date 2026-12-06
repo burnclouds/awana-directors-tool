@@ -101,7 +101,7 @@ const kids = p => p.evaluate(() => Object.keys(App.season.roster.people).slice(0
     const d = fresh(), { p, seen, ctx } = await prep(d); const k = await kids(p); await mark(p, '2026-10-28', k[0], 'h'); await save(p); await settle(p);
     assert(!d.calls.some(c => /^POST/.test(c)), d.calls.join('\n')); assert.strictEqual(d.calls.filter(c => /^PUT .*upload/.test(c)).length, 1); assert.deepStrictEqual(seen.errors, []); await ctx.close();
   });
-  await test('in place, nobody else: the opened file is updated (one PUT, no new file), keeps its name, and the first save pins a version', async () => {
+  await test('in place, nobody else: the opened TEST file keeps its name and gets a pinned revision', async () => {
     const d = fresh(), { p, seen, ctx } = await prep(d); await inplace(p); const k = await kids(p); await mark(p, '2026-10-28', k[0], 'h'); await save(p); await settle(p);
     assert(!d.calls.some(c => /^POST/.test(c)), d.calls.join('\n')); assert.strictEqual(d.calls.filter(c => /^PUT .*upload/.test(c)).length, 1);
     assert.strictEqual(d.files.F1.revs.length, 2, 'the old content is still there as a revision'); assert.strictEqual(d.files.F1.revs[0].text, ORIG);
@@ -109,6 +109,25 @@ const kids = p => p.evaluate(() => Object.keys(App.season.roster.people).slice(0
     assert(JSON.parse(d.text('F1')).attendance['2026-10-28'][k[0]].h === 1, 'the new content is the file');
     assert(d.files.F1.revs.at(-1).keepForever, 'a version was pinned'); await mark(p, '2026-10-28', k[1], 'h'); await save(p); await p.waitForTimeout(400);
     assert.strictEqual(d.files.F1.revs.length, 3); assert(!d.files.F1.revs.at(-1).keepForever, 'not pinned again within the interval'); assert.deepStrictEqual(seen.errors, []); await ctx.close();
+  });
+  await test('choosing Dated files shows a separate save in Options and leaves the open Drive file untouched', async () => {
+    const d = fresh(), { p, ctx } = await prep(d);
+    try {
+      await optDrive(p);
+      assert.match(await p.textContent('#optDriveCard'), /The next Drive save updates the open file/);
+      await p.check('input[name="optDriveStyle"][value="dated"]');
+      const options = await p.textContent('#optDriveCard');
+      assert.match(options, /The next Drive save creates a separate dated file/);
+      assert.doesNotMatch(options, /The next Drive save updates the open file/);
+      const [id] = await kids(p);
+      await mark(p, '2026-10-28', id, 'h');
+      await save(p);
+      await settle(p);
+      assert.strictEqual(d.files.F1.revs.length, 1);
+      assert.strictEqual(d.text('F1'), ORIG);
+      assert.match(d.files.N1.name, /TEST-\d{8}-\d{6}\.json$/);
+      assert.strictEqual(JSON.parse(d.text('N1')).attendance['2026-10-28'][id].h, 1);
+    } finally { await ctx.close(); }
   });
   await test('in place with a name typed on Options: the file is saved under that name (.json added), and emptying the box goes back to keeping the name', async () => {
     const d = fresh(), { p, seen, ctx } = await prep(d); await inplace(p); const k = await kids(p);
