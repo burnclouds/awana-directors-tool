@@ -30,7 +30,8 @@ test('sweep records require a complete passing run in a clean repository', async
 
   fs.mkdirSync(path.join(cwd, 'dev/app/test/lib'), { recursive: true });
   fs.mkdirSync(path.join(cwd, 'dev/tools'), { recursive: true });
-  for (const file of ['dev/tools/run-tests.sh', 'dev/tools/run-one-test.sh', 'dev/app/test/lib/pw-dialog-compat.js']) {
+  // pw-dialog-compat.js loads app-dialogs.js when Playwright is installed, so the fixture needs both.
+  for (const file of ['dev/tools/run-tests.sh', 'dev/tools/run-one-test.sh', 'dev/app/test/lib/pw-dialog-compat.js', 'dev/app/test/lib/app-dialogs.js']) {
     fs.copyFileSync(path.join(root, file), path.join(cwd, file));
   }
   const tracked = path.join(cwd, 'dev/app/fixture.js');

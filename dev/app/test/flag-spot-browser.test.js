@@ -74,9 +74,15 @@ const { open } = require('./lib/app-page'), assert = require('assert');
     assert.strictEqual(now.tab, 'person'); assert.strictEqual(now.id, ids.a); assert.strictEqual(now.sub, 'progress'); assert.strictEqual(now.book, f.book);
     assert.strictEqual(await marks(), 1, 'and the yellow flag is on screen');
   });
-  await t.test('N20-9 a flag made before this (no child, no sub) still shows on every child, and Go still opens its tab', async () => {
+  await t.test('N20-9 a legacy flag (no child, no sub) shows on another child\'s sheet for the same book, and Go opens its tab', async () => {
+    await show(ids.a, 'progress');
+    await page.waitForSelector(RECV);
+    const book = await page.evaluate(() => App.sheets.book());
     const id = await page.evaluate(() => { const el = document.querySelector('#progressWrap [data-recv]'), i = App.flagTrail.infoOf(el); return App.addFlag({ level: 'element', tab: 'person', trail: i.trail, label: i.label, rowIndex: i.rowIndex, note: 'an old loose flag' }); });
-    await show(ids.b, 'progress'); await page.waitForSelector(RECV); assert((await marks()) >= 1, 'on B (as before)');
+    await show(ids.b, 'progress');
+    await page.click('#progressWrap button[data-book="' + book + '"]');
+    await page.waitForSelector(RECV);
+    await page.waitForSelector('#flagLayer .flagbtn[data-fids="' + id + '"]', { timeout: 3000 });
     await page.evaluate(() => App.showTab('roster')); await page.evaluate(i => App.goElement(Season.flagList(App.season).find(x => x.id === i)), id); await page.waitForTimeout(600);
     assert.strictEqual(await page.evaluate(() => App.tab), 'person');
   });

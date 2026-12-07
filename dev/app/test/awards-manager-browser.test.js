@@ -16,6 +16,7 @@ const server = http.createServer((req, res) => { const f = path.join(app, decode
   await tab('awards'); await page.waitForTimeout(300);
   const setup = await page.evaluate(() => { const A = App, M = Model, S = Season, g = x => A.master.people.filter(p => M.isActive(p) && M.isClubber(p) && M.groupOf(M.room(p)) === x).map(p => p.x_ClubberID);
     const sp = g('Sparks'), tt = g('T&T'); A.season.awards = {}; A.season.given = {}; A.season.givenNoDate = {}; A.season.progress = {};
+    sp.slice(0, 2).forEach(id => S.setGiven(A.season, id, 'HG Pilot Wing', '2026-10-14'));
     S.addAward(A.season, '2026-10-21', sp[0], 'HG Red Jewel 1'); S.addAward(A.season, '2026-10-21', sp[0], 'Sparky Award Sculpture'); S.addAward(A.season, '2026-10-28', tt[0], 'Alpha Award Medallion');
     ['1', '2', '3', '4'].forEach(i => S.setProgress(A.season, sp[1], 'HG', 'GJ1.' + i, '2026-10-30')); ['1.1', '1.2', '1.3'].forEach(i => S.setProgress(A.season, tt[1], 'AoG', 'BE1.' + i, '2026-10-30'));
     A.touch(); return { sp, tt }; });

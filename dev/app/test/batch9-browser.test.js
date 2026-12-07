@@ -9,11 +9,12 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ok   
 (async () => {
   const browser = await chromium.launch(), url = 'file://' + path.join(app, 'index.html');
   const open = async (w, h) => { const ctx = await browser.newContext({ viewport: { width: w || 1280, height: h || 900 } }), page = await ctx.newPage(); page.on('dialog', d => d.dismiss()); await page.goto(url); await page.setInputFiles('#splashFiles', [DATA]); await page.waitForFunction(() => /\d+ active/.test(document.getElementById('status').textContent)); return { page, ctx }; };
-  await test('Person Status: Active hides an inactive person, Inactive lists only them, Everyone lists all', async () => {
+  await test('Person Status with Show set to Clubbers only: Active hides an inactive clubber, Inactive lists only them, Everyone lists all clubbers', async () => {
     const { page, ctx } = await open(); const who = await page.evaluate(() => { const p = App.master.people.find(x => Model.isClubber(x) && Model.isActive(x)); Model.setActive(p, false); App.commitScope(() => App.changed()); return p[Model.X.ID]; });
     await page.evaluate(() => App.showTab('person')); await page.waitForSelector('#pePerson option', { state: 'attached' }); const ids = () => page.$$eval('#pePerson option', o => o.map(x => x.value));
+    await page.selectOption('#peRole', 'kid');
     assert(!(await ids()).includes(who), 'Active (default) hides them'); await page.selectOption('#peInactive', 'inactive'); await page.waitForTimeout(150); const only = await ids(); assert(only.includes(who), 'the inactive person is listed'); assert(only.length <= 2, 'only the inactive person (and the person already selected, which the list always keeps): ' + only.length);
-    await page.selectOption('#peInactive', 'all'); await page.waitForTimeout(150); assert.strictEqual((await ids()).length, await page.evaluate(() => App.master.people.length), 'Everyone'); await ctx.close();
+    await page.selectOption('#peInactive', 'all'); await page.waitForTimeout(150); assert.strictEqual((await ids()).length, await page.evaluate(() => App.master.people.filter(Model.isClubber).length), 'Everyone with Show set to Clubbers only'); await ctx.close();
   });
   await test('Roster: the class is plain text in each row (no select), and Move... changes it and Undo puts it back', async () => {
     const { page, ctx } = await open(); await page.waitForSelector('#rosterWrap tbody tr'); assert.strictEqual(await page.$$eval('#rosterWrap tbody tr select[data-f*="Classes"]', e => e.length), 0, 'no in-row class select'); assert(await page.$$eval('#rosterWrap tbody tr td.classcell', e => e.length) > 3, 'a read-only class cell'); await ctx.close();

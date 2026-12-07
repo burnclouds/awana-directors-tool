@@ -587,7 +587,18 @@ const server = http.createServer((req, res) => {
   // ---------- Awards: class selector, Alt-click several, reports by class; Roster Active/Inactive/All ----------
   await test('Awards: a Class picker narrows the list to one room, resets with the group, and carries into the Printable reports list (which is then that class only)', async () => {
     const { page } = await open();
-    await page.evaluate(() => App.commitScope(() => { const seen = new Set(); App.master.people.filter(p => Model.isClubber(p) && Model.isActive(p) && Model.groupOf(Model.room(p)) === 'Sparks').forEach(p => { const r = Model.room(p); if (seen.has(r)) return; seen.add(r); ['1', '2', '3', '4'].forEach(i => Season.setProgress(App.season, p.x_ClubberID, 'HG', 'GJ1.' + i, '2026-10-21')); }); App.changed(); }));      // one earned, not-given award in every Sparks class, so there is something to narrow
+    // Seed a hand-out eligible jewel in every Sparks class.
+    await page.evaluate(() => App.commitScope(() => {
+      const seen = new Set();
+      App.master.people.filter(p => Model.isClubber(p) && Model.isActive(p) && Model.groupOf(Model.room(p)) === 'Sparks').forEach(p => {
+        const room = Model.room(p);
+        if (seen.has(room)) return;
+        seen.add(room);
+        Season.setGiven(App.season, p.x_ClubberID, 'HG Pilot Wing', '2026-10-14');
+        ['1', '2', '3', '4'].forEach(i => Season.setProgress(App.season, p.x_ClubberID, 'HG', 'GJ1.' + i, '2026-10-21'));
+      });
+      App.changed();
+    }));
     await tab(page, 'awards'); await page.waitForTimeout(250); await page.selectOption('#awGroup', 'Sparks'); await page.waitForTimeout(200); await page.click('#awSubs button[data-awsub="hand"]'); await page.waitForTimeout(200);
     const all = await page.$$eval('#awardsWrap tbody tr', r => r.length), rooms = await page.$$eval('#awRoom option', o => o.map(x => x.textContent).filter(x => x !== 'All classes'));
     assert(rooms.length >= 2 && rooms.every(r => /^Sparks/.test(r)), rooms.join()); await page.selectOption('#awRoom', rooms[0]); await page.waitForTimeout(200);
@@ -626,7 +637,17 @@ const server = http.createServer((req, res) => {
   // ---------- Earned -> Announced -> Given ----------
   await test('Awards: earned awards wait in To tell the group and are on the slides until Mark all announced stamps them on the chosen night; Given is set on Progress and does not change the slides', async () => {
     const { page } = await open();
-    const ids = await page.evaluate(() => { const ids = App.master.people.filter(p => Model.isClubber(p) && Model.isActive(p) && Model.groupOf(Model.room(p)) === 'Sparks').slice(0, 3).map(p => p.x_ClubberID); App.commitScope(() => { ids.forEach(id => ['1', '2', '3', '4', 'rev'].forEach(i => Season.setProgress(App.season, id, 'HG', 'GJ1.' + i, '2026-10-21'))); App.changed(); }); return ids; });
+    const ids = await page.evaluate(() => {
+      const ids = App.master.people.filter(p => Model.isClubber(p) && Model.isActive(p) && Model.groupOf(Model.room(p)) === 'Sparks').slice(0, 3).map(p => p.x_ClubberID);
+      App.commitScope(() => {
+        ids.forEach(id => {
+          Season.setGiven(App.season, id, 'HG Pilot Wing', '2026-10-14');
+          ['1', '2', '3', '4', 'rev'].forEach(i => Season.setProgress(App.season, id, 'HG', 'GJ1.' + i, '2026-10-21'));
+        });
+        App.changed();
+      });
+      return ids;
+    });
     await tab(page, 'awards'); await page.waitForTimeout(250); await page.selectOption('#awGroup', 'Sparks'); await page.waitForTimeout(250);
     const date = await page.evaluate(() => App.nextNight()), onSlide = async () => page.evaluate(d => Slides.buildSlides(App.season, App.master, d).slides.reduce((n, s) => n + s.count, 0), date);
     assert(/Announce on/.test(await page.textContent('#awSecAnnounce h3')), 'the announce list shows'); const waiting = await page.locator('#awSecAnnounce tbody tr[data-award]').count(); assert(waiting >= 3, 'three earned: ' + waiting);

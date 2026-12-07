@@ -12,9 +12,14 @@ setTimeout(() => { console.log('timed out'); process.exit(2); }, 170000).unref()
     await page.goto(url); await page.evaluate(() => { App.today = () => '2026-11-18'; }); await page.setInputFiles('#splashFiles', [DATA]); await page.waitForFunction(() => /\d+ active/.test(document.getElementById('status').textContent)); return { page, ctx, errs }; };
   const { page, ctx, errs } = await open(1366, 900);
   // One Sparks child per case, each with nothing open to start with.
-  const cases = await page.evaluate(() => { const s = App.season, M = Model, kids = App.master.people.filter(p => M.isActive(p) && M.isClubber(p) && M.groupOf(M.room(p)) === 'Sparks');
+  const cases = await page.evaluate(() => App.commitScope(() => { const s = App.season, M = Model, kids = App.master.people.filter(p => M.isActive(p) && M.isClubber(p) && M.groupOf(M.room(p)) === 'Sparks');
     const clean = kids.filter(p => Season.toHandOut(s, p[M.X.ID], 'Sparks', App.calendar).length === 0 && Season.pendingAwards(s, p[M.X.ID], 'Sparks', App.calendar).length === 0);
-    const sign = (id, d, nd) => { const keys = ['GJ1.1', 'GJ1.2', 'GJ1.3', 'GJ1.4']; if (nd) Season.markSignsNoDate(s, id, 'HG', keys, d); else keys.forEach(k => Season.setProgress(s, id, 'HG', k, d)); };
+    const sign = (id, d, nd) => {
+      Season.setGiven(s, id, 'HG Pilot Wing', '2026-04-29');
+      const keys = ['GJ1.1', 'GJ1.2', 'GJ1.3', 'GJ1.4'];
+      if (nd) Season.markSignsNoDate(s, id, 'HG', keys, d);
+      else keys.forEach(k => Season.setProgress(s, id, 'HG', k, d));
+    };
     const C = [], use = (name, want, fn) => { const p = clean[C.length]; fn(p[M.X.ID]); C.push({ name, want, id: p[M.X.ID], child: M.fullName(p) }); };
     use('A earned with a date', true, id => sign(id, '2026-10-21'));
     use('B earned, no-date sign-off', true, id => sign(id, '2026-10-21', true));
@@ -29,7 +34,7 @@ setTimeout(() => { console.log('timed out'); process.exit(2); }, 170000).unref()
     use('K earned and announced', true, id => { sign(id, '2026-10-21'); Season.addAward(s, '2026-10-28', id, 'HG Green Jewel 1'); });
     use('L ignored award announced by hand', false, id => Season.addAward(s, '2026-10-21', id, 'Flight 3:16'));
     use('M earned three weeks ago', true, id => sign(id, '2026-10-01'));
-    App.touch(); return C; });
+    App.touch(); return C; }));
   assert(cases.length === 13, 'seeded ' + cases.length);
   await page.evaluate(() => App.showTab('reports')); await page.evaluate(() => { App.showReport('handOut'); App.reportOptions({ group: '', room: '' }); }); await page.waitForTimeout(700);
   const strips = await page.$$eval('#report .strip', s => s.map(x => ({ name: x.querySelector('.stripname b').textContent.replace(' (continued)', ''), lines: [...x.querySelectorAll('.stlabel')].map(l => l.textContent.replace(/\s+/g, ' ').trim()) })));
@@ -66,7 +71,16 @@ setTimeout(() => { console.log('timed out'); process.exit(2); }, 170000).unref()
   await ctx.close();
   await test('phone 390: one strip per row at the screen width (up to 4.5in), lined up, no sideways scroll, a long name keeps its class on its own line; on paper (a paper-wide window) it is unchanged: two across at 4.5in', async () => {
     const { page: p, ctx: c2, errs: e2 } = await open(390, 844, true);
-    await p.evaluate(() => { const s = App.season, M = Model; const k = App.master.people.filter(x => M.isActive(x) && M.isClubber(x) && M.groupOf(M.room(x)) === 'T&T').slice(0, 3); k.forEach((x, i) => { for (let j = 0; j <= i; j++) Season.addAward(s, '2026-10-21', x[M.X.ID], 'Test Award ' + (j + 1)); }); App.touch(); App.showTab('reports'); App.showReport('handOut'); App.reportOptions({ group: '', room: '' }); }); await p.waitForTimeout(700);
+    await p.evaluate(() => {
+      App.commitScope(() => {
+        const s = App.season, M = Model;
+        const kids = App.master.people.filter(x => M.isActive(x) && M.isClubber(x) && M.groupOf(M.room(x)) === 'T&T').slice(0, 3);
+        kids.forEach((child, i) => { for (let j = 0; j <= i; j++) Season.addAward(s, '2026-10-21', child[M.X.ID], 'Test Award ' + (j + 1)); });
+        App.touch();
+      });
+      App.showTab('reports'); App.showReport('handOut'); App.reportOptions({ group: '', room: '' });
+    });
+    await p.waitForTimeout(700);
     const g = await p.evaluate(() => { const s = [...document.querySelectorAll('#report .strip')].map(x => x.getBoundingClientRect()), rows = [...document.querySelectorAll('#report .striprow')].map(r => r.children.length), sheet = document.querySelector('#report .sheet'); return { n: s.length, widths: s.map(r => Math.round(r.width)), lefts: [...new Set(s.map(r => Math.round(r.left)))], maxRow: Math.max(...rows), docOk: document.documentElement.scrollWidth <= innerWidth, sheetOk: sheet.scrollWidth <= sheet.clientWidth + 1 }; });
     assert(g.n >= 3, 'strips: ' + g.n); assert(g.widths.every(w => w >= 280 && w <= 432), 'widths ' + g.widths.join(',')); assert.strictEqual(g.lefts.length, 1, 'lined up: ' + g.lefts.join(',')); assert.strictEqual(g.maxRow, 2, 'markup still pairs them (print)'); assert(g.docOk && g.sheetOk, 'no sideways scroll');
     const stacked = await p.evaluate(() => [...document.querySelectorAll('#report .striprow')].every(r => { const k = [...r.children].map(x => x.getBoundingClientRect().top); return k.length === 1 || Math.abs(k[1] - k[0]) > 2; })); assert(stacked, 'no two strips side by side on a phone');
