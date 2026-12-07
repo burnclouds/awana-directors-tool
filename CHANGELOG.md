@@ -2,7 +2,11 @@
 
 What changed in each app version (the `app-version` in `dev/app/index.html`, shown in the title bar and on the Debug tab). Dates are 2026. Versions before 1.50 are taken from the commit messages, which skip some numbers; the work on 1.46 to 1.49 was committed only as part of 1.47 and 1.50.1, so those entries are reconstructed. Versioning for now: stay in the **1.51.x** series (it was 1.50.x before 1.51.00) and bump only the third number; the minor number waits until leaders are told about releases. **1.50.2 was never shipped** (reserved by the Color teams plan, which will renumber).
 
-**Published:** the newest entry marked "live" is the one on GitHub Pages. 1.51.28f is the current release (live 2026-12-05). The next playtest build from `main` will be 1.51.29e. Older entries are kept as a record.
+**Published:** the newest entry marked "live" is the one on GitHub Pages. 1.51.28g is the current release (live 2026-12-06). The next playtest build from `main` will be 1.51.29f. Older entries are kept as a record.
+
+## 1.51.28g (built 2026-12-06, live 2026-12-06, letter update to 1.51.28f)
+- **Save button shows the data file state.** The Save button is blue when saved, yellow/orange with unsaved edits (hover gives the count), and green while saving. The unsaved-edits pill is gone; its list opens from the File menu as "Review unsaved edits". On a phone the header stays on one row, and the Attendance follow-up button sits beside Clear this room so the first child stays near the top. The help describes the new Save button.
+- **Test fixes.** Award setups give the Pilot Wing where a jewel should be handed out; the batch9 test uses the Clubbers filter; the flag test checks the same book on both children; the Drive and header tests answer the app's own dialogs. No change to the app's behaviour apart from the above.
 
 ## 1.51.28f (built 2026-12-05, live 2026-12-05, letter update to 1.51.28e)
 - **Review fixes.** The manual, Quick start and auto-save help say One file is the default and dated files are backups. The update check orders lettered playtest builds correctly against old numbered ones. The playtest builder refuses a letter that goes backwards. Strict release checks now read the service worker stamp. The Drive save-style help matches the code. The version history page shows 1.51.28f. No save defaults changed.

@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app.js'] = '1.77.22';
+(this.AwanaVersions = this.AwanaVersions || {})['app.js'] = '1.77.23';
 (function () {
   // BEGIN PLAYTEST
   const playtest = window.Playtest;
