@@ -1,7 +1,7 @@
 // The desktop header is short: title, buttons and status on one row, one (i), the Recent chips scroll away, and the held-changes bar shows only when there is something to apply. Invented test club only.
 // Usage: NODE_PATH=<dir with playwright> node test/header-browser.test.js
 const assert = require('assert'), fs = require('fs'), http = require('http'), path = require('path');
-const { chromium } = require('playwright');
+const { chromium } = require('playwright'), { onAppDialog } = require('./lib/app-dialogs');
 const app = path.join(__dirname, '..'), td = path.join(app, '..', 'test-data'), DATA = path.join(td, fs.readdirSync(td).find(f => /TEST.*\.json$/.test(f)));
 let passed = 0, failed = 0;
 async function test(name, fn) { try { await fn(); passed++; console.log('  ok   ' + name); } catch (e) { failed++; console.log('  FAIL ' + name + '\n       ' + String(e.message).split('\n')[0]); } }
@@ -11,7 +11,7 @@ const server = http.createServer((req, res) => { const f = path.join(app, decode
   await new Promise(r => server.listen(0, r));
   const browser = await chromium.launch(), url = 'http://localhost:' + server.address().port + '/index.html';
   const page = await (await browser.newContext({ viewport: { width: 1366, height: 768 } })).newPage(); const errs = []; page.on('pageerror', e => errs.push(e.message));
-  await page.goto(url); await page.setInputFiles('#splashFiles', [DATA]); await page.waitForFunction(() => /\d+ active/.test(document.getElementById('status').textContent));
+  onAppDialog(page, d => d.accept()); await page.goto(url); await page.setInputFiles('#splashFiles', [DATA]); await page.waitForFunction(() => /\d+ active/.test(document.getElementById('status').textContent));
   const tab = t => page.evaluate(x => document.querySelector('.tabs button[data-tab="' + x + '"]').click(), t);
   await tab('person'); await page.waitForTimeout(500);
   await test('the sticky header is at most 140 px at 1366x768 (it was 206)', async () => {
@@ -38,7 +38,7 @@ const server = http.createServer((req, res) => { const f = path.join(app, decode
   await test('a held-changes tab with nothing to apply shows no bar; the first change shows it, Discard hides it again', async () => {
     await tab('options'); await page.waitForTimeout(400); assert.strictEqual(await page.isVisible('#draftBar'), false, 'no bar while idle');
     await page.evaluate(() => { App.season.config.drivePinDays = 12; App.touch(); }); await page.waitForTimeout(300); assert(await page.isVisible('#draftBar'), 'the bar appears with a change'); assert(/1 change not applied yet/.test(await page.textContent('#draftBar')));
-    page.once('dialog', d => d.accept()); await page.click('#btnDraftDiscard'); await page.waitForTimeout(300); assert.strictEqual(await page.isVisible('#draftBar'), false, 'gone again');
+    await page.click('#btnDraftDiscard'); await page.waitForTimeout(300); assert.strictEqual(await page.isVisible('#draftBar'), false, 'gone again');
   });
   await test('no script errors', () => assert.deepStrictEqual(errs, []));
   await browser.close(); server.close(); console.log(passed + ' passed, ' + failed + ' failed'); process.exit(failed ? 1 : 0);
