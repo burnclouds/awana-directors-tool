@@ -43,7 +43,7 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ok   
     const { p, ctx } = await openPhone(); await p.evaluate(() => { const id = Object.keys(App.season.roster.people)[0]; Season.setMark(App.season, '2026-10-28', id, 'h', 1); App.commitScope(() => App.changed()); }); await p.waitForTimeout(150);
     const c = await p.evaluate(() => { const b = document.getElementById('seasonStatus'), r = b.getBoundingClientRect(); return { text: b.textContent, label: b.getAttribute('aria-label') || '', left: r.left, right: r.right, chip: getComputedStyle(document.getElementById('seasonStatus')).display }; });
     assert(/^1 unsaved edit$/.test(c.text), 'the one pill says the count in words (N109, no dot): ' + c.text); assert(/1 unsaved edit/.test(c.label), 'the name says it in words: ' + c.label); assert.notStrictEqual(c.chip, 'none', 'the pill shows on a phone'); assert(c.left >= 0 && c.right <= 390, JSON.stringify(c));
-    await p.click('#seasonStatus');
+    await p.click('#btnFile'); await p.click('#fileMenu [data-fm=\"review\"]');
     assert(await p.locator('#unsavedDialog').isVisible());
     await ctx.close();
   });
@@ -57,7 +57,7 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ok   
       return App.season.history.slice(-2).reverse().map(e => e.label);
     });
     const rows = () => p.locator('#unsavedDetails li').allTextContents();
-    const openSummary = () => p.click('#seasonStatus');
+    const openSummary = () => p.click('#btnFile').then(() => p.click('#fileMenu [data-fm="review"]'));
     const closeSummary = () => p.locator('#unsavedDialog').getByRole('button', { name: 'Close' }).click();
     await openSummary();
     // N108: each row starts with its History label and says what changed; rows are in the order made (oldest first)
@@ -106,7 +106,7 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ok   
       await save;
       return App.season.history.slice(-2).reverse().map(e => e.label);
     });
-    await p.click('#seasonStatus');
+    await p.click('#btnFile'); await p.click('#fileMenu [data-fm=\"review\"]');
     const got2 = await p.locator('#unsavedDetails li').allTextContents(), made2 = labels.slice().reverse();
     assert.strictEqual(got2.length, made2.length, JSON.stringify(got2));
     made2.forEach((l, i) => assert(got2[i].startsWith(l), 'row ' + i + ': ' + got2[i]));
@@ -130,7 +130,7 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ok   
     const summary = () => p.locator('#unsavedDetails li').evaluateAll(rows =>
       rows.map(row => [row.firstChild.textContent, row.querySelector('small')?.textContent]));
     const close = () => p.locator('#unsavedDialog').getByRole('button', { name: 'Close' }).click();
-    await p.click('#seasonStatus');
+    await p.click('#btnFile'); await p.click('#fileMenu [data-fm=\"review\"]');
     assert.deepStrictEqual(await summary(), [
       ['Attendance 10/27', adult + ' · Present: marked'],
       ['Attendance 10/27', child + ' · Handbook: marked']
@@ -139,7 +139,7 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ok   
     await p.evaluate(async () => { App.download = async () => true; await App.saveNow({ auto: true }); });
     await p.click('#btnUndo');
     await p.click('#btnUndo');
-    await p.click('#seasonStatus');
+    await p.click('#btnFile'); await p.click('#fileMenu [data-fm=\"review\"]');
     assert.deepStrictEqual(await summary(), [
       ['Undo: Attendance 10/27', child + ' · Handbook: cleared'],
       ['Undo: Attendance 10/27', adult + ' · Present: cleared']
@@ -198,7 +198,8 @@ async function test(name, fn) { try { await fn(); passed++; console.log('  ok   
   });
   await test('on a computer the chip is unchanged', async () => {
     const { p, ctx } = await open(); await p.evaluate(() => { const id = Object.keys(App.season.roster.people)[0]; Season.setMark(App.season, '2026-10-28', id, 'h', 1); App.commitScope(() => App.changed()); }); await p.waitForTimeout(150);
-    const r = await p.evaluate(() => { const e = document.getElementById('seasonStatus'); return { t: e.innerText.trim(), bg: getComputedStyle(e).backgroundColor }; }); assert.strictEqual(r.t, '1 unsaved edit'); assert.strictEqual(r.bg, 'rgb(255, 243, 224)'); await ctx.close();
+    // The pill is gone (its words stay in the page for screen readers); the Save button is the orange one.
+    const r = await p.evaluate(() => { const e = document.getElementById('seasonStatus'), b = document.getElementById('btnSeasonSave'); return { t: e.textContent.trim(), bg: getComputedStyle(b).backgroundColor, title: b.title }; }); assert.strictEqual(r.t, '1 unsaved edit'); assert.strictEqual(r.bg, 'rgb(245, 183, 0)'); assert(/1 unsaved edit/.test(r.title), r.title); await ctx.close();
   });
   await browser.close(); console.log(passed + ' passed, ' + failed + ' failed'); process.exit(failed ? 1 : 0);
 })();

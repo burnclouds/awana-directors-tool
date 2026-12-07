@@ -393,7 +393,7 @@ const kids = p => p.evaluate(() => Object.keys(App.season.roster.people).slice(0
   await test('after a successful Drive save the blue save button turns green and fades back to blue (dated and in-place saves alike)', async () => {
     const d = fresh(), { p, ctx } = await prep(d); await inplace(p); await p.evaluate(() => { App.driveSavedMs = 1500; });
     const color = () => p.$eval('#btnSeasonSave', e => { const m = getComputedStyle(e).backgroundColor.match(/\d+/g).map(Number); return { r: m[0], g: m[1], b: m[2], saved: e.parentElement.classList.contains('saved') }; });
-    const blue = await color(); assert(blue.b > blue.g && !blue.saved, 'blue before any save: ' + JSON.stringify(blue));
+    const blue = await color(); assert(!blue.saved && !(blue.g > blue.r), 'not green before any save (blue when saved, yellow or orange with unsaved edits): ' + JSON.stringify(blue));
     const k = await kids(p); await mark(p, '2026-10-28', k[0], 'h'); await save(p); await settle(p); await p.waitForTimeout(80);
     const green = await color(); assert(green.saved && green.g > green.b && green.g > green.r, 'green right after the save: ' + JSON.stringify(green));
     assert(await p.$eval('#saveMenuBtn', e => getComputedStyle(e).backgroundColor !== getComputedStyle(document.body).backgroundColor), 'the arrow is part of the button');

@@ -378,6 +378,7 @@ Regenerate from the repository root with `node dev/tools/generate-readme-invento
 - `test/run-one-test-classification.test.js`
 - `test/run-tests-sweep-record.test.js`
 - `test/save-bar-rotation-browser.test.js`
+- `test/save-button-state-browser.test.js`
 - `test/save-dot-browser.test.js`
 - `test/save-outcome.test.js`
 - `test/save-receipt-browser.test.js`

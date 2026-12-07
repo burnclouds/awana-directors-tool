@@ -445,7 +445,7 @@
   const fm = (id, text, on, ticked) => '<button type="button" role="' + (ticked ? 'menuitemradio' : 'menuitem') + '"' + (ticked ? ' aria-checked="' + !!on + '"' : '') + ' data-fm="' + id + '"><span class="tick">' + (on ? '\u2713' : '') + '</span>' + esc(text) + '</button>';
   App.fileMenu = {
     html: () => { preload(); const dr = driveOn(); return '<div class="smhead">Import</div>' + fm('imp-local', 'Import from this computer\u2026') + (dr ? fm('imp-drive', 'Import from Google Drive\u2026') : '') + fm('imp-merge', 'Merge a data file\u2026') + '<hr>' +
-      '<div class="smhead">Save</div>' + fm('save', $('btnSeasonSave').textContent.trim() + ' (now)') + (dr ? fm('dlnow', 'Download now to this computer (timestamped copy)') : '') +
+      '<div class="smhead">Save</div>' + fm('review', 'Review unsaved edits\u2026') + fm('save', $('btnSeasonSave').textContent.trim() + ' (now)') + (dr ? fm('dlnow', 'Download now to this computer (timestamped copy)') : '') +
       (dr ? '<hr><div class="smhead">Where Save goes</div>' + fm('to-local', 'This computer (download)', !st.save, true) + fm('to-dated', 'Google Drive: a new dated file each time', st.save && st.style === 'dated', true) + fm('to-inplace', 'Google Drive: update one file in place', st.save && st.style === 'inplace', true) + '<hr>' + fm('settings', 'Google Drive settings\u2026') + (D.connected() ? fm('out', 'Sign out of Google') : '') : ''); },
     pick: id => {
       if (id === 'imp-local') $('fileAny').click(); else if (id === 'imp-merge') $('fileMerge').click(); else if (id === 'imp-drive') openFromDrive(); else if (id === 'save') $('btnSeasonSave').click(); else if (id === 'dlnow') App.saveNow({ local: true });

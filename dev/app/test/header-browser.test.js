@@ -25,7 +25,9 @@ const server = http.createServer((req, res) => { const f = path.join(app, decode
   await test('the status is short ("N active · PC data DATE") with the long form as its tooltip, and unsaved edits are one orange chip', async () => {
     const t = await page.$eval('#status', e => ({ text: e.textContent, title: e.title })); assert(/^\d+ active · PC data \d{4}-\d\d-\d\d/.test(t.text), t.text); assert(/Planning Center data as of/.test(t.title), t.title);
     await page.evaluate(() => { App.season.handbooks['x'] = 'HG'; App.touch(); }); await page.waitForTimeout(200);
-    const c = await page.$eval('#seasonStatus', e => ({ text: e.textContent.trim(), dirty: e.classList.contains('dirty'), bg: getComputedStyle(e).backgroundColor, title: e.title })); assert(c.dirty && /unsaved/.test(c.text) && c.text.length < 24, JSON.stringify(c)); assert(c.bg !== 'rgba(0, 0, 0, 0)', 'a chip'); assert(/Data file/.test(c.title));
+    // N-save-button: the pill is gone; the Save button is orange with the count in its tooltip, and the status words stay in the page for screen readers.
+    const c = await page.$eval('#seasonStatus', e => ({ text: e.textContent.trim(), dirty: e.classList.contains('dirty'), title: e.title })); assert(c.dirty && /unsaved/.test(c.text) && c.text.length < 24, JSON.stringify(c)); assert(/Data file/.test(c.title));
+    const b = await page.$eval('#btnSeasonSave', e => ({ unsaved: e.classList.contains('unsaved'), bg: getComputedStyle(e).backgroundColor, title: e.title })); assert(b.unsaved && b.bg !== 'rgba(0, 0, 0, 0)', JSON.stringify(b)); assert(/unsaved edit/.test(b.title), b.title);
   });
   await test('Recent places is not in the sticky header or inside the scrolling page; on a wide screen it is a Recent button in the tab strip, after More, and the old bar is hidden', async () => {
     assert.strictEqual(await page.evaluate(() => !!document.getElementById('stickyTop').querySelector('#trailBar')), false); assert.strictEqual(await page.evaluate(() => !!document.querySelector('main #trailBar')), false);

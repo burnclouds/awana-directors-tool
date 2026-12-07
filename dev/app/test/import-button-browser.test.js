@@ -27,7 +27,7 @@ const server = http.createServer((req, res) => {
     const { page } = await open(); assert.strictEqual(await page.locator('header .actions label.btn').count(), 0, 'no Open files / Import Planning Center CSV buttons'); assert.strictEqual(await page.locator('#filePC').count(), 0, 'the second file input is gone'); assert.strictEqual(await page.locator('#fileAny').count(), 1);
     assert.strictEqual((await page.textContent('#btnSeasonSave')).trim(), 'Download data file', 'the main button saves'); await page.click('#btnFile'); await page.waitForTimeout(200);
     const items = await page.$$eval('#fileMenu button', b => b.map(x => x.textContent.replace(/\u2713/, '').trim())), html = await page.innerHTML('#fileMenu');
-    assert.deepStrictEqual(items, ['Import from this computer…', 'Merge a data file…', 'Download data file (now)'], items.join('|')); assert(/<hr>/.test(html), 'a separator between Import and Save'); assert(!/Google Drive/.test(html), 'no Drive items without Drive');
+    assert.deepStrictEqual(items, ['Import from this computer…', 'Merge a data file…', 'Review unsaved edits…', 'Download data file (now)'], items.join('|')); assert(/<hr>/.test(html), 'a separator between Import and Save'); assert(!/Google Drive/.test(html), 'no Drive items without Drive');
     const chooser = page.waitForEvent('filechooser', { timeout: 3000 }); await page.click('#fileMenu [data-fm="imp-local"]'); await chooser; assert.strictEqual(await page.isVisible('#fileMenu'), false, 'the menu closes after a choice'); await page.close();
   });
   await test('Import takes a Planning Center export on top of an open data file and recognizes it (no "not a file" error)', async () => {

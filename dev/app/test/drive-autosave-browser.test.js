@@ -106,7 +106,7 @@ const kids = p => p.evaluate(() => Object.keys(App.season.roster.people).slice(0
     await p.waitForFunction(() => /Same count as the save/.test(document.getElementById('saveReceiptText').textContent));
   };
   const pendingEdits = async p => {
-    await p.click('#seasonStatus');
+    await p.click('#btnFile'); await p.click('#fileMenu [data-fm=\"review\"]');
     const labels = await p.locator('#unsavedDetails li').allTextContents();
     await p.locator('#unsavedDialog').getByRole('button', { name: 'Close' }).click();
     return labels;

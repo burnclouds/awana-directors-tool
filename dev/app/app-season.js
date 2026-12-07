@@ -262,12 +262,8 @@
       }).join('') + '</ol>' : '<p>No pending data edits to list. Save to keep the updated History.</p>';
   }
   // N109: the one unsaved indicator is the orange pill (#seasonStatus); it is a button only while there are unsaved edits.
-  $('seasonStatus').addEventListener('click', () => {
-    if (!dirty) return;
-    renderUnsavedSummary(unsavedSummary());
-    $('unsavedDialog').showModal();
-    status();
-  });
+  // The list of unsaved edits opens from the File menu ("Review unsaved edits"); the Save button itself saves.
+  App.openUnsaved = () => { if (!dirty) return; renderUnsavedSummary(unsavedSummary()); $('unsavedDialog').showModal(); status(); };
   $('unsavedDialog').addEventListener('close', () => status());
   App.unsavedCount = () => unsavedCount;
   function status() {
@@ -283,7 +279,7 @@
     el.disabled = !dirty; el.setAttribute('aria-label', dirty ? 'Show ' + words : '');
     el.textContent = !season ? base + (dirty ? ' \u00b7 not saved' : '') : dirty ? words : (savedAt ? 'saved ' + hhmm(savedAt) : base);      // with no data file the bar says so (and that what was loaded is not saved), not "1 unsaved edit"
     el.className = 'status' + (dirty ? ' dirty' : '') + (overdue() ? ' nudge' : ''); el.title = base + tail + (overdue() ? ' (press Download data file)' : '');
-    const dl = $('btnSeasonSave'); if (dl) { dl.classList.toggle('unsaved', !!dirty); dl.title = dirty ? 'Unsaved changes: press to save' : ''; if (dirty) dl.setAttribute('aria-label', dl.textContent.trim() + ', ' + words); else dl.removeAttribute('aria-label'); }
+    const dl = $('btnSeasonSave'); if (dl) { dl.classList.toggle('unsaved', !!dirty); dl.classList.toggle('nudge', !!overdue()); dl.title = dirty ? words + ': press to save' : ''; if (dirty) dl.setAttribute('aria-label', dl.textContent.trim() + ', ' + words); else dl.removeAttribute('aria-label'); }
     const nb = $('saveNudge');      // on a phone, unsaved work that has waited too long gets a Save bar with big buttons at the bottom (R12; stands in for a crash-recovery draft)
     if (nb) {
       const show = overdue() && onPhone() && !modalOpen(); nb.hidden = !show; document.body.classList.toggle('nudging', show);

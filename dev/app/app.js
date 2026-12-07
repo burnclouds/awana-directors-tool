@@ -532,7 +532,7 @@
   // The More menu (desktop): the tabs marked .moretab are listed in a small menu under the More button; picking one opens it like any tab. The button itself shows "More: Debug" while one of them is open.
   // The File menu: one full menu under the arrow beside the Save button (the Save button itself saves, where saving goes now). App.fileMenu (app-drive.js) writes the items: Import first, a separator, then Save and where it goes.
   // With no Google Drive set up (app-drive.js is inactive) the menu is just these two.
-  const BASIC_FILE_MENU = '<div class="smhead">Import</div><button type="button" role="menuitem" data-fm="imp-local"><span class="tick"></span>Import from this computer\u2026</button><button type="button" role="menuitem" data-fm="imp-merge"><span class="tick"></span>Merge a data file\u2026</button><hr><div class="smhead">Save</div><button type="button" role="menuitem" data-fm="save"><span class="tick"></span>Download data file (now)</button>';
+  const BASIC_FILE_MENU = '<div class="smhead">Import</div><button type="button" role="menuitem" data-fm="imp-local"><span class="tick"></span>Import from this computer\u2026</button><button type="button" role="menuitem" data-fm="imp-merge"><span class="tick"></span>Merge a data file\u2026</button><hr><div class="smhead">Save</div><button type="button" role="menuitem" data-fm="review"><span class="tick"></span>Review unsaved edits\u2026</button><button type="button" role="menuitem" data-fm="save"><span class="tick"></span>Download data file (now)</button>';
   function setFile(open) {
     const m = $('fileMenu'), b = $('btnFile'); if (!m || !b) return;
     if (open) m.innerHTML = App.fileMenu ? App.fileMenu.html() : BASIC_FILE_MENU;
@@ -540,7 +540,7 @@
     if (open) { const r = $('btnSeasonSave').getBoundingClientRect(); m.style.left = Math.max(8, Math.min(innerWidth - m.offsetWidth - 8, r.left)) + 'px'; m.style.top = (r.bottom + 4) + 'px'; const f = m.querySelector('button'); if (f) f.focus(); }
   }
   $('btnFile').addEventListener('click', e => { e.stopPropagation(); setFile($('fileMenu').hidden); });
-  $('fileMenu').addEventListener('click', e => { const b = e.target.closest('[data-fm]'); if (!b) return; setFile(false); if (App.fileMenu) App.fileMenu.pick(b.dataset.fm); else if (b.dataset.fm === 'imp-local') $('fileAny').click(); else if (b.dataset.fm === 'imp-merge') $('fileMerge').click(); else if (b.dataset.fm === 'save') $('btnSeasonSave').click(); });
+  $('fileMenu').addEventListener('click', e => { const b = e.target.closest('[data-fm]'); if (!b) return; setFile(false); if (b.dataset.fm === 'review') App.openUnsaved(); else if (App.fileMenu) App.fileMenu.pick(b.dataset.fm); else if (b.dataset.fm === 'imp-local') $('fileAny').click(); else if (b.dataset.fm === 'imp-merge') $('fileMerge').click(); else if (b.dataset.fm === 'save') $('btnSeasonSave').click(); });
   document.addEventListener('click', e => { if (!$('fileMenu').hidden && !e.target.closest('#fileMenu, #btnFile')) setFile(false); });
   document.addEventListener('keydown', e => {
     const m = $('fileMenu'); if (m.hidden) return; const items = [...m.querySelectorAll('button')], i = items.indexOf(document.activeElement);
