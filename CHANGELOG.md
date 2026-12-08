@@ -2,7 +2,14 @@
 
 What changed in each app version (the `app-version` in `dev/app/index.html`, shown in the title bar and on the Debug tab). Dates are 2026. Versions before 1.50 are taken from the commit messages, which skip some numbers; the work on 1.46 to 1.49 was committed only as part of 1.47 and 1.50.1, so those entries are reconstructed. Versioning for now: stay in the **1.51.x** series (it was 1.50.x before 1.51.00) and bump only the third number; the minor number waits until leaders are told about releases. **1.50.2 was never shipped** (reserved by the Color teams plan, which will renumber).
 
-**Published:** the newest entry marked "live" is the one on GitHub Pages. 1.51.28g is the current release (live 2026-12-06). The next playtest build from `main` will be 1.51.29f. Older entries are kept as a record.
+**Published:** the newest entry marked "live" is the one on GitHub Pages. 1.51.28g is the current release (live 2026-12-06). The next playtest build from `main` will be 1.51.29g. Older entries are kept as a record.
+
+## 1.51.29g (playtest candidate, not live)
+- **T&T award boxes under the last part (owner correction).** A Silver or Gold block split across emblems (Silver 1 is 1.1 to 1.5, under Blue Emblem 1 and Red Emblem 1) shows its Given / Announced / Hold box once, under the part with the block's last section. The earned rule still needs every section.
+- **Dark mode: earned Blue Jewel readable.** An earned Sparks slot keeps its green text and background in dark mode.
+- **One sticky Person header on wide screens.** The child's name and the Progress / Attendance / Awards / Registration tabs stay with the search bar while the sheet scrolls. The second name row on the sheet is gone, and the gap above the search bar is removed.
+- **Sign-off review dialog stays open.** A late close event could clear the dialog's state after it was reopened, so it closed itself and a refused coverage range showed no reason. The state is cleared only while the dialog is closed, and a button click no longer fails when the list is empty.
+- **Tests.** New T&T award-box browser test; Blue Jewel and person-header tests updated.
 
 ## 1.51.28g (built 2026-12-06, live 2026-12-06, letter update to 1.51.28f)
 - **Save button shows the data file state.** The Save button is blue when saved, yellow/orange with unsaved edits (hover gives the count), and green while saving. The unsaved-edits pill is gone; its list opens from the File menu as "Review unsaved edits". On a phone the header stays on one row, and the Attendance follow-up button sits beside Clear this room so the first child stays near the top. The help describes the new Save button.

@@ -23,8 +23,9 @@ test('the top CHANGELOG entry matches the live version or the selected playtest 
     assert.match(candidate || '', /^\d+\.\d+\.\d+$/, 'source app-candidate');
     assert.match(build || '', /^[a-z]$/, 'source app-candidate-build');
   }
-  assert(topVer === liveVer || (channel === 'playtest' && topVer === playtestVer),
-    'CHANGELOG says ' + topVer + ', expected ' + (channel === 'playtest' ? liveVer + ' or ' + playtestVer : liveVer));
+  // A pending playtest candidate may sit on top for either channel: the live release check then passes, and the deploy/ match is checked only where the entry says it is built (below).
+  assert(topVer === liveVer || topVer === playtestVer,
+    'CHANGELOG says ' + topVer + ', expected ' + liveVer + ' or ' + playtestVer);
 });
 test('the Published line does not call the top version committed or live before it is', () => {
   const pub = (/\*\*Published:\*\*[^\n]*/.exec(log) || [''])[0];

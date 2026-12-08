@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-signoff-review.js'] = '1.1.1';
+(this.AwanaVersions = this.AwanaVersions || {})['app-signoff-review.js'] = '1.1.2';
 // N72: a local, read-only review of the committed season.
 (function () {
   const App = window.App, esc = App.esc, button = '<button type="button" data-sign-review>Review sign-off dates</button>';
@@ -133,7 +133,7 @@
     const b = e.target.closest('button');
     if (!b) return;
     if (b.hasAttribute('data-review-close')) { dialog.close(); return; }
-    const item = rows[+(b.dataset.reviewProgress ?? b.dataset.reviewAttend)];
+    const item = (rows || [])[+(b.dataset.reviewProgress ?? b.dataset.reviewAttend)];
     if (!item) return;
     const p = App.master && App.master.people.find(p => p[Model.X.ID] === item.id);
     if (!p) return;
@@ -237,7 +237,9 @@
     App.touch();
     refresh();
   });
-  dialog.addEventListener('close', () => { source = options = rows = null; });
+  // options stay: open() rebuilds them, and the submit handler reads them before any reopen (a null here made refresh throw, so the dialog's notice never showed).
+  // A close event can arrive after the dialog was reopened: clear the source only if it is still closed, or the reopened dialog closes itself on its next refresh.
+  dialog.addEventListener('close', () => { if (!dialog.open) source = null; });
   document.addEventListener('click', e => { if (e.target.closest('[data-sign-review]')) open(); });
   App.signoffReviewButton = button;
   App.onRefresh.push(refresh);
