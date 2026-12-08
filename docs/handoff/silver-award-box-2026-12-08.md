@@ -1,6 +1,8 @@
 # Silver award box and dark-mode Blue Jewel (2026-12-08)
 
-Spec: `docs/superpowers/plans/2026-12-08-silver-award-box.md`. Branch `main`, repo `database/`.
+- Item: T&T award boxes under the last part of a split block; dark-mode earned Blue Jewel; one sticky Person header (owner corrections, 2026-12-08).
+- Branch and worktree: `public` / `database` (commit c64ea39).
+- Earlier notes: none; first handoff for this item. Spec: `docs/superpowers/plans/2026-12-08-silver-award-box.md`.
 
 ## Changes in the working tree (made by Claude, before the Codex handoff)
 

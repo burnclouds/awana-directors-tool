@@ -430,6 +430,7 @@ Regenerate from the repository root with `node dev/tools/generate-readme-invento
 - `test/teams.test.js`
 - `test/test-data-only-test-files.test.js`
 - `test/tnt-extra-credit-browser.test.js`
+- `test/tnt-silver-box-browser.test.js`
 - `test/tnt-silver-whole-unit-browser.test.js`
 - `test/todo-badge-browser.test.js`
 - `test/todo-book-medical-browser.test.js`
