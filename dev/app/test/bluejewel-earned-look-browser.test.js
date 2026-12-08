@@ -14,7 +14,7 @@ const { open } = require('./lib/app-page');
     }
     return null;
   });
-  await t.test('an earned Blue Jewel box is green until it is announced and given', async () => {
+  const showEarnedJewel = async () => {
     const pick = await setup();
     assert(pick, 'the TEST data has a Sparks child with a free Blue Jewel slot');
     const { id, book, n } = pick;
@@ -22,7 +22,11 @@ const { open } = require('./lib/app-page');
       Season.grantBlue(App.season, id, book, n, '2026-11-18', 'TEST');
       App.showTab('person'); App.showPerson(id, { sub: 'progress' });
     }, [id, book, n]);
-    await page.waitForTimeout(500);
+    await page.locator('.bjblock .pcell').nth(n - 1).waitFor({ state: 'visible' });
+    return pick;
+  };
+  await t.test('an earned Blue Jewel box is green until it is announced and given', async () => {
+    const { id, book, n } = await showEarnedJewel();
     const first = await page.evaluate(n => { const c = [...document.querySelectorAll('.bjblock .pcell')][n - 1]; return c ? { green: c.classList.contains('jearned'), date: c.querySelector('input[type=date]')?.value } : null; }, n);
     assert(first && first.date === '2026-11-18', 'the granted jewel shows its date: ' + JSON.stringify(first));
     assert.strictEqual(first.green, true, 'earned but not announced or given is green');
@@ -35,6 +39,26 @@ const { open } = require('./lib/app-page');
     await page.waitForTimeout(500);
     const done = await page.evaluate(n => [...document.querySelectorAll('.bjblock .pcell')][n - 1].classList.contains('jearned'), n);
     assert.strictEqual(done, false, 'announced and given is not green');
+  });
+  await t.test('an earned Blue Jewel uses the green colors for light and dark schemes', async () => {
+    const { n } = await showEarnedJewel();
+    const cell = page.locator('.bjblock .pcell').nth(n - 1).and(page.locator('.pcell.jearned'));
+    const colors = () => cell.evaluate(el => {
+      const style = getComputedStyle(el);
+      return {
+        background: style.backgroundColor,
+        border: style.borderTopColor,
+        label: getComputedStyle(el.querySelector('.pitem')).color,
+      };
+    });
+    await page.emulateMedia({ colorScheme: 'light' });
+    const light = await colors();
+    assert.deepStrictEqual(light, { background: 'rgb(223, 243, 228)', border: 'rgb(46, 125, 50)', label: 'rgb(27, 31, 36)' },
+      'light Blue Jewel colors: ' + JSON.stringify(light));
+    await page.emulateMedia({ colorScheme: 'dark' });
+    const dark = await colors();
+    assert.deepStrictEqual(dark, { background: 'rgb(27, 45, 34)', border: 'rgb(111, 212, 138)', label: 'rgb(111, 212, 138)' },
+      'dark Blue Jewel colors: ' + JSON.stringify(dark));
   });
   await t.done();
 })().catch(e => { console.error('FAIL ' + e.message); process.exit(1); });

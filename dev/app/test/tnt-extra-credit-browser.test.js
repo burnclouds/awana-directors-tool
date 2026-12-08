@@ -19,7 +19,7 @@ const server = http.createServer((req, res) => { const f = path.join(app, decode
     assert(await showGroup('T&T'), 'no T&T child in the test data'); await page.waitForTimeout(500);
     const sections = await page.$$eval('.tnt-section', els => els.length);
     assert.strictEqual(sections, 8, '8 T&T emblem sections with Silver and Gold directly under each');
-    // Check Green Emblem 1 section
+    // Check Green Emblem 1 and the award boxes in the following section.
     const geSec = await page.evaluate(() => {
       const sec = Array.from(document.querySelectorAll('.tnt-section')).find(s => s.textContent.includes('Green Emblem 1'));
       if (!sec) return null;
@@ -27,14 +27,16 @@ const server = http.createServer((req, res) => { const f = path.join(app, decode
       const labels = rows.map(r => r.querySelector('.plabel') ? r.querySelector('.plabel').textContent.trim() : '');
       const boxes = rows.map(r => Array.from(r.querySelectorAll('.pcell:not(.pcell-ghost) input[data-key]')).map(i => i.dataset.key.replace(/^[A-Z0-9]+\./, '')));
       const gives = rows.map(r => !!r.querySelector('.pgive'));
-      return { labels, boxes, gives };
+      const lastGives = Array.from(sec.nextElementSibling.querySelectorAll('.tnt-row'), r => !!r.querySelector('.pgive'));
+      return { labels, boxes, gives, lastGives };
     });
     assert(geSec, 'Green Emblem 1 section found');
     assert.deepStrictEqual(geSec.labels.map(l => l.replace(/ ✓$/, '')), ['Green Emblem 1', 'Silver 2', 'Gold 2'], '3 rows: Emblem, Silver 2, Gold 2');
     assert.deepStrictEqual(geSec.boxes[0], ['2.1', '2.2', '2.3', '2.4'], 'Emblem boxes 2.1 to 2.4');
     assert.deepStrictEqual(geSec.boxes[1], ['2.1', '2.2', '2.3', '2.4'], 'Silver 2 boxes 2.1 to 2.4');
     assert.deepStrictEqual(geSec.boxes[2], ['2.1', '2.2', '2.3', '2.4'], 'Gold 2 boxes 2.1 to 2.4');
-    assert.deepStrictEqual(geSec.gives, [true, true, true], 'each row has its own Given box');
+    assert.deepStrictEqual(geSec.gives, [true, false, false], 'Green Emblem 1 keeps its Given box');
+    assert.deepStrictEqual(geSec.lastGives, [true, true, true], 'Yellow Emblem 1 holds its own Given box and both extra-credit boxes');
   });
   await test('a Sparks child has no .tnt-section', async () => {
     assert(await showGroup('Sparks'), 'no Sparks child'); await page.waitForTimeout(500);

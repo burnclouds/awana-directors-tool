@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-season.js'] = '1.99.17';
+(this.AwanaVersions = this.AwanaVersions || {})['app-season.js'] = '1.99.19';
 // Season tabs: Attendance, Games, Awards, Progress, History. Talks to app.js through window.App.
 // The data JSON is the only file we write: season records, roster extras, calendar and rotation. Every edit goes through touchSeason().
 (function () {
@@ -1230,6 +1230,8 @@
         const fullDone = blk.items.every(i => dates[blk.key + '.' + i]);
         const rowDone = isExtraRow ? fullDone : (subItems.length && subItems.every(i => dates[blk.key + '.' + i]));
         const names = blk.awards.map(a => fillName(a, scope)), er = earnedOf(blk.key, scope);
+        // The award's Given / Announced box sits under the part that holds the block's last section (Silver 1: 1.4-1.5), not under every part. The check mark and the earned rule still use all of the block's sections.
+        const lastPart = !isExtraRow || subItems.includes(blk.items[blk.items.length - 1]);
         const ghostCount = b.items.length - subItems.length;
         let cellsHtml = subItems.map(i => cell(blk, scope, i, dates, i, blk.label + ' ' + i)).join('');
         for (let g = 0; g < ghostCount; g++) {
@@ -1239,7 +1241,7 @@
         return '<div class="pblock tnt-row' + (rowDone ? ' done' : '') + (isExtraRow ? ' tnt-extra' : '') + '">' +
           '<span class="plabel">' + esc(blk.label) + (rowDone ? ' ✓' : '') + flagBtn('block', scope, blk.key, '', blk.label) + '</span>' +
           cellsHtml + '<span class="pawards">' + awText + '</span>' +
-          (names.length ? '<span class="prow">' + givenBox(names, fullDone, { book: scope, block: blk.key, items: blk.items }) + '</span>' : '') +
+          (names.length && lastPart ? '<span class="prow">' + givenBox(names, fullDone, { book: scope, block: blk.key, items: blk.items }) + '</span>' : '') +
           '</div>';
       };
       const emblemRow = renderRow(b, b.items, false);
@@ -1352,7 +1354,7 @@
     if (past.length) h += '<p class="status pastyears"><b>' + past.length + ' award' + (past.length === 1 ? '' : 's') + ' from earlier years ' + (past.length === 1 ? 'is' : 'are') + ' not marked given:</b> ' + past.map(esc).join(', ') + '. <button type="button" id="btnPastGiven">Mark given, no date</button></p>';
     // The sheet is long on a phone, so Previous / Next are repeated at its foot (decision 2026-11-03: after the last sign-off you are already there).
     // N102: the child's name stays at the top of the sheet while it scrolls (same size as the record heading).
-    el.innerHTML = '<h2 class="pstick">' + esc(Model.fullName(p)) + '</h2>' + h + '<div class="prfoot"><button type="button" data-prstep="-1">&larr; Previous child</button><button type="button" data-prstep="1">Next child &rarr;</button></div>';
+    el.innerHTML = h + '<div class="prfoot"><button type="button" data-prstep="-1">&larr; Previous child</button><button type="button" data-prstep="1">Next child &rarr;</button></div>';
   }
   App.sheets.renderProgress = renderProgress;
   $('progressWrap').addEventListener('change', e => {      // the + Add sheet menu beside the book tabs

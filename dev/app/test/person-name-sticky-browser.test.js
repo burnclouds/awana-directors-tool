@@ -11,18 +11,22 @@ const { open } = require('./lib/app-page');
     });
     assert(id, 'the TEST data has a child');
     await page.waitForTimeout(500);
-    const before = await page.evaluate(() => document.querySelector('#progressWrap .pstick').getBoundingClientRect().top);
+    // The name now sits in the sticky top block with the sub-tabs (#peSub), above the sheet; there is no separate name row on the sheet.
+    const before = await page.evaluate(() => document.querySelector('.personTop').getBoundingClientRect().top - document.querySelector('main').getBoundingClientRect().top);
+    assert.strictEqual(await page.evaluate(() => document.querySelectorAll('#progressWrap .pstick').length), 0, 'no name row on the sheet');
     await page.evaluate(() => { window.scrollTo(0, 300); document.querySelector('#progressWrap .prfoot, #progressWrap').scrollIntoView({ block: 'center' }); });
     await page.waitForTimeout(200);
     const after = await page.evaluate(() => {
-      const h = document.querySelector('#progressWrap .pstick'), r = h.getBoundingClientRect();
-      return { top: r.top, text: h.textContent, scrolled: window.scrollY > 0 || document.querySelector('#progressWrap').getBoundingClientRect().top < 0 };
+      const h = document.querySelector('.personTop'), r = h.getBoundingClientRect();
+      // The page scrolls inside <main>, so the header is stuck when it sits at the top of <main> (not of the window).
+      return { top: r.top - document.querySelector('main').getBoundingClientRect().top, text: document.querySelector('#peSub h2')?.textContent || '', scrolled: document.querySelector('main').scrollTop > 0 || document.querySelector('#progressWrap').getBoundingClientRect().top < 0 };
     });
     assert(after.text.trim().length > 0, 'the heading shows the child name');
     assert(after.scrolled, 'the page scrolled');
     // Pinned: it is still on screen, and it moved up less than the sheet did (it floats instead of scrolling away).
-    assert(after.top >= 0 && after.top < 200, 'the heading is still on screen: ' + JSON.stringify(after));
-    assert(after.top < before, 'the heading moved up less than the sheet did (floats): ' + before + ' -> ' + after.top);
+    assert(after.top >= -1 && after.top < 3, 'the heading is stuck at the top of the scroller: ' + JSON.stringify(after));
+    assert(await page.evaluate(() => document.querySelector('main').scrollTop) > 200, 'the sheet scrolled a long way under the pinned header');
+    assert(before >= -1 && before < 3, 'the header starts at the top of the scroller: ' + before);
   });
   await t.done();
 })().catch(e => { console.error('FAIL ' + e.message); process.exit(1); });
