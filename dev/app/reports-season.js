@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['reports-season.js'] = '1.37.5';
+(this.AwanaVersions = this.AwanaVersions || {})['reports-season.js'] = '1.37.6';
 // Print reports built from the season file. Added to Reports.LIST; ctx = { master, settings, calendar, season, opts }.
 // opts: group ('Sparks' | 'T&T' | 'Cubbies' | 'Puggles'), kid (Unique ID or ''), room.
 (function (root) {
@@ -201,8 +201,8 @@
   // Pages are built here, not by CSS columns: a row of two strips is as tall as the taller one, rows fill a page up to PAGE_IN inches, and each page is one sheet (so one printed page, and "Choose pages" names it).
   const STRIP_FIRST_IN = 7.85, STRIP_NEXT_IN = 7.85;      // inches of strips that fit on a landscape Letter page (8.1in between the 0.2in margins that setPageStyle gives strips; 0.25in kept spare; 3px rows are counted in flush()). Recalibrated 2026-11-20 from real heights at 10pt: header 0.369in, an award line 0.24in, two lines 0.375in, three 0.562in; a label with its earned text wraps after about 36 characters. N27: page 1 has no heading or tally now, so it is as full as the rest (the heading is hidden by CSS; "Choose pages" still names it)
   // Estimated height of a strip: the name line, each award line (a label about 26 characters or more, with its earned text, wraps to a second line), and padding. A strip never splits, so a child with a long list continues on a second strip when this passes STRIP_MAX_IN.
-  const STRIP_COLS = 3, STRIP_CHARS = 26;      // three strips across a landscape Letter page (3.3in each): a label wraps after about 26 characters (was 34 at 4.5in)
-  const STRIP_MAX_IN = 6.0, awardIn = r => 0.24 + 0.17 * (Math.ceil((r.label.length + (r.earned ? r.earned.length + 8 : 0)) / STRIP_CHARS) - 1), stripIn = rows => 0.37 + rows.reduce((h, r) => h + awardIn(r), 0) + 0.07;      // a little above the measured heights, never below
+  const STRIP_COLS = 3, STRIP_CHARS = 26;      // three strips across a landscape Letter page (3.3in each): a label wraps after about 26 characters; kept at 26 (not 28) so long names never overrun a page
+  const STRIP_MAX_IN = 6.0, awardIn = r => 0.24 + 0.17 * (Math.ceil((r.label.length + (r.earned ? r.earned.length + 3 : 0)) / STRIP_CHARS) - 1), stripIn = rows => 0.37 + rows.reduce((h, r) => h + awardIn(r), 0) + 0.07;      // a little above the measured heights, never below
   // N29: the list to read from on club night: every earned award not yet announced and not held, by group, one line per child and award (the same list as the Announce page, without the boxes).
   function announceList(ctx) {
     const { master, season, calendar, opts } = ctx; if (!season) return need;
