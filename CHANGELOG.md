@@ -4,6 +4,9 @@ What changed in each app version (the `app-version` in `dev/app/index.html`, sho
 
 **Published:** the newest entry marked "live" is the one on GitHub Pages. 1.51.28i is the current release (live 2026-12-09). Playtest builds from `main` are 1.51.28-playtest.N. Older entries are kept as a record.
 
+## 1.51.28-playtest.2 (playtest, unreleased)
+- **Playtest rebuilt on top of the live 1.51.28i release.** Same changes as 1.51.28i (three-across hand-out strips, strip margins, Update, class ticks), with the playtest version bumps for app-reports.js (1.0.2) and reports-season.js (1.37.5). Replaces playtest.1, which had stale script versions.
+
 ## 1.51.28i (built 2026-12-09, live 2026-12-09, letter update to 1.51.28h)
 - **Hand-out strips: three across.** Strips are 3.3in wide, three to a landscape Letter row, with 0.2in margins (choice of 0.1, 0.15 or 0.2in in Options, shown only for strips). Dates read `e: <date>`.
 - **Options: Update.** The Update button applies changes and keeps Options open; the page-list message says what to do.

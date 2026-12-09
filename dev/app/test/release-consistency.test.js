@@ -21,7 +21,7 @@ test('the top CHANGELOG entry matches the live version or the selected playtest 
   assert.match(liveVer || '', /^\d+\.\d+\.\d+[A-Za-z]$/, 'source app-version');
   if (channel === 'playtest') {
     assert.match(candidate || '', /^\d+\.\d+\.\d+$/, 'source app-candidate');
-    assert.match(build || '', /^[a-z]$/, 'source app-candidate-build');
+    assert.match(build || '', /^[1-9]\d*$/, 'source app-candidate-build');
   }
   // A pending playtest candidate may sit on top for either channel: the live release check then passes, and the deploy/ match is checked only where the entry says it is built (below).
   assert(topVer === liveVer || topVer === playtestVer,
