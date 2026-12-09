@@ -2,9 +2,9 @@
 
 What changed in each app version (the `app-version` in `dev/app/index.html`, shown in the title bar and on the Debug tab). Dates are 2026. Versions before 1.50 are taken from the commit messages, which skip some numbers; the work on 1.46 to 1.49 was committed only as part of 1.47 and 1.50.1, so those entries are reconstructed. Versioning for now: stay in the **1.51.x** series (it was 1.50.x before 1.51.00) and bump only the third number; the minor number waits until leaders are told about releases. **1.50.2 was never shipped** (reserved by the Color teams plan, which will renumber).
 
-**Published:** the newest entry marked "live" is the one on GitHub Pages. 1.51.28g is the current release (live 2026-12-06). The next playtest build from `main` will be 1.51.29g. Older entries are kept as a record.
+**Published:** the newest entry marked "live" is the one on GitHub Pages. 1.51.28h is the current release (live 2026-12-08). The next playtest build from `main` will be 1.51.29g. Older entries are kept as a record.
 
-## 1.51.29g (playtest candidate, not live)
+## 1.51.28h (built 2026-12-08, live 2026-12-08, letter update to 1.51.28g)
 - **T&T award boxes under the last part (owner correction).** A Silver or Gold block split across emblems (Silver 1 is 1.1 to 1.5, under Blue Emblem 1 and Red Emblem 1) shows its Given / Announced / Hold box once, under the part with the block's last section. The earned rule still needs every section.
 - **Dark mode: earned Blue Jewel readable.** An earned Sparks slot keeps its green text and background in dark mode.
 - **One sticky Person header on wide screens.** The child's name and the Progress / Attendance / Awards / Registration tabs stay with the search bar while the sheet scrolls. The second name row on the sheet is gone, and the gap above the search bar is removed.

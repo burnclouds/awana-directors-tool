@@ -7,6 +7,11 @@
     --panel:#1c2128; --head:#262d37; --soft:#1a1f26; --rowline:#2b323c; --off:#171b21; --offtxt:#7b8594; --link:#8ab8ff; --bad:#ff8a8a; --okfg:#6fd48a; --okbg:#1b2d22; --okline:#2f5a3c; --donebg:#1b2d22; --doneline:#2f5a3c; --donecell:#1c2128;
     --warnbg:#3a3015; --warntxt:#f0d27a; --chipbg:#22324d; --addbg:#17301f; --addline:#3fae63; --delbg:#3a1c1c; --delline:#e0675a; --chgbg:#3a3015; --chgline:#d8a824; --dangerline:#7a4040; --shadow:rgba(0,0,0,.5); --grid:#566070; }
 }
+/* Dark mode: an earned Blue Jewel (or any earned Sparks slot) is a green cell; its light text was lost on the light green of the light theme's colours. Uses the dark theme's green pair. */
+@media (prefers-color-scheme: dark) {
+  :root .pcell.jearned { background:var(--okbg); border-color:var(--okfg); }      /* :root raises the specificity above the light rule further down (N101), which would otherwise win */
+  :root .pcell.jearned .pitem, :root .pcell.jearned .pitem * { color:var(--okfg); }
+}
 * { box-sizing: border-box; }
 [hidden] { display:none !important; }      /* the hidden attribute always wins (UX-01, CR-06): .bar, .bar label (phone), .qpills and i.info set display, so hidden Reports controls used to draw anyway */
 body { margin:0; font:14px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; color:var(--ink); background:var(--bg); }
@@ -632,8 +637,8 @@ label.btn { position:relative; } label.btn:focus-within { outline:2px solid var(
   .todaybtn[data-today]::after, .todaybtn[data-gtoday]::after, .todaybtn[data-atoday]::after, .todaybtn[data-recvtoday]::after { content:"Now"; font-size:15px; }
   .todaybtn[data-copylast]::after, .todaybtn[data-gsame]::after, .todaybtn[data-asame]::after, .todaybtn[data-rsame]::after { content:"Same"; font-size:15px; }
 }
-/* Wide screens: on a child's Progress sheet the person bar (Person, Previous, Next, group, class) stays at the top of the page while the sheet scrolls under it. Phones have the pinned bar (.prpin) instead. */
-@media (min-width: 761px) { #tab-person:has(#progressWrap:not([hidden])) #personBar { position:sticky; top:0; z-index:6; background:var(--panel); padding:6px 0; margin-top:0; border-bottom:1px solid var(--line); } }
+/* Wide screens: on a child's Progress sheet the top block stays at the top of the page while the sheet scrolls under it: the person bar (search, Person, Previous, Next, filters), then the child's name with the Progress / Attendance / Awards / Registration tabs. The section's 12px top padding is dropped so there is no gap above the search. Phones have the pinned bar (.prpin) instead. */
+@media (min-width: 761px) { #tab-person:has(#progressWrap:not([hidden])) { padding-top:0; } #tab-person:has(#progressWrap:not([hidden])) .personTop { position:sticky; top:0; z-index:6; background:var(--panel); border-bottom:1px solid var(--line); } #tab-person:has(#progressWrap:not([hidden])) #personBar { padding:6px 0 0; margin:0; border:0; } #tab-person:has(#progressWrap:not([hidden])) #peSub { margin:0; padding-bottom:6px; } }
 /* (the old .prbooks book-button colors were here: the tabs are .booktabs now, styled above) */
 .shhead { margin:6px 0; }
 /* To do: one card per child, kept close together. The rows take only the room their text needs, so the Ignore button sits next to the message. */
@@ -941,4 +946,3 @@ table.tg select.tgsel.tgset.team-Red { background-color:#ea9999; border-color:#c
 .clubcal .calq { font-weight:700; }
 
 /* N102: the child's name floats at the top of the progress sheet while it scrolls. */
-.pstick { position:sticky; top:0; z-index:3; margin:-12px -16px 8px; padding:12px 16px 8px; background:var(--panel); border-bottom:1px solid var(--line); font-size:1.5em; }
