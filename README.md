@@ -363,6 +363,7 @@ Regenerate from the repository root with `node dev/tools/generate-readme-invento
 - `test/replay-causes.test.js`
 - `test/replay-open-browser.test.js`
 - `test/replay-report.test.js`
+- `test/report-options-update-browser.test.js`
 - `test/reports-cleanup-browser.test.js`
 - `test/reports-new-browser.test.js`
 - `test/reports-season.test.js`
