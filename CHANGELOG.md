@@ -2,11 +2,15 @@
 
 What changed in each app version (the `app-version` in `dev/app/index.html`, shown in the title bar and on the Debug tab). Dates are 2026. Versions before 1.50 are taken from the commit messages, which skip some numbers; the work on 1.46 to 1.49 was committed only as part of 1.47 and 1.50.1, so those entries are reconstructed. Versioning for now: stay in the **1.51.x** series (it was 1.50.x before 1.51.00) and bump only the third number; the minor number waits until leaders are told about releases. **1.50.2 was never shipped** (reserved by the Color teams plan, which will renumber).
 
-**Published:** the newest entry marked "live" is the one on GitHub Pages. 1.51.28i is the current release (live 2026-12-09). Playtest builds from `main` are 1.51.28-playtest.N. Older entries are kept as a record.
+**Published:** the newest entry marked "live" is the one on GitHub Pages. 1.51.28j is the current release (live 2026-12-09). Playtest builds from `main` are 1.51.28-playtest.N. Older entries are kept as a record.
 
 ## 1.51.28-playtest.3 (playtest, unreleased)
 - **Hand-out strips: page split fixed.** The page estimate counted the old "earned " prefix, so pages broke after about five rows of three; "e: date" is now counted correctly and the pages fill. reports-season.js 1.37.6.
 - **Playtest rebuilt on top of the live 1.51.28i release.** Same changes as 1.51.28i (three-across hand-out strips, strip margins, Update, class ticks), with the playtest version bumps for app-reports.js (1.0.2) and reports-season.js (1.37.5). Replaces playtest.1, which had stale script versions.
+
+## 1.51.28j (built 2026-12-09, live 2026-12-09, letter update to 1.51.28i)
+- **Hand-out strips: page split fixed.** Pages now fill to the bottom: the estimate counted the old "earned " prefix, so pages broke after about five rows of three. "e: date" is counted correctly. reports-season.js 1.37.6.
+- Same release as the playtest 1.51.28-playtest.3 build.
 
 ## 1.51.28i (built 2026-12-09, live 2026-12-09, letter update to 1.51.28h)
 - **Hand-out strips: three across.** Strips are 3.3in wide, three to a landscape Letter row, with 0.2in margins (choice of 0.1, 0.15 or 0.2in in Options, shown only for strips). Dates read `e: <date>`.
