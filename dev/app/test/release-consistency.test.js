@@ -14,7 +14,7 @@ const topVer = top[1] || '', topNote = top[2] || '';
 const sourcePage = read(path.join(dev, 'index.html'));
 const liveVer = meta(sourcePage, 'app-version');
 const candidate = meta(sourcePage, 'app-candidate'), build = meta(sourcePage, 'app-candidate-build');
-const playtestVer = candidate + build;
+const playtestSuffix = '-playtest.' + build, playtestVer = candidate + playtestSuffix;
 const expectedPage = channel === 'playtest' ? playtestVer : liveVer;
 
 test('the top CHANGELOG entry matches the live version or the selected playtest candidate', () => {
@@ -56,7 +56,7 @@ test('when the top entry says it is built in deploy/, the page, scripts and play
     // Selected playtest scripts carry the current build suffix.
     const sourceVersion = v(read(path.join(dev, f)));
     const builtVersion = v(read(path.join(dep, f)));
-    if (builtVersion !== sourceVersion && !(channel === 'playtest' && builtVersion === sourceVersion + build)) {
+    if (builtVersion !== sourceVersion && !(channel === 'playtest' && builtVersion === sourceVersion + playtestSuffix)) {
       bad.push(f + ' ' + sourceVersion + ' (dev) vs ' + builtVersion + ' (deploy)');
     }
   });
