@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-reports.js'] = '1.0.1';
+(this.AwanaVersions = this.AwanaVersions || {})['app-reports.js'] = '1.0.2';
 // Reports tab drawing, report options, and printing share state within this controller.
 (function () {
   const App = window.App, { esc } = App, { X } = Model;

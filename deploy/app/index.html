@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="1.51.28h">
+<meta name="app-version" content="1.51.28i">
 <meta name="app-build" content="2026-12-05">
-<meta name="app-source" content="51bd140+changes">
+<meta name="app-source" content="4813df7+changes">
 <title>AWANA Roster &amp; Reports</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#1f4e79">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1.51.28h">
-<link rel="stylesheet" href="fonts.css?v=1.51.28h">
+<link rel="stylesheet" href="style.css?v=1.51.28i">
+<link rel="stylesheet" href="fonts.css?v=1.51.28i">
 </head>
 <body>
 <a href="#main" class="skiplink" id="skipLink">Skip to content</a>
@@ -534,7 +534,7 @@
       <p>Awards are about what children have <b>earned</b>. <b>Earned</b> is worked out for you (a block finished on Progress, a Blue Jewel from attendance, a book finished). Two things sit on top of it: <b>announcing</b> is the opening-ceremony slide of who earned what, and <b>Given</b> is whether the room leader handed the award over. The Awards tab has two pages: <b>Announce</b> (for the slides) and <b>Hand out</b> (for the room leaders). One bar sets the <b>group</b> (all groups by default), the <b>class</b>, the <b>sort</b> (class and name, award, or date earned) and the <b>night to announce on</b> (the next club night on or after today; change it when it is not for the next night).</p>
       <ul>
         <li><b>To tell the group (Announce page).</b> Every earned award that is not announced yet. <b>Slide images&hellip;</b> draws the slides from this list, as often as you like: fix Progress, draw them again, and the same awards are still there. <b>Mark all announced</b> records the listed awards as told to the group on the current club night and takes them off the slides for good (the Group, Class and Type filters narrow what is marked). Tick <b>Hold</b> on a row to keep that award off the slides until you untick it, for example when you know the child will be away: a held award stays on the list, is skipped by <i>Mark all announced</i>, and still shows on the hand-out list. Awards finished before this season&rsquo;s first club night belong to earlier years and are never listed. Awards on the <i>left off the slide</i> list (Flight 3:16) are never announced.</li>
-        <li><b>To hand out (Hand out page).</b> Everything earned and not given, whether or not it has been announced or held, with the count of each to have ready. <b>Print award strips&hellip;</b> prints one narrow strip per child (about 4.5 inches wide, two across a landscape page) to cut apart for the distribution box: the child&rsquo;s name and class, and each award to give with a box to write the date it was given and a box for the leader&rsquo;s initials (labelled <i>Date</i> and <i>Initials</i> at the top of the strip). The strips hold exactly the awards on this list: earned (or recorded by hand) and not yet Given, leaving out the ignored awards and the end-of-year awards, which have their own list. A child with nothing waiting gets no strip, and the Group picker on the report has an <i>All groups</i> choice. A child who was away stays on the list until the award is given. Leaders mark an award <b>Given</b> on the child&rsquo;s <b>Progress</b> sheet (there is no Given tick on the Awards tab); <i>no date</i> there counts as given with no day shown or printed.</li>
+        <li><b>To hand out (Hand out page).</b> Everything earned and not given, whether or not it has been announced or held, with the count of each to have ready. <b>Print award strips&hellip;</b> prints one narrow strip per child (about 3.3 inches wide, three across a landscape page) to cut apart for the distribution box: the child&rsquo;s name and class, and each award to give with a box to write the date it was given and a box for the leader&rsquo;s initials (labelled <i>Date</i> and <i>Initials</i> at the top of the strip). The strips hold exactly the awards on this list: earned (or recorded by hand) and not yet Given, leaving out the ignored awards and the end-of-year awards, which have their own list. A child with nothing waiting gets no strip, and the Group picker on the report has an <i>All groups</i> choice. A child who was away stays on the list until the award is given. Leaders mark an award <b>Given</b> on the child&rsquo;s <b>Progress</b> sheet (there is no Given tick on the Awards tab); <i>no date</i> there counts as given with no day shown or printed.</li>
         <li><b>End-of-year awards.</b> The awards given at the end-of-year awards (the book awards and the certificates). They are earned and announced like any other, but they are kept off <i>To hand out</i> and wait here, with the count to have ready and a <i>Print end-of-year list&hellip;</i> button; they are marked Given on Progress.</li>
         <li><b>Fixing an announcement.</b> Each earned award on a child&rsquo;s Progress sheet shows an <b>Announced</b> date and a <b>Hold</b> box next to its Given date. Clear the date to take an award back to <i>To tell the group</i>, or type another night to move it. Hold is the same flag as on the Awards tab. Announced and Given never change each other. <b>Undo</b> and <b>History</b> cover every change.</li>
         <li><b>Reports</b> keeps two awards reports: <i>Awards to hand out (a strip per child)</i> and <i>End-of-year awards (list)</i>. <b>Statistics</b> and the <b>Awana store points</b> count awards earned.</li>
@@ -817,9 +817,11 @@
       <span id="qWrap" class="qpills" role="group" aria-label="Quarter"><span id="qLabel">Quarter</span> <button type="button" data-q="Q1">Q1</button><button type="button" data-q="Q2">Q2</button><button type="button" data-q="Q3">Q3</button><button type="button" data-q="Q4">Q4</button><input id="sQuarter" type="hidden"></span>
       <label id="oGroup">Group <select id="oGroupSel"><option>Sparks</option><option>T&amp;T</option><option>Cubbies</option><option>Puggles</option></select></label>
       <label id="oRoom">Class <select id="oRoomSel"></select></label>
+      <fieldset id="oClasses" hidden><legend>Classes (none ticked = all)</legend><div id="oClassList"></div></fieldset>
       <label id="oKid">Child <select id="oKidSel"></select></label>
       <label id="oBooks" hidden>Books <select id="oBooksSel"><option value="current">Current book (class binders)</option><option value="all">Every book started (records files)</option><option value="blank">Blank sheets</option></select></label>
       <label id="oBlanks" hidden>Blank sheets per class <input type="number" id="oBlanksNum" min="1" max="20" value="3" style="width:4em"></label>
+      <label id="oStripMargin" hidden>Strip margin <select id="oStripMarginSel" title="Page margin for the hand-out strips. Smaller fits more on a page; some printers cannot print that close to the edge."><option value="0.1in">0.1 in</option><option value="0.15in">0.15 in</option><option value="0.2in" selected>0.2 in</option></select></label>
       <span id="dateBar" class="barset">
       <label id="oShowLessons" hidden><input type="checkbox" id="oShowLessonsChk"> Show lessons</label><label id="oNoBook" hidden><input type="checkbox" id="oNoBookChk"> Also list children who have not received a book</label><label id="oEmail" hidden><input type="checkbox" id="oEmailChk"> Include email column</label>
       <label id="oOrder">List order <select id="oOrderSel"><option value="color">Color, then first name</option><option value="colorLast">Color, then last name</option></select></label>
@@ -832,6 +834,7 @@
   <div class="dlgbtns">
       <button type="button" id="btnPackSlides" hidden>Slide images&hellip;</button>
       <button id="btnBinders">Print class binders&hellip;</button>
+      <button type="button" id="pgUpdate">Update</button>
       <button type="button" id="pgDone" class="primary">Done</button>
   </div>
 </dialog>
@@ -844,63 +847,63 @@
 <dialog id="ask" class="askdlg"></dialog>
 <datalist id="hbCodes"></datalist>
 
-<script src="csv.js?v=1.51.28h"></script>
-<script src="info.js?v=1.51.28h"></script>
-<script src="model.js?v=1.51.28h"></script>
-<script src="planning-center.js?v=1.51.28h"></script>
-<script src="planning-center-identity.js?v=1.51.28h"></script>
-<script src="pc-registrations.js?v=1.51.28h"></script>
-<script src="calendar.js?v=1.51.28h"></script>
-<script src="rotation.js?v=1.51.28h"></script>
-<script src="teams.js?v=1.51.28h"></script>
-<script src="catalog.js?v=1.51.28h"></script>
-<script src="season.js?v=1.51.28h"></script>
-<script src="datamerge.js?v=1.51.28h"></script>
-<script src="flagtrail.js?v=1.51.28h"></script>
-<script src="location-registry.js?v=1.51.28h"></script>
-<script src="location-code.js?v=1.51.28h"></script>
-<script src="teamplan.js?v=1.51.28h"></script>
-<script src="calendar-safety.js?v=1.51.28h"></script>
-<script src="pace.js?v=1.51.28h"></script>
-<script src="signoff-review.js?v=1.51.28h"></script>
-<script src="attendance-followup.js?v=1.51.28h"></script>
-<script src="intake.js?v=1.51.28h"></script>
-<script src="check.js?v=1.51.28h"></script>
-<script src="validate.js?v=1.51.28h"></script>
-<script src="todo.js?v=1.51.28h"></script>
-<script src="reports.js?v=1.51.28h"></script>
-<script src="reports-season.js?v=1.51.28h"></script>
-<script src="slides.js?v=1.51.28h"></script>
-<script src="stats.js?v=1.51.28h"></script>
-<script src="store.js?v=1.51.28h"></script>
-<script src="save-receipt.js?v=1.51.28h"></script>
-<script src="app.js?v=1.51.28h"></script>
-<script src="app-reports.js?v=1.51.28h"></script>
-<script src="app-ask.js?v=1.51.28h"></script>
-<script src="app-season.js?v=1.51.28h"></script>
-<script src="app-calendar-maker.js?v=1.51.28h"></script>
-<script src="app-person.js?v=1.51.28h"></script>
-<script src="app-signoff-review.js?v=1.51.28h"></script>
-<script src="app-attendance-followup.js?v=1.51.28h"></script>
-<script src="app-todo.js?v=1.51.28h"></script>
-<script src="app-teamgrid.js?v=1.51.28h"></script>
-<script src="app-stats.js?v=1.51.28h"></script>
-<script src="app-store.js?v=1.51.28h"></script>
-<script src="app-options.js?v=1.51.28h"></script>
-<script src="app-update.js?v=1.51.28h"></script>
-<script src="app-sw.js?v=1.51.28h"></script>
-<script src="app-info.js?v=1.51.28h"></script>
-<script src="app-flagpop.js?v=1.51.28h"></script>
-<script src="app-help.js?v=1.51.28h"></script>
-<script src="app-trail.js?v=1.51.28h"></script>
-<script src="app-merge.js?v=1.51.28h"></script>
-<script src="app-flagmode.js?v=1.51.28h"></script>
-<script src="app-flagmarks.js?v=1.51.28h"></script>
-<script src="app-tools.js?v=1.51.28h"></script>
-<script src="app-search.js?v=1.51.28h"></script>
-<script src="app-topbar.js?v=1.51.28h"></script>
-<script src="drive-config.js?v=1.51.28h"></script>
-<script src="drive.js?v=1.51.28h"></script>
-<script src="app-drive.js?v=1.51.28h"></script>
+<script src="csv.js?v=1.51.28i"></script>
+<script src="info.js?v=1.51.28i"></script>
+<script src="model.js?v=1.51.28i"></script>
+<script src="planning-center.js?v=1.51.28i"></script>
+<script src="planning-center-identity.js?v=1.51.28i"></script>
+<script src="pc-registrations.js?v=1.51.28i"></script>
+<script src="calendar.js?v=1.51.28i"></script>
+<script src="rotation.js?v=1.51.28i"></script>
+<script src="teams.js?v=1.51.28i"></script>
+<script src="catalog.js?v=1.51.28i"></script>
+<script src="season.js?v=1.51.28i"></script>
+<script src="datamerge.js?v=1.51.28i"></script>
+<script src="flagtrail.js?v=1.51.28i"></script>
+<script src="location-registry.js?v=1.51.28i"></script>
+<script src="location-code.js?v=1.51.28i"></script>
+<script src="teamplan.js?v=1.51.28i"></script>
+<script src="calendar-safety.js?v=1.51.28i"></script>
+<script src="pace.js?v=1.51.28i"></script>
+<script src="signoff-review.js?v=1.51.28i"></script>
+<script src="attendance-followup.js?v=1.51.28i"></script>
+<script src="intake.js?v=1.51.28i"></script>
+<script src="check.js?v=1.51.28i"></script>
+<script src="validate.js?v=1.51.28i"></script>
+<script src="todo.js?v=1.51.28i"></script>
+<script src="reports.js?v=1.51.28i"></script>
+<script src="reports-season.js?v=1.51.28i"></script>
+<script src="slides.js?v=1.51.28i"></script>
+<script src="stats.js?v=1.51.28i"></script>
+<script src="store.js?v=1.51.28i"></script>
+<script src="save-receipt.js?v=1.51.28i"></script>
+<script src="app.js?v=1.51.28i"></script>
+<script src="app-reports.js?v=1.51.28i"></script>
+<script src="app-ask.js?v=1.51.28i"></script>
+<script src="app-season.js?v=1.51.28i"></script>
+<script src="app-calendar-maker.js?v=1.51.28i"></script>
+<script src="app-person.js?v=1.51.28i"></script>
+<script src="app-signoff-review.js?v=1.51.28i"></script>
+<script src="app-attendance-followup.js?v=1.51.28i"></script>
+<script src="app-todo.js?v=1.51.28i"></script>
+<script src="app-teamgrid.js?v=1.51.28i"></script>
+<script src="app-stats.js?v=1.51.28i"></script>
+<script src="app-store.js?v=1.51.28i"></script>
+<script src="app-options.js?v=1.51.28i"></script>
+<script src="app-update.js?v=1.51.28i"></script>
+<script src="app-sw.js?v=1.51.28i"></script>
+<script src="app-info.js?v=1.51.28i"></script>
+<script src="app-flagpop.js?v=1.51.28i"></script>
+<script src="app-help.js?v=1.51.28i"></script>
+<script src="app-trail.js?v=1.51.28i"></script>
+<script src="app-merge.js?v=1.51.28i"></script>
+<script src="app-flagmode.js?v=1.51.28i"></script>
+<script src="app-flagmarks.js?v=1.51.28i"></script>
+<script src="app-tools.js?v=1.51.28i"></script>
+<script src="app-search.js?v=1.51.28i"></script>
+<script src="app-topbar.js?v=1.51.28i"></script>
+<script src="drive-config.js?v=1.51.28i"></script>
+<script src="drive.js?v=1.51.28i"></script>
+<script src="app-drive.js?v=1.51.28i"></script>
 </body>
 </html>
