@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-season.js'] = '1.99.19';
+(this.AwanaVersions = this.AwanaVersions || {})['app-season.js'] = '1.99.20';
 // Season tabs: Attendance, Games, Awards, Progress, History. Talks to app.js through window.App.
 // The data JSON is the only file we write: season records, roster extras, calendar and rotation. Every edit goes through touchSeason().
 (function () {
@@ -907,14 +907,18 @@
   }
   // 2. To hand out: everything earned and not given (told to the group or not), except the end-of-year awards. The count of each is what to have ready. Given is ticked on the child's Progress sheet.
   // The Given controls on a Hand out or Ceremony row: hand it over today, or hand it over with no date. Same record as Progress's Given box.
-  const giveButtons = r => '<button type="button" class="todaybtn" data-hogtoday="' + esc(r.id) + '" data-hoaward="' + esc(r.award) + '">Given today</button> <label class="uov"><input type="checkbox" data-hognodate="' + esc(r.id) + '" data-hoaward="' + esc(r.award) + '"> no date</label>';
+  // Given on a hand-out row: Given today, or a date typed in the box (for several handouts on one night), or Same date (the last date entered anywhere, as on the progress sheets), or no date.
+  const giveButtons = r => '<button type="button" class="todaybtn" data-hogtoday="' + esc(r.id) + '" data-hoaward="' + esc(r.award) + '">Given today</button> ' +
+    '<input type="date" data-hogdate="' + esc(r.id) + '" data-hoaward="' + esc(r.award) + '" aria-label="Given date for ' + esc(Season.awardLabel(season, r.id, r.award)) + '"> ' +
+    (lastEntered && lastEntered !== App.today() ? '<button type="button" class="todaybtn" data-hogsame="' + esc(r.id) + '" data-hoaward="' + esc(r.award) + '" title="Use the last date entered (' + esc(lastEntered) + ')">Same date</button> ' : '') +
+    '<label class="uov"><input type="checkbox" data-hognodate="' + esc(r.id) + '" data-hoaward="' + esc(r.award) + '"> no date</label>';
   function handOutSection(kids) {
     const rows = []; kids.forEach(p => Season.toHandOut(season, idOf(p), grpOf(p), App.calendar).forEach(r => { rows.push({ id: idOf(p), p, award: r.award, date: r.earned || r.announced, hand: !r.earned, noDate: r.earnedNoDate, ann: r.announced, annNoDate: r.annNoDate }); }));
     const sorted = sortRows(rows);
     const start = '<section class="pcard waiting" id="awSecHand"><h3>To hand out (' + sorted.length + ')</h3>';
     if (!sorted.length) return start + '<p class="status">Nothing earned is waiting to be given' + roomNote() + '.</p></section>';
-    return start + '<p class="status">Earned, and the child does not have it in hand yet. Room leaders mark an award <b>Given</b> on the child’s Person record, Progress sub-tab when they hand it over; until then it stays here. <b>To have ready:</b> ' + tally(sorted) + ' <button type="button" id="btnAwHandPrint" title="Prints the awards on this list as a strip per child, to cut apart.">Print award strips&hellip;</button></p>' +
-      '<table class="roster"><thead><tr><th>Name</th><th>Class</th><th>Award</th><th>Earned</th><th>Announced</th><th>Given</th></tr></thead><tbody>' + sorted.map(r => '<tr data-id="' + esc(r.id) + '"><td>' + nameLink(r.p) + '</td><td>' + roomCell(r.p) + '</td><td>' + esc(Season.awardLabel(season, r.id, r.award)) + '</td><td class="status">' + esc(r.hand ? 'by hand' : r.noDate ? 'no date' : r.date ? MD(r.date) : '') + '</td><td class="status">' + esc(r.ann ? MD(r.ann) : r.annNoDate ? 'told, no date' : 'not yet') + '</td><td>' + giveButtons(r) + '</td></tr>').join('') + '</tbody></table></section>';
+    return start + '<p class="status">Earned, and the child does not have it in hand yet. Room leaders mark an award <b>Given</b> on the child’s Person record, Progress sub-tab when they hand it over; until then it stays here. <b>To have ready:</b> ' + tally(sorted) + '</p>' +
+      '<table class="roster"><thead><tr><th>Name</th><th>Class</th><th>Award</th><th>Earned</th><th>Announced</th><th>Given</th></tr></thead><tbody>' + sorted.map(r => '<tr data-id="' + esc(r.id) + '"><td>' + nameLink(r.p) + '</td><td>' + roomCell(r.p) + '</td><td>' + esc(Season.awardLabel(season, r.id, r.award)) + '</td><td class="status">' + esc(r.hand ? 'by hand' : r.noDate ? 'no date' : r.date ? MD(r.date) : '') + '</td><td class="status">' + esc(r.ann ? MD(r.ann) : r.annNoDate ? 'told, no date' : 'not yet') + '</td><td>' + giveButtons(r) + '</td></tr>').join('') + '</tbody></table>' + '<p><button type="button" id="btnAwStrips">Print award strips&hellip;</button></p></section>';
   }
   // 3. End-of-year awards: tagged awards earned and not yet given; they wait here for the end-of-year awards (Given is ticked on Progress).
   function ceremonySection(kids) {
@@ -961,6 +965,12 @@
   });
   $('awardsWrap').addEventListener('change', e => {
     const t = e.target;
+    if (t.matches('input[data-hogdate]')) {      // a date typed on a hand-out row: Given on that date (remembered for Same date, as on the progress sheets)
+      if (!t.value) return;
+      if (!/^\d{4}-\d\d-\d\d$/.test(t.value) || +t.value.slice(0, 4) < 2000) { App.ask.alert('Type the date as a full date, for example 2026-12-09.'); t.value = ''; return; }
+      lastEntered = t.value;
+      try { Season.setGiven(season, t.dataset.hogdate, t.dataset.hoaward, t.value); } catch (err) { App.ask.alert(err.message); } touchSeason(); renderAwards(); return;
+    }
     if (t.matches('input[data-hold]')) {      // Hold: keep this award off the slides (and out of Mark all announced) until it is released; the same flag as on the Progress sheet
       Season.setHold(season, t.closest('tr').dataset.id, t.dataset.hold, t.checked); touchSeason(); renderAwards();
     }
@@ -969,6 +979,8 @@
   $('awardsWrap').addEventListener('click', e => {
     const hgt = e.target.closest && e.target.closest('button[data-hogtoday]');
     if (hgt) { try { Season.setGiven(season, hgt.dataset.hogtoday, hgt.dataset.hoaward, App.today()); } catch (err) { App.ask.alert(err.message); } touchSeason(); renderAwards(); return; }
+    const hsame = e.target.closest && e.target.closest('button[data-hogsame]');
+    if (hsame) { if (!lastEntered) return; try { Season.setGiven(season, hsame.dataset.hogsame, hsame.dataset.hoaward, lastEntered); } catch (err) { App.ask.alert(err.message); } touchSeason(); renderAwards(); return; }
     const hgn = e.target.closest && e.target.closest('input[data-hognodate]');
     if (hgn) { try { Season.setGiven(season, hgn.dataset.hognodate, hgn.dataset.hoaward, hgn.checked ? App.today() : '', { noDate: true }); } catch (err) { App.ask.alert(err.message); hgn.checked = false; } touchSeason(); renderAwards(); return; }
     const awp = e.target.closest && e.target.closest('a[data-awprog]');
@@ -982,7 +994,8 @@
       const n = Season.announce(season, night, picks); if (n) { touchSeason(); App.flash('Marked ' + n + ' award' + (n === 1 ? '' : 's') + ' announced on ' + MD(night) + '.', 'info'); } renderAwards(); return;
     }
     if (id === 'btnAwAnnPrint') { App.showReport('announceList'); App.reportOptions({ group: ui.awGroup === 'All' ? '' : ui.awGroup, room: ui.awRoom }); return; }      // N29: the club-night list, for the group and class picked here
-    if (id === 'btnAwHandPrint') { App.showReport('handOut'); App.reportOptions({ group: ui.awGroup === 'All' ? '' : ui.awGroup, room: ui.awRoom }); return; }      // All groups prints every group (the report has an All groups choice)
+      // All groups prints every group (the report has an All groups choice)
+    if (id === 'btnAwStrips') { App.showReport('handOut'); App.reportOptions({ group: ui.awGroup === 'All' ? '' : ui.awGroup, room: ui.awRoom }); return; }      // shortcut to the Reports page, hand-out strips (the same as Print on the Reports tab)
     if (id === 'btnAwCeremony') { App.reportOptions({ group: ui.awGroup === 'All' ? 'Sparks' : ui.awGroup, room: ui.awRoom }); App.showReport('ceremony'); if (ui.awGroup === 'All') App.flash('This list prints one group at a time: Sparks is showing. Change the Group above the report for the others.', 'info'); }
   });
   // Slide images: the awards earned and not yet announced (and not held) drawn as the 1920x1080 "Awards Earned" slides (slides.js), one PNG per group or all in a ZIP. The night is only the title and the Adult Memorization night.

@@ -1,0 +1,33 @@
+// Hand out: a date typed on a row gives the award on that date; Same date gives the next row the last date entered (as on the progress sheets).
+// Invented test club only. Usage: NODE_PATH=<dir with playwright> node test/handout-date-browser.test.js
+const assert = require('assert'), fs = require('fs'), path = require('path');
+const { chromium } = require('playwright');
+const app = path.join(__dirname, '..'), td = path.join(app, '..', 'test-data'), DATA = path.join(td, fs.readdirSync(td).find(f => /TEST.*\.json$/.test(f)));
+let passed = 0, failed = 0;
+async function test(name, fn) { try { await fn(); passed++; console.log('  ok   ' + name); } catch (e) { failed++; console.log('  FAIL ' + name + '\n       ' + String(e.message).split('\n')[0]); } }
+setTimeout(() => { console.log('timed out'); process.exit(2); }, 170000).unref();
+(async () => {
+  const browser = await chromium.launch(), url = 'file://' + path.join(app, 'index.html');
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 } }), page = await ctx.newPage(), errs = [];
+  page.on('pageerror', e => errs.push(e.message)); page.on('dialog', d => d.accept());
+  await page.goto(url); await page.evaluate(() => { App.today = () => '2026-12-09'; }); await page.setInputFiles('#splashFiles', [DATA]); await page.waitForFunction(() => /\d+ active/.test(document.getElementById('status').textContent));
+  await page.evaluate(() => { const s = App.season, M = Model; const kids = App.master.people.filter(p => M.isActive(p) && M.isClubber(p) && M.groupOf(M.room(p)) === 'Sparks').slice(0, 2);
+    kids.forEach((p, i) => Season.addAward(s, '2026-10-21', p[M.X.ID], 'Test Award ' + (i + 1))); App.touch(); window.__ids = kids.map(p => p[M.X.ID]); });
+  await page.evaluate(() => { App.showTab('awards'); App.showReport && 0; }); await page.evaluate(() => { document.querySelector('[data-awsub="hand"]').click(); }); await page.waitForTimeout(300);
+
+  await test('a date typed on a hand-out row gives the award on that date', async () => {
+    const box = page.locator('input[data-hogdate]').first(); const id = await box.getAttribute('data-hogdate');
+    await box.fill('2026-12-02'); await box.dispatchEvent('change'); await page.waitForTimeout(300);
+    const got = await page.evaluate(id => { const s = App.season; return Season.givenShown(s, id, 'Test Award 1'); }, id);
+    assert.strictEqual(got, '2026-12-02', 'given date: ' + got);
+  });
+  await test('Same date on the next row gives it the last date entered', async () => {
+    const btn = page.locator('button[data-hogsame]').first(); assert.strictEqual(await btn.count(), 1, 'Same date button shows');
+    const id = await btn.getAttribute('data-hogsame'), award = await btn.getAttribute('data-hoaward');
+    await btn.click(); await page.waitForTimeout(300);
+    const got = await page.evaluate(([id, award]) => Season.givenShown(App.season, id, award), [id, award]);
+    assert.strictEqual(got, '2026-12-02', 'given date: ' + got);
+  });
+  await test('no script errors', async () => assert.deepStrictEqual(errs, []));
+  console.log(passed + ' passed, ' + failed + ' failed'); await browser.close(); process.exit(failed ? 1 : 0);
+})().catch(e => { console.log('FAIL ' + e.stack); process.exit(1); });

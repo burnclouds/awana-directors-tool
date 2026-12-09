@@ -47,7 +47,7 @@
       "btnAnnounce": "id",
       "btnAwAnnPrint": "id",
       "btnAwCeremony": "id",
-      "btnAwHandPrint": "id",
+      "btnAwStrips": "id",
       "btnAwImages": "id",
       "btnStartSeason": "id",
       "tab-awards": "id"

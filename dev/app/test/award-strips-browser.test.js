@@ -33,7 +33,7 @@ setTimeout(() => { console.log('timed out'); process.exit(2); }, 170000).unref()
     assert.strictEqual(badge, rows, 'the badge and the list agree'); assert.strictEqual(strips, rows, 'the strips carry the same ' + rows + ' awards as the tab');
   });
   await test('the Awards tab button prints all groups when Group is All: no message, Group on the report is All groups', async () => {
-    await page.evaluate(() => App.showTab('awards')); await page.waitForTimeout(200); await page.click('#btnAwHandPrint').catch(async () => { await page.evaluate(() => document.getElementById('btnAwHandPrint').click()); }); await page.waitForTimeout(500);
+    await page.evaluate(() => App.showTab('awards')); await page.waitForTimeout(200); await page.click('#btnAwStrips').catch(async () => { await page.evaluate(() => document.getElementById('btnAwStrips').click()); }); await page.waitForTimeout(500);
     assert(await page.isVisible('#tab-reports')); assert.strictEqual(await page.inputValue('#oGroupSel'), ''); assert(!(await page.isVisible('#flash:has-text("one group at a time")').catch(() => false)), 'no Sparks-only message');
   });
   await test('a child with 30 awards gets continued strips; every sheet is landscape; a strip is 3.3in wide (317px) and rows hold three', async () => {
@@ -57,7 +57,7 @@ setTimeout(() => { console.log('timed out'); process.exit(2); }, 170000).unref()
   await test('the Awards tab button carries the Class picker: only that class prints (and the report says so)', async () => {
     const room = await page.evaluate(() => { const s = App.season, c = App.master.people.filter(p => Model.isActive(p) && Model.isClubber(p) && Model.groupOf(Model.room(p)) === 'Sparks'); const rooms = [...new Set(c.map(Model.room))]; return rooms.find(r => c.some(p => Model.room(p) === r && Season.toHandOut(s, p[Model.X.ID], 'Sparks', App.calendar).length)) || rooms[0]; });
     await page.evaluate(() => App.showTab('awards')); await page.waitForTimeout(250); await page.selectOption('#awGroup', 'Sparks').catch(() => {}); await page.selectOption('#awRoom', room); await page.waitForTimeout(250);
-    await page.evaluate(() => document.getElementById('btnAwHandPrint').click()); await page.waitForTimeout(600);
+    await page.evaluate(() => document.getElementById('btnAwStrips').click()); await page.waitForTimeout(600);
     assert.strictEqual(await page.inputValue('#oRoomSel'), room, 'the Class picker shows the class'); const cls = await page.$$eval('#report .stripname span', s => [...new Set(s.map(x => x.textContent))]); assert(cls.length >= 1 && cls.every(c => c === room), 'only ' + room + ': ' + cls.join(','));
   });
   await test('long award names: strips still never overflow a page (one PDF page per sheet)', async () => {

@@ -4,6 +4,11 @@ What changed in each app version (the `app-version` in `dev/app/index.html`, sho
 
 **Published:** the newest entry marked "live" is the one on GitHub Pages. 1.51.28j is the current release (live 2026-12-09). Playtest builds from `main` are 1.51.28-playtest.N. Older entries are kept as a record.
 
+## 1.51.28-playtest.4 (playtest, unreleased)
+- **Hand out: date on each row.** A date box and a Same date button sit beside Given today and no date, so several handouts can be signed off with one date. The Same date button uses the last date entered anywhere, as on the progress sheets.
+- **Print award strips** is a link at the foot of the Hand out page, in the same place as Print the list on Announce.
+- app-season.js 1.99.20.
+
 ## 1.51.28-playtest.3 (playtest, unreleased)
 - **Hand-out strips: page split fixed.** The page estimate counted the old "earned " prefix, so pages broke after about five rows of three; "e: date" is now counted correctly and the pages fill. reports-season.js 1.37.6.
 - **Playtest rebuilt on top of the live 1.51.28i release.** Same changes as 1.51.28i (three-across hand-out strips, strip margins, Update, class ticks), with the playtest version bumps for app-reports.js (1.0.2) and reports-season.js (1.37.5). Replaces playtest.1, which had stale script versions.
