@@ -72,17 +72,18 @@ test('playtest changes require a new version compared with the committed playtes
   checkRefusals(tmp, /STOP: source files changed but playtest app-version is unchanged/, [['playtest']]);
   // Pin the committed letter for this case so future changes to the source release can still use this fixture.
   const index = 'dev/app/index.html', committed = 'deploy/playtest/app/index.html';
-  const withLetter = (html, meta, letter) => html.replace(
-    new RegExp('(name="' + meta + '" content="[^"]*)[a-z]"'), (_, prefix) => prefix + letter + '"');
-  write(tmp, committed, withLetter(read(tmp, committed), 'app-version', 'd'));
+  const setMeta = (html, meta, value) => html.replace(
+    new RegExp('(name="' + meta + '" content=")[^"]*"'), (_, prefix) => prefix + value + '"');
+  const candidate = read(tmp, index).match(/name="app-candidate" content="([^"]*)"/)[1];
+  write(tmp, committed, setMeta(read(tmp, committed), 'app-version', candidate + '-playtest.5'));
   git(tmp, 'add', '-f', committed);
-  git(tmp, '-c', 'user.email=test@example.invalid', '-c', 'user.name=TEST', 'commit', '-qm', 'TEST letter d baseline');
+  git(tmp, '-c', 'user.email=test@example.invalid', '-c', 'user.name=TEST', 'commit', '-qm', 'TEST playtest build 5 baseline');
 
-  write(tmp, index, withLetter(read(tmp, index), 'app-candidate-build', 'a'));
+  write(tmp, index, setMeta(read(tmp, index), 'app-candidate-build', '4'));
   checkRefusals(tmp, /STOP: playtest app-version moves backward/, [['playtest']]);
-  write(tmp, index, withLetter(read(tmp, index), 'app-candidate-build', 'e'));
+  write(tmp, index, setMeta(read(tmp, index), 'app-candidate-build', '6'));
   succeeded(run(tmp, 'playtest'));
-  assert.match(read(tmp, committed), /name="app-version" content="\d+\.\d+\.\d+e"/);
+  assert.match(read(tmp, committed), /name="app-version" content="\d+\.\d+\.\d+-playtest\.6"/);
   assert.strictEqual(read(tmp, deployed), updated);
 });
 

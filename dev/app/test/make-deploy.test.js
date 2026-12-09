@@ -58,16 +58,16 @@ test('playtest stamps the candidate version and the selected script versions', (
   const live = read(tmp, 'deploy/app/index.html');
   write(tmp, index, read(tmp, index)
     .replace(/(name="app-candidate" content=")[^"]*/, '$1' + '9.8.7')
-    .replace(/(name="app-candidate-build" content=")[^"]*/, '$1z'));
+    .replace(/(name="app-candidate-build" content=")[^"]*/, '$112'));
   const result = run(tmp, 'playtest');
   assert.strictEqual(result.code, 0, result.out);
-  assert.match(read(tmp, built, 'index.html'), /name="app-version" content="9\.8\.7z"/);
-  assert.match(read(tmp, built, 'index.html'), /app\.js\?v=9\.8\.7z"/);
-  assert.match(read(tmp, built, 'sw.js'), /const RELEASE = '9\.8\.7z\+/);
+  assert.match(read(tmp, built, 'index.html'), /name="app-version" content="9\.8\.7-playtest\.12"/);
+  assert.match(read(tmp, built, 'index.html'), /app\.js\?v=9\.8\.7-playtest\.12"/);
+  assert.match(read(tmp, built, 'sw.js'), /const RELEASE = '9\.8\.7-playtest\.12\+/);
   for (const script of ['app.js', 'app-drive.js', 'app-season.js', 'app-tools.js', 'app-update.js',
     'calendar.js', 'calendar-safety.js', 'drive.js', 'reports.js', 'reports-season.js', 'season.js']) {
     const versionLine = read(tmp, 'dev/app', script).split('\n')[0];
-    assert.strictEqual(read(tmp, built, script).split('\n')[0], versionLine.replace(/';$/, "z';"));
+    assert.strictEqual(read(tmp, built, script).split('\n')[0], versionLine.replace(/';$/, "-playtest.12';"));
   }
   assert.strictEqual(read(tmp, built, 'pace.js').split('\n')[0], read(tmp, 'dev/app', 'pace.js').split('\n')[0]);
   assert.strictEqual(read(tmp, 'deploy/app/index.html'), live);
@@ -78,7 +78,7 @@ test('playtest stamps the candidate version and the selected script versions', (
 test('playtest refuses missing or malformed candidate metadata before changing deploy/', () => {
   const tmp = deployCopy(), index = 'dev/app/index.html', source = read(tmp, index), before = sum(tmp);
   for (const [tag, value] of [
-    ['app-candidate-build', null], ['app-candidate-build', '4'], ['app-candidate-build', 'D'], ['app-candidate-build', 'dd'],
+    ['app-candidate-build', null], ['app-candidate-build', '0'], ['app-candidate-build', 'D'], ['app-candidate-build', 'e'], ['app-candidate-build', '1.5'],
     ['app-candidate', null], ['app-candidate', '9.8.7a'],
   ]) {
     const pattern = new RegExp('^<meta name="' + tag + '" content="[^"]*">\\n', 'm');
