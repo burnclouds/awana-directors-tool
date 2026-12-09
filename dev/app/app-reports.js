@@ -148,7 +148,7 @@
       pages: printableSheets().map(sheet => [sheet.dataset.binderReport, sheet.dataset.blankForm, sheet.querySelector('h2')?.textContent]) };
   }
   function renderBundle(b) {
-    ['oRoom', 'oGroup', 'oKid', 'calNote', 'oNoBook', 'oShowLessons', 'oBooks', 'oBlanks', 'oEmail'].forEach(id => { $(id).hidden = true; });
+    ['oRoom', 'oGroup', 'oKid', 'calNote', 'oNoBook', 'oShowLessons', 'oBooks', 'oBlanks', 'oEmail', 'oStripMargin'].forEach(id => { $(id).hidden = true; });
     if (isCover()) return renderCover(b);
     // Bundle options come from the reports in it. Its quarter is independent of the app-wide quarter.
     const bundleOptions = new Set(b.items.flatMap(item => Reports.LIST.find(r => r.id === item.report)?.opts || []));
@@ -181,7 +181,8 @@
   // The paper: the first sheet decides the page (so the printout does not start with a blank page, which a named page on the very first sheet causes); a sheet of the other orientation gets its own named page.
   function setPageStyle() {
     const sheets = [...document.querySelectorAll('#report .sheet:not(.emptysheet,.skip)')], first = sheets[0] && sheets[0].classList.contains('landscape') ? 'landscape' : 'portrait', other = first === 'landscape' ? 'portrait' : 'landscape';
-    const firstNotes = !!sheets[0] && sheets[0].classList.contains('notes'), punchOn = o => sheets.some(x => x.classList.contains('punch') && x.classList.contains(o)), margin = o => punchOn(o) ? (sheets.some(x => x.classList.contains('punch') && x.classList.contains('notes')) ? '0.3in 0.4in 0.3in 0.85in' : '0.5in 0.4in 0.5in 0.85in') : firstNotes ? '0.25in' : o === 'landscape' ? '0.4in' : '0.5in'; let st = document.getElementById('pageStyle');
+    $('oStripMargin').hidden = !sheets.some(x => x.classList.contains('strips'));      // the margin choice only matters when hand-out strips print
+    const firstNotes = !!sheets[0] && sheets[0].classList.contains('notes'), punchOn = o => sheets.some(x => x.classList.contains('punch') && x.classList.contains(o)), margin = o => punchOn(o) ? (sheets.some(x => x.classList.contains('punch') && x.classList.contains('notes')) ? '0.3in 0.4in 0.3in 0.85in' : '0.5in 0.4in 0.5in 0.85in') : firstNotes ? '0.25in' : o === 'landscape' && sheets.some(x => x.classList.contains('strips')) ? $('oStripMarginSel').value : o === 'landscape' ? '0.4in' : '0.5in'; let st = document.getElementById('pageStyle');
     if (!st) { st = document.createElement('style'); st.id = 'pageStyle'; document.head.appendChild(st); }
     st.textContent = '@page { size: ' + first + '; margin: ' + margin(first) + '; } ' + (!firstNotes && sheets.some(x => x.classList.contains('notes')) ? '#report .sheet.notes { page: pgnotes; } @page pgnotes { size: portrait; margin: ' + (sheets.some(x => x.classList.contains('notes') && x.classList.contains('punch')) ? '0.3in 0.4in 0.3in 0.85in' : '0.25in') + '; } ' : '') + (sheets.some(x => x.classList.contains(other)) ? '#report .sheet.' + other + ' { page: pg' + other + '; } @page pg' + other + ' { size: ' + other + '; margin: ' + margin(other) + '; }' : '');
   }
@@ -356,7 +357,22 @@
     if (isClassPrint() || isCover()) { clearClassPages(); $('btnPrint').disabled = true; }
     const bundle = bundleOf();
     if (!bundle) configureReportControls(Reports.LIST.find(r => r.id === sel.value) || Reports.LIST[0]);
-    $('reportPageOptions').textContent = 'The page list will update after you close Options.';
+    $('reportPageOptions').textContent = 'Click Update to show these changes here, or Close to show them and leave Options.';
+  }
+  // Update: show the changes now and keep Options open (the page list is redrawn), so the user does not have to close and reopen it.
+  function updateReportOptions() {
+    if (!reportOptionsDialog.open) return;
+    const title = $('sClub').value;
+    reportOptionsDialog.close();
+    if (reportFiltersChanged) {
+      if (!$('tWrap').hidden && title !== previousReportTitle) App.reportHost.setClubTitle(title.trim() && title.trim() !== App.reportHost.autoClub() ? title : '');
+      reportFiltersChanged = false;
+      renderReport();
+    }
+    previousReportTitle = $('sClub').value;
+    showReportPages();
+    reportOptionsDialog.showModal();
+    $('reportPageOptions').textContent = 'Shown. Change more options, then click Update or Close.';
   }
   function closeReportOptions() {
     if (!reportOptionsDialog.open) return;
@@ -384,12 +400,22 @@
     reportOptionsDialog.scrollTop = 0;
   });
   $('pgDone').addEventListener('click', closeReportOptions);
+  $('pgUpdate').addEventListener('click', updateReportOptions);
   $('oShowLessonsChk').addEventListener('change', () => reportOptionChanged());
   reportOptionsDialog.addEventListener('cancel', e => { e.preventDefault(); closeReportOptions(); });
 
+  // Classes for the hand-out strips: a tick box per class in the Group picker's group (All groups: every class). Ticks carry over when the group changes.
+  function classBoxes() { return [...$('oClassList').querySelectorAll('input:checked')].map(x => x.value); }
+  function drawClassBoxes(ticked) {
+    if (!App.master) return;
+    const box = $('oClassList'), g = $('oGroupSel').value, cur = ticked || classBoxes();
+    const rooms = Reports.roomsOf(Reports.kids(App.master)).filter(r => !g || Model.groupOf(r) === g);
+    box.innerHTML = rooms.map(r => '<label><input type="checkbox" value="' + esc(r) + '"' + (cur.includes(r) ? ' checked' : '') + '> ' + esc(r) + '</label>').join('') || '<span class="status">No classes</span>';
+  }
   function configureReportControls(def) {
     const o = def.opts || [];
-    $('oRoom').hidden = !o.includes('room');
+    const strips = def.id === 'handOut';      // hand-out strips take several classes at once (the Classes boxes); the single Class picker is for the other reports
+    $('oRoom').hidden = !o.includes('room') || strips; $('oClasses').hidden = !strips; if (strips) drawClassBoxes();
     // A report with groupAll (Awards to hand out) has an "All groups" choice in the Group picker; a report without it never sees that choice.
     const gsel0 = $('oGroupSel'), allOpt = [...gsel0.options].find(x => x.value === '');
     if (o.includes('groupAll') && !allOpt) gsel0.insertBefore(new Option('All groups', ''), gsel0.firstChild); else if (!o.includes('groupAll') && allOpt) { const was = gsel0.value === ''; allOpt.remove(); if (was) gsel0.value = 'Sparks'; }
@@ -422,7 +448,7 @@
     $('bNote').textContent = reportOptionSummary();
     if (!App.master && def.requiresRoster !== false) { $('report').innerHTML = '<p class="status">Load a roster first.</p>'; return; }
     const rs = $('oRoomSel'), ks = $('oKidSel');
-    const html = def.render({ master: App.master, settings: Object.assign({}, App.settings, { quarter: reportQuarter() }), calendar: App.calendar, rotation: App.rotation, season: App.season, today: App.today(), progressSheet: (p, book) => App.sheets.html(p, book), opts: { room: rs.value, order: $('oOrderSel').value, group: $('oGroupSel').value, kid: ks.value, books: o.includes('books') ? $('oBooksSel').value : '', blanks: o.includes('books') && $('oBooksSel').value === 'blank' ? Math.max(1, Math.min(20, parseInt($('oBlanksNum').value, 10) || 3)) : 0, noBook: o.includes('noBook') && $('oNoBookChk').checked, lessons: o.includes('lessons') && $('oShowLessonsChk').checked, email: o.includes('email') && $('oEmailChk').checked } });      // the night only counts for reports that show the Night box
+    const html = def.render({ master: App.master, settings: Object.assign({}, App.settings, { quarter: reportQuarter() }), calendar: App.calendar, rotation: App.rotation, season: App.season, today: App.today(), progressSheet: (p, book) => App.sheets.html(p, book), opts: { room: sel.value === 'handOut' ? '' : rs.value, rooms: sel.value === 'handOut' ? classBoxes() : [], order: $('oOrderSel').value, group: $('oGroupSel').value, kid: ks.value, books: o.includes('books') ? $('oBooksSel').value : '', blanks: o.includes('books') && $('oBooksSel').value === 'blank' ? Math.max(1, Math.min(20, parseInt($('oBlanksNum').value, 10) || 3)) : 0, noBook: o.includes('noBook') && $('oNoBookChk').checked, lessons: o.includes('lessons') && $('oShowLessonsChk').checked, email: o.includes('email') && $('oEmailChk').checked } });      // the night only counts for reports that show the Night box
     // Contact and medical details come from the last Planning Center export; say how old it is.
     $('report').innerHTML = ['binderClass', 'binderAll', 'volunteers', 'photos'].includes(def.id) && App.master && App.master.pcAsOf ?
       html.replace(/<\/h2>/g, '</h2><p class="sub asof">Planning Center data as of ' + esc(App.master.pcAsOf) + '</p>') : html;
@@ -488,6 +514,7 @@
     if (sel.value === 'progressSheets') { psAll = !o.room; psAuto = false; }
     configureReportControls(def);
     rs.value = o.room || '';
+    if (sel.value === 'handOut') drawClassBoxes(o.room ? [o.room] : []);
     configureReportControls(def);
     ks.value = o.kid || '';
     renderReport();
@@ -598,7 +625,9 @@
   });
   $('oGroupSel').addEventListener('change', () => { $('oKidSel').value = ''; $('oRoomSel').value = ''; });
   sel.addEventListener('change', renderReport);
-  ['oNoBookChk', 'oEmailChk', 'oRoomSel', 'oOrderSel', 'oGroupSel', 'oKidSel', 'oBooksSel', 'oBlanksNum'].forEach(id => $(id).addEventListener('change', reportOptionChanged));
+  $('oClassList').addEventListener('change', reportOptionChanged);
+  $('oGroupSel').addEventListener('change', () => { if (sel.value === 'handOut') drawClassBoxes(); });
+  ['oNoBookChk', 'oEmailChk', 'oStripMarginSel', 'oRoomSel', 'oOrderSel', 'oGroupSel', 'oKidSel', 'oBooksSel', 'oBlanksNum'].forEach(id => $(id).addEventListener('change', reportOptionChanged));
   // A group button shows that group's reports: the one used last in it, or its first.
   $('rSubs').addEventListener('click', e => {
     const b = e.target.closest('button[data-rsub]'); if (!b) return;

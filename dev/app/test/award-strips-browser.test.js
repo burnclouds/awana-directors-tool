@@ -1,4 +1,4 @@
-// Awards to hand out: one narrow strip per child (4.5in, two columns on landscape Letter), all groups in one run, the same "earned and not given" rule as the Awards tab.
+// Awards to hand out: one narrow strip per child (3.3in, three columns on landscape Letter), all groups in one run, the same "earned and not given" rule as the Awards tab.
 // Invented test club only. Usage: NODE_PATH=<dir with playwright> node test/award-strips-browser.test.js
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
@@ -36,9 +36,9 @@ setTimeout(() => { console.log('timed out'); process.exit(2); }, 170000).unref()
     await page.evaluate(() => App.showTab('awards')); await page.waitForTimeout(200); await page.click('#btnAwHandPrint').catch(async () => { await page.evaluate(() => document.getElementById('btnAwHandPrint').click()); }); await page.waitForTimeout(500);
     assert(await page.isVisible('#tab-reports')); assert.strictEqual(await page.inputValue('#oGroupSel'), ''); assert(!(await page.isVisible('#flash:has-text("one group at a time")').catch(() => false)), 'no Sparks-only message');
   });
-  await test('a child with 30 awards gets continued strips; every sheet is landscape; a strip is 4.5in wide (432px) and rows hold two', async () => {
+  await test('a child with 30 awards gets continued strips; every sheet is landscape; a strip is 3.3in wide (317px) and rows hold three', async () => {
     await toReport(''); const m = await page.evaluate(id => { const s = [...document.querySelectorAll('#report .strip')], w = s.map(x => Math.round(x.getBoundingClientRect().width)); return { cont: s.filter(x => /continued/.test(x.textContent)).length, widths: [...new Set(w)], rowMax: Math.max(...[...document.querySelectorAll('#report .striprow')].map(r => r.children.length)), land: [...document.querySelectorAll('#report .sheet')].every(x => x.classList.contains('landscape')) }; }, seeded.long);
-    assert(m.cont >= 1, 'continued strips: ' + m.cont); assert(m.land, 'landscape'); assert.strictEqual(m.rowMax, 2, 'two across'); assert(m.widths.length === 1 && Math.abs(m.widths[0] - 432) <= 2, 'widths ' + m.widths.join(','));
+    assert(m.cont >= 1, 'continued strips: ' + m.cont); assert(m.land, 'landscape'); assert.strictEqual(m.rowMax, 3, 'three across'); assert(m.widths.length === 1 && Math.abs(m.widths[0] - 317) <= 2, 'widths ' + m.widths.join(','));
   });
   await test('print: the PDF has one page per sheet, and Choose pages names every page by class (no child names)', async () => {
     await toReport(''); const sheets = await page.locator('#report .sheet').count(); await page.emulateMedia({ media: 'print' }); const buf = await page.pdf({ format: 'Letter', preferCSSPageSize: true }); await page.emulateMedia({ media: 'screen' });
