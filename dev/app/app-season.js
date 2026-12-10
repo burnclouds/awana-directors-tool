@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-season.js'] = '1.99.21';
+(this.AwanaVersions = this.AwanaVersions || {})['app-season.js'] = '1.99.22';
 // Season tabs: Attendance, Games, Awards, Progress, History. Talks to app.js through window.App.
 // The data JSON is the only file we write: season records, roster extras, calendar and rotation. Every edit goes through touchSeason().
 (function () {
@@ -918,7 +918,7 @@
     const start = '<section class="pcard waiting" id="awSecHand"><h3>To hand out (' + sorted.length + ')</h3>';
     if (!sorted.length) return start + '<p class="status">Nothing earned is waiting to be given' + roomNote() + '.</p></section>';
     return start + '<p class="status">Earned, and the child does not have it in hand yet. Room leaders mark an award <b>Given</b> on the child’s Person record, Progress sub-tab when they hand it over; until then it stays here. <b>To have ready:</b> ' + tally(sorted) + '</p>' +
-      '<table class="roster"><thead><tr><th>Name</th><th>Class</th><th>Award</th><th>Earned</th><th>Announced</th><th>Given</th></tr></thead><tbody>' + sorted.map(r => '<tr data-id="' + esc(r.id) + '"><td>' + nameLink(r.p) + '</td><td>' + roomCell(r.p) + '</td><td>' + esc(Season.awardLabel(season, r.id, r.award)) + '</td><td class="status">' + esc(r.hand ? 'by hand' : r.noDate ? 'no date' : r.date ? MD(r.date) : '') + '</td><td class="status">' + esc(r.ann ? MD(r.ann) : r.annNoDate ? 'told, no date' : 'not yet') + '</td><td>' + giveButtons(r) + '</td></tr>').join('') + '</tbody></table>' + '<p><button type="button" id="btnAwStrips">Print award strips&hellip;</button></p></section>';
+      '<table class="roster"><thead><tr><th>Name</th><th>Class</th><th>Award</th><th>Earned</th><th>Announced</th><th>Given</th></tr></thead><tbody>' + sorted.map(r => '<tr data-id="' + esc(r.id) + '"><td>' + nameLink(r.p) + '</td><td>' + roomCell(r.p) + '</td><td>' + esc(Season.awardLabel(season, r.id, r.award)) + '</td><td class="status">' + esc(r.hand ? 'by hand' : r.noDate ? 'no date' : r.date ? MD(r.date) : '') + '</td><td class="status">' + esc(r.ann ? MD(r.ann) : r.annNoDate ? 'told, no date' : 'not yet') + '</td><td>' + giveButtons(r) + '</td></tr>').join('') + '</tbody></table>' + '</section>';
   }
   // 3. End-of-year awards: tagged awards earned and not yet given; they wait here for the end-of-year awards (Given is ticked on Progress).
   function ceremonySection(kids) {
@@ -955,6 +955,7 @@
     document.querySelectorAll('#awSubs button').forEach(b => { const on = b.dataset.awsub === ui.awSub; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); b.querySelector('.badge').textContent = (b.dataset.awsub === 'announce' ? nAnn : b.dataset.awsub === 'ceremony' ? nCer : nHand) || ''; });
     $('btnAwImages').hidden = ui.awSub !== 'announce';
     $('btnAwImages').disabled = !night;
+    $('btnAwStrips').hidden = ui.awSub !== 'hand';
     el.innerHTML = ui.awSub === 'announce' ? announceSection(kids, night) : ui.awSub === 'ceremony' ? ceremonySection(kids) : handOutSection(kids);
   }
   // ---- the Awards tab's controls ----
@@ -995,7 +996,6 @@
     }
     if (id === 'btnAwAnnPrint') { App.showReport('announceList'); App.reportOptions({ group: ui.awGroup === 'All' ? '' : ui.awGroup, room: ui.awRoom }); return; }      // N29: the club-night list, for the group and class picked here
       // All groups prints every group (the report has an All groups choice)
-    if (id === 'btnAwStrips') { App.showReport('handOut'); App.reportOptions({ group: ui.awGroup === 'All' ? '' : ui.awGroup, room: ui.awRoom }); return; }      // shortcut to the Reports page, hand-out strips (the same as Print on the Reports tab)
     if (id === 'btnAwCeremony') { App.reportOptions({ group: ui.awGroup === 'All' ? 'Sparks' : ui.awGroup, room: ui.awRoom }); App.showReport('ceremony'); if (ui.awGroup === 'All') App.flash('This list prints one group at a time: Sparks is showing. Change the Group above the report for the others.', 'info'); }
   });
   // Slide images: the awards earned and not yet announced (and not held) drawn as the 1920x1080 "Awards Earned" slides (slides.js), one PNG per group or all in a ZIP. The night is only the title and the Adult Memorization night.
@@ -1048,6 +1048,8 @@
     dlg.showModal(); draw();
   }
   $('btnAwImages').addEventListener('click', openAwardSlides);
+  // Print award strips: on the Hand out page, in the same place as Slide images on Announce.
+  $('btnAwStrips').addEventListener('click', () => { App.showReport('handOut'); App.reportOptions({ group: ui.awGroup === 'All' ? '' : ui.awGroup, room: ui.awRoom }); });
   App.openAwardSlides = openAwardSlides;
   // Handbook, date received and note as three boxes (shared with the Person tab). The stored value stays one string, "HG 260916".
   const HB_FIELDS = [['code', 'Handbook', 'text', 'e.g. HG'], ['date', 'Date received', 'date', ''], ['note', 'Note', 'text', '']];

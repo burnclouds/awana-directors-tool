@@ -35,6 +35,14 @@ setTimeout(() => { console.log('timed out'); process.exit(2); }, 170000).unref()
     const plain = await page.locator('#awSecAnnounce td:first-child').evaluateAll(tds => tds.filter(td => !td.querySelector('a')).length);
     assert.strictEqual(plain, 0, plain + ' announce names are plain text');
   });
+  await test('Print award strips sits in the top bar beside Slide images, shown on Hand out only', async () => {
+    await page.evaluate(() => document.querySelector('[data-awsub="hand"]').click()); await page.waitForTimeout(300);
+    const inBar = await page.evaluate(() => { const b = document.getElementById('btnAwStrips'); return !!b && b.closest('#awardsBar') !== null && !b.hidden; });
+    assert(inBar, 'the strips button is not in the top bar on Hand out');
+    assert.strictEqual(await page.locator('#awSecHand button#btnAwStrips').count(), 0, 'the strips button is still at the foot of Hand out');
+    await page.evaluate(() => document.querySelector('[data-awsub="announce"]').click()); await page.waitForTimeout(200);
+    assert.strictEqual(await page.evaluate(() => document.getElementById('btnAwStrips').hidden), true, 'the strips button shows on Announce');
+  });
   await test('no script errors', async () => assert.deepStrictEqual(errs, []));
   console.log(passed + ' passed, ' + failed + ' failed'); await browser.close(); process.exit(failed ? 1 : 0);
 })().catch(e => { console.log('FAIL ' + e.stack); process.exit(1); });
