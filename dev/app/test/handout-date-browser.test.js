@@ -73,6 +73,19 @@ setTimeout(() => { console.log('timed out'); process.exit(2); }, 170000).unref()
     assert(tops, 'no Given cell on Hand out');
     assert(Math.abs(tops.btn - tops.no) <= 6, 'Hand out: no date not on the Given line ' + JSON.stringify(tops));
   });
+  await test('Announced today marks an announce row today, when today is not a club night', async () => {
+    await page.evaluate(() => { App.today = () => '2026-12-10'; });
+    await page.evaluate(() => { const s = App.season, M = Model; App.master.people.filter(p => M.isActive(p) && M.isClubber(p)).slice(6, 7).forEach(p => Season.addAward(s, '2026-10-21', p[M.X.ID], 'Test Award 10')); App.touch(); App.showTab('awards'); });
+    await page.evaluate(() => document.querySelector('[data-awsub="announce"]').click()); await page.waitForTimeout(300);
+    const btn = page.locator('#awSecAnnounce button[data-anntoday]').first();
+    assert(await btn.count() > 0, 'no Announced today button on Announce');
+    const before = await page.locator('#awSecAnnounce button[data-anntoday]').count();
+    const aid = await btn.getAttribute('data-aid'), award = await btn.getAttribute('data-anntoday');
+    await btn.click(); await page.waitForTimeout(300);
+    const got = await page.evaluate(([aid, award]) => (App.season.awards['2026-12-10'] || {})[aid] || [], [aid, award]);
+    assert(got.includes(award), 'not recorded as announced on today: ' + JSON.stringify(got));
+    assert.strictEqual(await page.locator('#awSecAnnounce button[data-anntoday]').count(), before - 1, 'the row did not leave the Announce list');
+  });
   await test('no script errors', async () => assert.deepStrictEqual(errs, []));
   console.log(passed + ' passed, ' + failed + ' failed'); await browser.close(); process.exit(failed ? 1 : 0);
 })().catch(e => { console.log('FAIL ' + e.stack); process.exit(1); });

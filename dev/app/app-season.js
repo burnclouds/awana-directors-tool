@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-season.js'] = '1.99.25';
+(this.AwanaVersions = this.AwanaVersions || {})['app-season.js'] = '1.99.26';
 // Season tabs: Attendance, Games, Awards, Progress, History. Talks to app.js through window.App.
 // The data JSON is the only file we write: season records, roster extras, calendar and rotation. Every edit goes through touchSeason().
 (function () {
@@ -898,11 +898,12 @@
   function announceSection(kids, night) {
     const items = []; kids.forEach(p => Season.pendingAwards(season, idOf(p), grpOf(p), App.calendar).forEach(r => items.push({ id: idOf(p), p, award: r.award, date: r.earned, noDate: r.earnedNoDate, held: r.held })));
     const rows = sortRows(items), ready = rows.filter(r => !r.held).length, held = rows.length - ready;
+    const todayIsNight = nightList().some(n => n.date === App.today());      // a scheduled club night today: Mark all announced does it; otherwise each row can be marked announced today
     return '<section class="pcard announce" id="awSecAnnounce"><h3>' + (night ? 'Announce on ' + esc(MD(night)) : 'To announce') + ' (' + ready + (held ? ', ' + held + ' held' : '') + ')</h3>' +
       (rows.length ? '<p class="status">Earned awards waiting to be announced. Tick <b>Hold</b> to leave an award off the slides and skip it when marking the group announced. ' +
         (night ? '<b>Mark all announced</b> records the ready awards on ' + esc(MD(night)) + '.' : 'Add a club night on the Calendar to record a group announcement.') + '</p>' +
         '<table class="roster"><thead><tr><th>Name</th><th>Class</th><th>Award</th><th>Earned</th><th>Hold</th><th>No date</th></tr></thead><tbody>' + rows.map(i => '<tr data-id="' + esc(i.id) + '" data-award="' + esc(i.award) + '"' + (i.held ? ' class="held"' : '') + '><td>' + nameLink(i.p) + '</td><td>' + roomCell(i.p) + '</td><td>' + esc(Season.awardLabel(season, i.id, i.award)) + (eoy(i.p, i.award) ? ' <span class="status">(end of year)</span>' : '') + '</td><td class="status">' + esc(i.noDate ? 'no date' : i.date ? MD(i.date) : '') + '</td>' +
-          '<td><label title="' + (i.held ? 'Held off the slides (untick to release it)' : 'Tick to keep this award off the slides until you release it') + '"><input type="checkbox" data-hold="' + esc(i.award) + '"' + (i.held ? ' checked' : '') + ' aria-label="Hold: ' + esc(Season.awardLabel(season, i.id, i.award)) + ' for ' + esc(Model.fullName(i.p)) + '"> ' + (i.held ? 'held' : '') + '</label></td><td><button type="button" data-annnodate="' + esc(i.award) + '" data-aid="' + esc(i.id) + '" title="Count this award as told to the group, with no date, so it leaves this list and the slides">Told, no date</button></td></tr>').join('') + '</tbody></table>' +
+          '<td><label title="' + (i.held ? 'Held off the slides (untick to release it)' : 'Tick to keep this award off the slides until you release it') + '"><input type="checkbox" data-hold="' + esc(i.award) + '"' + (i.held ? ' checked' : '') + ' aria-label="Hold: ' + esc(Season.awardLabel(season, i.id, i.award)) + ' for ' + esc(Model.fullName(i.p)) + '"> ' + (i.held ? 'held' : '') + '</label></td><td>' + (todayIsNight ? '' : '<button type="button" data-anntoday="' + esc(i.award) + '" data-aid="' + esc(i.id) + '" title="Record this award as announced today (no club night today)">Announced today</button> ') + '<button type="button" data-annnodate="' + esc(i.award) + '" data-aid="' + esc(i.id) + '" title="Count this award as told to the group, with no date, so it leaves this list and the slides">Told, no date</button></td></tr>').join('') + '</tbody></table>' +
         '<p><button type="button" id="btnAnnounce" class="primary"' + (ready && night ? '' : ' disabled') + '>Mark all announced (' + ready + ')</button> </p>' : '<p class="status">Nothing earned is waiting to be announced' + roomNote() + '.</p>') + '</section>';
   }
   // 2. To hand out: everything earned and not given (told to the group or not), except the end-of-year awards. The count of each is what to have ready. Given is ticked on the child's Progress sheet.
@@ -990,6 +991,8 @@
     if (hgn) { try { Season.setGiven(season, hgn.dataset.hognodate, hgn.dataset.hoaward, hgn.checked ? App.today() : '', { noDate: true }); } catch (err) { App.ask.alert(err.message); hgn.checked = false; } touchSeason(); renderAwards(); return; }
     const awp = e.target.closest && e.target.closest('a[data-awprog]');
     if (awp) { e.preventDefault(); App.goProgress(awp.dataset.awprog); return; }
+    const at = e.target.closest && e.target.closest('button[data-anntoday]');
+    if (at) { try { Season.setAnnounced(season, at.dataset.aid, at.dataset.anntoday, App.today()); } catch (err) { App.ask.alert(err.message); } touchSeason(); renderAwards(); return; }
     const ig = e.target.closest && e.target.closest('button[data-annnodate]');
     if (ig) { try { Season.setAnnNoDate(season, ig.dataset.aid, ig.dataset.annnodate, true); } catch (err) { App.ask.alert(err.message); } touchSeason(); renderAwards(); return; }      // Ignore: told to the group, with no date
     const id = e.target.id;
