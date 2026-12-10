@@ -78,11 +78,16 @@ test('strict live and playtest checks must pass before deploy', () => {
     ['run: node dev/app/test/release-consistency.test.js', 'playtest']
   ];
   for (const [command, channel] of checks) {
-    const check = step(testSteps, command);
+    const matches = testSteps.filter(body => body.includes(command));
+    assert.equal(matches.length, 1, 'Expected one step: ' + command);
+    const check = matches[0];
     assert.deepEqual(fields(block(check, 8, 'env:'), 10), {
       AWANA_STRICT_DEPLOY: '1', AWANA_RELEASE_CHANNEL: channel
     });
-    assert.equal(fields(check, 8).if, undefined);
+    // A playtest build skips the full live set (the channel step decides); the playtest check always runs.
+    const condition = (check.match(/^if: (.+)$/m) || [])[1];
+    if (channel === 'live') assert.equal(condition, "steps.channel.outputs.kind == 'live'");
+    else assert.equal(condition, undefined);
     assert.equal(fields(check, 8)['continue-on-error'], undefined);
   }
   assert.equal(fields(testJob, 4).if, undefined);

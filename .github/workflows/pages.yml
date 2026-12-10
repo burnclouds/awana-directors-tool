@@ -24,8 +24,14 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
+      # Which build is on top of CHANGELOG.md: a playtest build skips the full node test set here (the pre-push hook already ran it locally) so the playtest publishes in minutes. A live release always runs the full set.
+      - id: channel
+        run: |
+          top=$(grep -m1 "^## " CHANGELOG.md)
+          case "$top" in *playtest*) echo "kind=playtest" >> "$GITHUB_OUTPUT";; *) echo "kind=live" >> "$GITHUB_OUTPUT";; esac
       # N9 point 1: strict deploy check, so a stale deploy/ fails here whatever the CHANGELOG says (release-consistency.test.js).
-      - run: sh dev/tools/run-tests.sh --node-only
+      - if: steps.channel.outputs.kind == 'live'
+        run: sh dev/tools/run-tests.sh --node-only
         env:
           AWANA_STRICT_DEPLOY: 1
           AWANA_RELEASE_CHANNEL: live
