@@ -28,6 +28,13 @@ setTimeout(() => { console.log('timed out'); process.exit(2); }, 170000).unref()
     const got = await page.evaluate(([id, award]) => Season.givenShown(App.season, id, award), [id, award]);
     assert.strictEqual(got, '2026-12-02', 'given date: ' + got);
   });
+  await test('announce names link to the progress sheet, as hand-out names do', async () => {
+    await page.evaluate(() => document.querySelector('[data-awsub="announce"]').click()); await page.waitForTimeout(300);
+    const links = await page.locator('#awSecAnnounce a[data-awprog]').count();
+    assert(links > 0, 'no name links on the Announce table');
+    const plain = await page.locator('#awSecAnnounce td:first-child').evaluateAll(tds => tds.filter(td => !td.querySelector('a')).length);
+    assert.strictEqual(plain, 0, plain + ' announce names are plain text');
+  });
   await test('no script errors', async () => assert.deepStrictEqual(errs, []));
   console.log(passed + ' passed, ' + failed + ' failed'); await browser.close(); process.exit(failed ? 1 : 0);
 })().catch(e => { console.log('FAIL ' + e.stack); process.exit(1); });

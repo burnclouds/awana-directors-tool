@@ -4,6 +4,10 @@ What changed in each app version (the `app-version` in `dev/app/index.html`, sho
 
 **Published:** the newest entry marked "live" is the one on GitHub Pages. 1.51.28j is the current release (live 2026-12-09). Playtest builds from `main` are 1.51.28-playtest.N. Older entries are kept as a record.
 
+## 1.51.28-playtest.6 (playtest, unreleased)
+- **Announce: names link to the progress sheet.** Child names on the Announce table open their progress sheet, as on Hand out and End of year.
+- app-season.js 1.99.21.
+
 ## 1.51.28-playtest.5 (playtest, unreleased)
 - **Options: Update keeps the page list.** Update used to replace the "Choose pages" list with its message; the message now has its own line.
 - **Strip margin feeds the page split.** A 0.1in margin gives the strips more height; the split uses the chosen margin.
