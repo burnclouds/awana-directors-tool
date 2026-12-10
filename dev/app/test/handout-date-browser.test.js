@@ -61,7 +61,17 @@ setTimeout(() => { console.log('timed out'); process.exit(2); }, 170000).unref()
     await page.click('#awSecCeremony button[data-eoyrecon]'); await page.waitForTimeout(300);
     const boxesAfter = await page.locator('#awSecCeremony input[type=date], #awSecCeremony button[data-hogtoday]').count();
     assert(boxesAfter > 0, 'given controls still hidden after reconcile');
+    const tops = await page.evaluate(() => { const td = document.querySelector('#awSecCeremony td:has(> .uov)'); const btn = td.querySelector('button[data-hogtoday]').getBoundingClientRect(), no = td.querySelector('.uov').getBoundingClientRect(); return { btn: Math.round(btn.top + btn.height / 2), no: Math.round(no.top + no.height / 2) }; });
+    if (await page.evaluate(() => window.innerWidth) >= 900) assert(Math.abs(tops.btn - tops.no) <= 6, 'no date is not on the same line as Given today: ' + JSON.stringify(tops));
     await page.click('#awSecCeremony button[data-eoyrecon]'); await page.waitForTimeout(300);
+  });
+  await test('no date sits on the Given line on Hand out too, when wide', async () => {
+    await page.evaluate(() => { const s = App.season, M = Model; const k = App.master.people.filter(p => M.isActive(p) && M.isClubber(p)).slice(4, 5); k.forEach(p => Season.addAward(s, '2026-10-21', p[M.X.ID], 'Test Award 9')); App.touch(); App.showTab('awards'); });
+    await page.evaluate(() => document.querySelector('[data-awsub="hand"]').click()); await page.waitForTimeout(300);
+    if (await page.evaluate(() => innerWidth) < 900) return;
+    const tops = await page.evaluate(() => { const td = document.querySelector('#awSecHand td:has(> .uov)'); if (!td) return null; const b = td.querySelector('button[data-hogtoday]').getBoundingClientRect(), n = td.querySelector('.uov').getBoundingClientRect(); return { btn: Math.round(b.top + b.height / 2), no: Math.round(n.top + n.height / 2) }; });
+    assert(tops, 'no Given cell on Hand out');
+    assert(Math.abs(tops.btn - tops.no) <= 6, 'Hand out: no date not on the Given line ' + JSON.stringify(tops));
   });
   await test('no script errors', async () => assert.deepStrictEqual(errs, []));
   console.log(passed + ' passed, ' + failed + ' failed'); await browser.close(); process.exit(failed ? 1 : 0);
