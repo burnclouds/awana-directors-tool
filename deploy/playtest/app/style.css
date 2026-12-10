@@ -41,6 +41,7 @@ a[data-person] { color:var(--link); }      /* UX-30: a child's name link is the 
 .rsubs { display:flex; gap:6px; flex-wrap:wrap; margin:0 0 6px; } .rsubs button.on { background:var(--accent); color:var(--onaccent); border-color:var(--accent); }      /* like .subtabs, but a separate class: the Color team games code wires every .subtabs button */
 /* Only the page scrolls up and down: a box never has a scroll bar of its own beside the page's. A box wider than the screen scrolls sideways (app.js adds .wide then; until then sticky table headers follow the page). */
 .scroll { overflow-x:clip; overflow-y:visible; background:var(--panel); border:1px solid var(--line); border-radius:6px; }
+#awardsWrap.scroll { border:0; background:none; border-radius:0; }      /* the Awards sections are the boxes; no second box around them */
 .scroll.wide { overflow-x:auto; overflow-y:hidden; }      /* y hidden: a box that scrolls sideways must never grow an up-and-down bar of its own (its sideways bar would otherwise cause one) */
 table.roster { border-collapse:collapse; width:100%; }
 table.roster th { position:sticky; top:0; z-index:2; background:var(--head); text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); white-space:nowrap; }
@@ -561,7 +562,7 @@ label.btn { position:relative; } label.btn:focus-within { outline:2px solid var(
 
 .chip.due.picked { outline:2px solid var(--accent); background:var(--chipbg); font-weight:700; } label.pickrow { display:block; padding:4px 2px; }
 
-.chip.given { background:var(--okbg); border-color:var(--okline); } .chip label { cursor:pointer; } section.announce { border-color:var(--accent); } section.announce tr.held td { opacity:.6; } section.announce tr.held td:last-child { opacity:1; } section.waiting table { width:auto; }
+.chip.given { background:var(--okbg); border-color:var(--okline); } .chip label { cursor:pointer; } section.announce tr.held td { opacity:.6; } section.announce tr.held td:last-child { opacity:1; } section.waiting table { width:auto; }
 
 /* messages for refused or doubtful entries */
 #flash { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); z-index:50; max-width:min(92vw,640px); padding:10px 16px; border-radius:8px; border:1px solid var(--line); background:var(--panel); box-shadow:0 4px 18px rgba(0,0,0,.25); cursor:pointer; }
