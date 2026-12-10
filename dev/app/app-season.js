@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-season.js'] = '1.99.23';
+(this.AwanaVersions = this.AwanaVersions || {})['app-season.js'] = '1.99.24';
 // Season tabs: Attendance, Games, Awards, Progress, History. Talks to app.js through window.App.
 // The data JSON is the only file we write: season records, roster extras, calendar and rotation. Every edit goes through touchSeason().
 (function () {
@@ -925,7 +925,8 @@
     const rows = []; kids.forEach(p => Season.awardLedger(season, idOf(p), grpOf(p), App.calendar).forEach(r => { if (eoy(p, r.award) && !r.given) rows.push({ id: idOf(p), p, award: r.award, date: r.earned || r.announced, hand: !r.earned, noDate: r.earnedNoDate, ann: r.announced, annNoDate: r.annNoDate }); }));
     const sorted = sortRows(rows);
     return '<section class="pcard ceremony" id="awSecCeremony"><h3>End-of-year awards (' + sorted.length + ')</h3>' + (sorted.length ? '<p class="status">Earned, and given at the end-of-year awards. <b>To have ready:</b> ' + tally(sorted) + '</p>' +
-      '<table class="roster"><thead><tr><th>Name</th><th>Class</th><th>Award</th><th>Earned</th><th>Announced</th><th>Given</th></tr></thead><tbody>' + sorted.map(r => '<tr data-id="' + esc(r.id) + '"><td>' + nameLink(r.p) + '</td><td>' + roomCell(r.p) + '</td><td>' + esc(Season.awardLabel(season, r.id, r.award)) + '</td><td class="status">' + esc(r.hand ? 'by hand' : r.noDate ? 'no date' : r.date ? MD(r.date) : '') + '</td><td class="status">' + esc(r.ann ? MD(r.ann) : r.annNoDate ? 'told, no date' : 'not yet') + '</td><td>' + giveButtons(r) + '</td></tr>').join('') + '</tbody></table>' : '<p class="status">No end-of-year award is waiting' + roomNote() + '.</p>') + '</section>';
+      '<p><button type="button" data-eoyrecon="1" title="Given dates are hidden by default, so an early end-of-year award (a finished book, for example) is not signed off by accident. Show them only when reconciling.">' + (ui.eoyRecon ? 'Hide Given dates' : 'EoY reconcile: show Given dates&hellip;') + '</button></p>' +
+      '<table class="roster"><thead><tr><th>Name</th><th>Class</th><th>Award</th><th>Earned</th><th>Announced</th><th>Given</th></tr></thead><tbody>' + sorted.map(r => '<tr data-id="' + esc(r.id) + '"><td>' + nameLink(r.p) + '</td><td>' + roomCell(r.p) + '</td><td>' + esc(Season.awardLabel(season, r.id, r.award)) + '</td><td class="status">' + esc(r.hand ? 'by hand' : r.noDate ? 'no date' : r.date ? MD(r.date) : '') + '</td><td class="status">' + esc(r.ann ? MD(r.ann) : r.annNoDate ? 'told, no date' : 'not yet') + '</td><td>' + (ui.eoyRecon ? giveButtons(r) : '<span class="status">hidden</span>') + '</td></tr>').join('') + '</tbody></table>' : '<p class="status">No end-of-year award is waiting' + roomNote() + '.</p>') + '</section>';
   }
   // Earned or announced, and not yet handed to the child: the list the awards are counted from (inventory) so nothing earned is forgotten. Given can be set before an award is announced.
   function toGive(kids, date) {
@@ -983,6 +984,7 @@
     const hgt = e.target.closest && e.target.closest('button[data-hogtoday]');
     if (hgt) { try { Season.setGiven(season, hgt.dataset.hogtoday, hgt.dataset.hoaward, App.today()); } catch (err) { App.ask.alert(err.message); } touchSeason(); renderAwards(); return; }
     const hsame = e.target.closest && e.target.closest('button[data-hogsame]');
+    if (e.target.closest && e.target.closest('button[data-eoyrecon]')) { ui.eoyRecon = !ui.eoyRecon; renderAwards(); return; }
     if (hsame) { if (!lastEntered) return; try { Season.setGiven(season, hsame.dataset.hogsame, hsame.dataset.hoaward, lastEntered); } catch (err) { App.ask.alert(err.message); } touchSeason(); renderAwards(); return; }
     const hgn = e.target.closest && e.target.closest('input[data-hognodate]');
     if (hgn) { try { Season.setGiven(season, hgn.dataset.hognodate, hgn.dataset.hoaward, hgn.checked ? App.today() : '', { noDate: true }); } catch (err) { App.ask.alert(err.message); hgn.checked = false; } touchSeason(); renderAwards(); return; }

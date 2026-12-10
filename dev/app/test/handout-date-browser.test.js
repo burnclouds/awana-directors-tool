@@ -53,6 +53,16 @@ setTimeout(() => { console.log('timed out'); process.exit(2); }, 170000).unref()
     const v = Object.values(spots);
     assert(v.every(x => Math.abs(x - v[0]) <= 2), 'action button moves between sub-tabs: ' + JSON.stringify(spots));
   });
+  await test('End of year hides Given dates until EoY reconcile is pressed', async () => {
+    await page.evaluate(() => { const s = App.season, M = Model; const k = App.master.people.find(p => M.isActive(p) && M.isClubber(p) && M.groupOf(M.room(p)) === 'Sparks'); Season.addAward(s, '2026-09-23', k[M.X.ID], '2nd Book Award Medallion'); App.touch(); App.showTab('awards'); });
+    await page.evaluate(() => document.querySelector('[data-awsub="ceremony"]').click()); await page.waitForTimeout(300);
+    const boxesBefore = await page.locator('#awSecCeremony input[type=date], #awSecCeremony button[data-hogtoday]').count();
+    assert.strictEqual(boxesBefore, 0, 'given controls shown before reconcile: ' + boxesBefore);
+    await page.click('#awSecCeremony button[data-eoyrecon]'); await page.waitForTimeout(300);
+    const boxesAfter = await page.locator('#awSecCeremony input[type=date], #awSecCeremony button[data-hogtoday]').count();
+    assert(boxesAfter > 0, 'given controls still hidden after reconcile');
+    await page.click('#awSecCeremony button[data-eoyrecon]'); await page.waitForTimeout(300);
+  });
   await test('no script errors', async () => assert.deepStrictEqual(errs, []));
   console.log(passed + ' passed, ' + failed + ' failed'); await browser.close(); process.exit(failed ? 1 : 0);
 })().catch(e => { console.log('FAIL ' + e.stack); process.exit(1); });
