@@ -4,6 +4,10 @@ What changed in each app version (the `app-version` in `dev/app/index.html`, sho
 
 **Published:** the newest entry marked "live" is the one on GitHub Pages. 1.51.28j is the current release (live 2026-12-09). Playtest builds from `main` are 1.51.28-playtest.N. Older entries are kept as a record.
 
+## 1.51.28-playtest.11 (playtest, unreleased)
+- **End of year: no Given column until reconcile.** The Given column (header and cells) is left out of the table until "EoY reconcile" is pressed, rather than showing a placeholder.
+- app-season.js 1.99.25.
+
 ## 1.51.28-playtest.10 (playtest, unreleased)
 - **End of year: Given dates hidden.** The Given controls sit behind an "EoY reconcile" button, so an early end-of-year award (a finished book, for example) is not signed off by accident. The Person tab and progress sheets are unchanged.
 - app-season.js 1.99.24.
