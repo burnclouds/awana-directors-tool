@@ -246,6 +246,7 @@ Regenerate from the repository root with `node dev/tools/generate-readme-invento
 - `test/handbook-date-browser.test.js`
 - `test/handbooks-nobook.test.js`
 - `test/handoff-dir.test.js`
+- `test/handout-date-browser.test.js`
 - `test/handout-rule-browser.test.js`
 - `test/header-browser.test.js`
 - `test/held-nights-agree.test.js`
