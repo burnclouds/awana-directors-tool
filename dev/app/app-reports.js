@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-reports.js'] = '1.0.2';
+(this.AwanaVersions = this.AwanaVersions || {})['app-reports.js'] = '1.0.3';
 // Reports tab drawing, report options, and printing share state within this controller.
 (function () {
   const App = window.App, { esc } = App, { X } = Model;
@@ -357,7 +357,7 @@
     if (isClassPrint() || isCover()) { clearClassPages(); $('btnPrint').disabled = true; }
     const bundle = bundleOf();
     if (!bundle) configureReportControls(Reports.LIST.find(r => r.id === sel.value) || Reports.LIST[0]);
-    $('reportPageOptions').textContent = 'Click Update to show these changes here, or Close to show them and leave Options.';
+    $('reportOptionsNote').textContent = 'Click Update to show these changes here, or Close to show them and leave Options.';
   }
   // Update: show the changes now and keep Options open (the page list is redrawn), so the user does not have to close and reopen it.
   function updateReportOptions() {
@@ -372,7 +372,7 @@
     previousReportTitle = $('sClub').value;
     showReportPages();
     reportOptionsDialog.showModal();
-    $('reportPageOptions').textContent = 'Shown. Change more options, then click Update or Close.';
+    $('reportOptionsNote').textContent = 'Shown. Change more options, then click Update or Close.';
   }
   function closeReportOptions() {
     if (!reportOptionsDialog.open) return;
@@ -448,7 +448,7 @@
     $('bNote').textContent = reportOptionSummary();
     if (!App.master && def.requiresRoster !== false) { $('report').innerHTML = '<p class="status">Load a roster first.</p>'; return; }
     const rs = $('oRoomSel'), ks = $('oKidSel');
-    const html = def.render({ master: App.master, settings: Object.assign({}, App.settings, { quarter: reportQuarter() }), calendar: App.calendar, rotation: App.rotation, season: App.season, today: App.today(), progressSheet: (p, book) => App.sheets.html(p, book), opts: { room: sel.value === 'handOut' ? '' : rs.value, rooms: sel.value === 'handOut' ? classBoxes() : [], order: $('oOrderSel').value, group: $('oGroupSel').value, kid: ks.value, books: o.includes('books') ? $('oBooksSel').value : '', blanks: o.includes('books') && $('oBooksSel').value === 'blank' ? Math.max(1, Math.min(20, parseInt($('oBlanksNum').value, 10) || 3)) : 0, noBook: o.includes('noBook') && $('oNoBookChk').checked, lessons: o.includes('lessons') && $('oShowLessonsChk').checked, email: o.includes('email') && $('oEmailChk').checked } });      // the night only counts for reports that show the Night box
+    const html = def.render({ master: App.master, settings: Object.assign({}, App.settings, { quarter: reportQuarter() }), calendar: App.calendar, rotation: App.rotation, season: App.season, today: App.today(), progressSheet: (p, book) => App.sheets.html(p, book), opts: { room: sel.value === 'handOut' ? '' : rs.value, rooms: sel.value === 'handOut' ? classBoxes() : [], stripMargin: $('oStripMarginSel').value, order: $('oOrderSel').value, group: $('oGroupSel').value, kid: ks.value, books: o.includes('books') ? $('oBooksSel').value : '', blanks: o.includes('books') && $('oBooksSel').value === 'blank' ? Math.max(1, Math.min(20, parseInt($('oBlanksNum').value, 10) || 3)) : 0, noBook: o.includes('noBook') && $('oNoBookChk').checked, lessons: o.includes('lessons') && $('oShowLessonsChk').checked, email: o.includes('email') && $('oEmailChk').checked } });      // the night only counts for reports that show the Night box
     // Contact and medical details come from the last Planning Center export; say how old it is.
     $('report').innerHTML = ['binderClass', 'binderAll', 'volunteers', 'photos'].includes(def.id) && App.master && App.master.pcAsOf ?
       html.replace(/<\/h2>/g, '</h2><p class="sub asof">Planning Center data as of ' + esc(App.master.pcAsOf) + '</p>') : html;

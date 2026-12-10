@@ -20,11 +20,12 @@ setTimeout(() => { console.log('timed out'); process.exit(2); }, 170000).unref()
   });
   await test('Update applies a change and keeps Options open, with the new message', async () => {
     await page.selectOption('#oStripMarginSel', '0.1in'); await page.waitForTimeout(100);
-    assert.match(await page.textContent('#reportPageOptions'), /Click Update to show these changes here, or Close/);
+    assert.match(await page.textContent('#reportOptionsNote'), /Click Update to show these changes here, or Close/);
     await page.click('#pgUpdate'); await page.waitForTimeout(400);
     assert.strictEqual(await page.evaluate(() => document.getElementById('reportOptions').open), true, 'dialog still open');
-    assert.match(await page.textContent('#reportPageOptions'), /Shown\. Change more options/);
+    assert.match(await page.textContent('#reportOptionsNote'), /Shown\. Change more options/);
     assert.match(await page.evaluate(() => document.getElementById('pageStyle').textContent), /margin: 0\.1in/, 'page margin is 0.1in');
+    assert.match(await page.textContent('#reportPageOptions'), /page/, 'the page list is still in Options after Update');
   });
   await test('hand-out strips: tick two classes, Update, and only those classes print', async () => {
     await page.selectOption('#oGroupSel', 'Sparks'); await page.waitForTimeout(150);
