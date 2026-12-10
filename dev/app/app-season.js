@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-season.js'] = '1.99.22';
+(this.AwanaVersions = this.AwanaVersions || {})['app-season.js'] = '1.99.23';
 // Season tabs: Attendance, Games, Awards, Progress, History. Talks to app.js through window.App.
 // The data JSON is the only file we write: season records, roster extras, calendar and rotation. Every edit goes through touchSeason().
 (function () {
@@ -903,7 +903,7 @@
         (night ? '<b>Mark all announced</b> records the ready awards on ' + esc(MD(night)) + '.' : 'Add a club night on the Calendar to record a group announcement.') + '</p>' +
         '<table class="roster"><thead><tr><th>Name</th><th>Class</th><th>Award</th><th>Earned</th><th>Hold</th><th>No date</th></tr></thead><tbody>' + rows.map(i => '<tr data-id="' + esc(i.id) + '" data-award="' + esc(i.award) + '"' + (i.held ? ' class="held"' : '') + '><td>' + nameLink(i.p) + '</td><td>' + roomCell(i.p) + '</td><td>' + esc(Season.awardLabel(season, i.id, i.award)) + (eoy(i.p, i.award) ? ' <span class="status">(end of year)</span>' : '') + '</td><td class="status">' + esc(i.noDate ? 'no date' : i.date ? MD(i.date) : '') + '</td>' +
           '<td><label title="' + (i.held ? 'Held off the slides (untick to release it)' : 'Tick to keep this award off the slides until you release it') + '"><input type="checkbox" data-hold="' + esc(i.award) + '"' + (i.held ? ' checked' : '') + ' aria-label="Hold: ' + esc(Season.awardLabel(season, i.id, i.award)) + ' for ' + esc(Model.fullName(i.p)) + '"> ' + (i.held ? 'held' : '') + '</label></td><td><button type="button" data-annnodate="' + esc(i.award) + '" data-aid="' + esc(i.id) + '" title="Count this award as told to the group, with no date, so it leaves this list and the slides">Told, no date</button></td></tr>').join('') + '</tbody></table>' +
-        '<p><button type="button" id="btnAnnounce" class="primary"' + (ready && night ? '' : ' disabled') + '>Mark all announced (' + ready + ')</button> <button type="button" id="btnAwAnnPrint">Print the list to read from</button></p>' : '<p class="status">Nothing earned is waiting to be announced' + roomNote() + '.</p>') + '</section>';
+        '<p><button type="button" id="btnAnnounce" class="primary"' + (ready && night ? '' : ' disabled') + '>Mark all announced (' + ready + ')</button> </p>' : '<p class="status">Nothing earned is waiting to be announced' + roomNote() + '.</p>') + '</section>';
   }
   // 2. To hand out: everything earned and not given (told to the group or not), except the end-of-year awards. The count of each is what to have ready. Given is ticked on the child's Progress sheet.
   // The Given controls on a Hand out or Ceremony row: hand it over today, or hand it over with no date. Same record as Progress's Given box.
@@ -924,7 +924,7 @@
   function ceremonySection(kids) {
     const rows = []; kids.forEach(p => Season.awardLedger(season, idOf(p), grpOf(p), App.calendar).forEach(r => { if (eoy(p, r.award) && !r.given) rows.push({ id: idOf(p), p, award: r.award, date: r.earned || r.announced, hand: !r.earned, noDate: r.earnedNoDate, ann: r.announced, annNoDate: r.annNoDate }); }));
     const sorted = sortRows(rows);
-    return '<section class="pcard ceremony" id="awSecCeremony"><h3>End-of-year awards (' + sorted.length + ')</h3>' + (sorted.length ? '<p class="status">Earned, and given at the end-of-year awards. <b>To have ready:</b> ' + tally(sorted) + ' <button type="button" id="btnAwCeremony">Print end-of-year list&hellip;</button></p>' +
+    return '<section class="pcard ceremony" id="awSecCeremony"><h3>End-of-year awards (' + sorted.length + ')</h3>' + (sorted.length ? '<p class="status">Earned, and given at the end-of-year awards. <b>To have ready:</b> ' + tally(sorted) + '</p>' +
       '<table class="roster"><thead><tr><th>Name</th><th>Class</th><th>Award</th><th>Earned</th><th>Announced</th><th>Given</th></tr></thead><tbody>' + sorted.map(r => '<tr data-id="' + esc(r.id) + '"><td>' + nameLink(r.p) + '</td><td>' + roomCell(r.p) + '</td><td>' + esc(Season.awardLabel(season, r.id, r.award)) + '</td><td class="status">' + esc(r.hand ? 'by hand' : r.noDate ? 'no date' : r.date ? MD(r.date) : '') + '</td><td class="status">' + esc(r.ann ? MD(r.ann) : r.annNoDate ? 'told, no date' : 'not yet') + '</td><td>' + giveButtons(r) + '</td></tr>').join('') + '</tbody></table>' : '<p class="status">No end-of-year award is waiting' + roomNote() + '.</p>') + '</section>';
   }
   // Earned or announced, and not yet handed to the child: the list the awards are counted from (inventory) so nothing earned is forgotten. Given can be set before an award is announced.
@@ -955,7 +955,9 @@
     document.querySelectorAll('#awSubs button').forEach(b => { const on = b.dataset.awsub === ui.awSub; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); b.querySelector('.badge').textContent = (b.dataset.awsub === 'announce' ? nAnn : b.dataset.awsub === 'ceremony' ? nCer : nHand) || ''; });
     $('btnAwImages').hidden = ui.awSub !== 'announce';
     $('btnAwImages').disabled = !night;
+    $('btnAwAnnPrint').hidden = ui.awSub !== 'announce';
     $('btnAwStrips').hidden = ui.awSub !== 'hand';
+    $('btnAwCeremony').hidden = ui.awSub !== 'ceremony';
     el.innerHTML = ui.awSub === 'announce' ? announceSection(kids, night) : ui.awSub === 'ceremony' ? ceremonySection(kids) : handOutSection(kids);
   }
   // ---- the Awards tab's controls ----
@@ -994,9 +996,6 @@
       const picks = [...$('awSecAnnounce').querySelectorAll('tbody tr[data-award]:not(.held)')].map(r => [r.dataset.id, r.dataset.award]);
       const n = Season.announce(season, night, picks); if (n) { touchSeason(); App.flash('Marked ' + n + ' award' + (n === 1 ? '' : 's') + ' announced on ' + MD(night) + '.', 'info'); } renderAwards(); return;
     }
-    if (id === 'btnAwAnnPrint') { App.showReport('announceList'); App.reportOptions({ group: ui.awGroup === 'All' ? '' : ui.awGroup, room: ui.awRoom }); return; }      // N29: the club-night list, for the group and class picked here
-      // All groups prints every group (the report has an All groups choice)
-    if (id === 'btnAwCeremony') { App.reportOptions({ group: ui.awGroup === 'All' ? 'Sparks' : ui.awGroup, room: ui.awRoom }); App.showReport('ceremony'); if (ui.awGroup === 'All') App.flash('This list prints one group at a time: Sparks is showing. Change the Group above the report for the others.', 'info'); }
   });
   // Slide images: the awards earned and not yet announced (and not held) drawn as the 1920x1080 "Awards Earned" slides (slides.js), one PNG per group or all in a ZIP. The night is only the title and the Adult Memorization night.
   function openAwardSlides() {
@@ -1049,6 +1048,12 @@
   }
   $('btnAwImages').addEventListener('click', openAwardSlides);
   // Print award strips: on the Hand out page, in the same place as Slide images on Announce.
+  // Print buttons on the top bar, one per sub-tab in the same slot (Slide images is handled above).
+  $('awardsBar').addEventListener('click', e => {
+    const id = e.target.id;
+    if (id === 'btnAwAnnPrint') { App.showReport('announceList'); App.reportOptions({ group: ui.awGroup === 'All' ? '' : ui.awGroup, room: ui.awRoom }); return; }      // N29: the club-night list, for the group and class picked here
+    if (id === 'btnAwCeremony') { App.reportOptions({ group: ui.awGroup === 'All' ? 'Sparks' : ui.awGroup, room: ui.awRoom }); App.showReport('ceremony'); if (ui.awGroup === 'All') App.flash('This list prints one group at a time: Sparks is showing. Change the Group above the report for the others.', 'info'); }
+  });
   $('btnAwStrips').addEventListener('click', () => { App.showReport('handOut'); App.reportOptions({ group: ui.awGroup === 'All' ? '' : ui.awGroup, room: ui.awRoom }); });
   App.openAwardSlides = openAwardSlides;
   // Handbook, date received and note as three boxes (shared with the Person tab). The stored value stays one string, "HG 260916".

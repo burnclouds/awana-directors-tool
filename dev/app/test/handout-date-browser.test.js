@@ -43,6 +43,16 @@ setTimeout(() => { console.log('timed out'); process.exit(2); }, 170000).unref()
     await page.evaluate(() => document.querySelector('[data-awsub="announce"]').click()); await page.waitForTimeout(200);
     assert.strictEqual(await page.evaluate(() => document.getElementById('btnAwStrips').hidden), true, 'the strips button shows on Announce');
   });
+  await test('the Awards top bar has one info icon, and the action button sits in the same spot on every sub-tab', async () => {
+    assert.strictEqual(await page.locator('#awardsBar i.info').count(), 1, 'more than one info icon in the Awards bar');
+    const spots = {};
+    for (const sub of ['announce', 'hand', 'ceremony']) {
+      await page.evaluate(sub => document.querySelector('[data-awsub="' + sub + '"]').click(), sub); await page.waitForTimeout(200);
+      spots[sub] = await page.evaluate(() => { const b = [...document.querySelectorAll('#awardsBar button')].filter(x => !x.hidden && x.offsetParent).pop(); const r = b.getBoundingClientRect(); return Math.round(r.right); });
+    }
+    const v = Object.values(spots);
+    assert(v.every(x => Math.abs(x - v[0]) <= 2), 'action button moves between sub-tabs: ' + JSON.stringify(spots));
+  });
   await test('no script errors', async () => assert.deepStrictEqual(errs, []));
   console.log(passed + ' passed, ' + failed + ' failed'); await browser.close(); process.exit(failed ? 1 : 0);
 })().catch(e => { console.log('FAIL ' + e.stack); process.exit(1); });

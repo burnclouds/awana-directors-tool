@@ -4,6 +4,10 @@ What changed in each app version (the `app-version` in `dev/app/index.html`, sho
 
 **Published:** the newest entry marked "live" is the one on GitHub Pages. 1.51.28j is the current release (live 2026-12-09). Playtest builds from `main` are 1.51.28-playtest.N. Older entries are kept as a record.
 
+## 1.51.28-playtest.8 (playtest, unreleased)
+- **Awards: one action and one info icon per sub-tab.** The top bar holds the sub-tab's print or slide button in the same slot (Slide images on Announce, Print the list to read from on Announce, Print award strips on Hand out, Print end-of-year list on End of year). The duplicate info icon on Slide images is gone, and the print buttons are no longer inside the tables.
+- app-season.js 1.99.23.
+
 ## 1.51.28-playtest.7 (playtest, unreleased)
 - **Print award strips** is back in the top bar, in the same place as Slide images (shown on Hand out). The link at the foot of the page is removed.
 - app-season.js 1.99.22.

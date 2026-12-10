@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="app-version" content="1.51.28j">
 <meta name="app-candidate" content="1.51.28">
-<meta name="app-candidate-build" content="7">
+<meta name="app-candidate-build" content="8">
 <meta name="app-build" content="2026-12-05">
 <title>AWANA Roster &amp; Reports</title>
 <link rel="manifest" href="manifest.json">
@@ -194,9 +194,11 @@
       <label>Type <select id="awType"><option value="">All types</option></select></label>
       <label>Sort <select id="awSort"><option value="class">Class, then name</option><option value="award">Award type</option><option value="earned">Date earned</option></select></label>
       <span class="grow"></span>
-      <i class="info" data-info="awards.states"></i>
-      <button id="btnAwImages">Slide images&hellip;</button><i class="info" data-info="awards.slides"></i>
+      <button id="btnAwImages">Slide images&hellip;</button>
+      <button id="btnAwAnnPrint" hidden>Print the list to read from</button>
       <button id="btnAwStrips" hidden>Print award strips&hellip;</button>
+      <button id="btnAwCeremony" hidden>Print end-of-year list&hellip;</button>
+      <i class="info" data-info="awards.states"></i>
     </div>
     <nav class="awsubs" id="awSubs" role="tablist" aria-label="Awards pages"><button data-awsub="announce" role="tab" class="on">Announce <span class="badge"></span></button><button data-awsub="hand" role="tab">Hand out <span class="badge"></span></button><button data-awsub="ceremony" role="tab">End of year <span class="badge"></span></button></nav>
     <div id="awardsWrap" data-loc="awards.results" class="scroll"></div>
