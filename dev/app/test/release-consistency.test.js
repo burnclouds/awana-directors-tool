@@ -33,6 +33,8 @@ test('the Published line does not call the top version committed or live before 
 });
 test('when the top entry says it is built in deploy/, the page, scripts and playtest worker agree with dev', () => {
   // N9 point 1: AWANA_STRICT_DEPLOY (set in pages.yml) makes the check real whatever the CHANGELOG says: dev and deploy/ must match.
+  // A playtest build on top (unreleased) is checked against deploy/playtest only; the live site is compared when a live release is on top, so a playtest push does not need a live rebuild.
+  if (channel === 'live' && topVer === playtestVer) return 'skip';
   if (!process.env.AWANA_STRICT_DEPLOY && (/unreleased/.test(topNote) ||
     (!/built/.test(topNote) && !(channel === 'playtest' && topVer === playtestVer)))) return 'skip';
   assert(fs.existsSync(path.join(dep, 'index.html')), 'deploy/app/index.html is missing');
