@@ -2,19 +2,19 @@
 
 What changed in each app version (the `app-version` in `dev/app/index.html`, shown in the title bar and on the Debug tab). Dates are 2026. Versions before 1.50 are taken from the commit messages, which skip some numbers; the work on 1.46 to 1.49 was committed only as part of 1.47 and 1.50.1, so those entries are reconstructed. Versioning for now: stay in the **1.51.x** series (it was 1.50.x before 1.51.00) and bump only the third number; the minor number waits until leaders are told about releases. **1.50.2 was never shipped** (reserved by the Color teams plan, which will renumber).
 
-**Published:** the newest entry marked "live" is the one on GitHub Pages. 1.51.28k is the current release (live 2026-12-12). Playtest builds from `main` are 1.51.28-playtest.N. Older entries are kept as a record.
+**Published:** the newest entry marked "live" is the one on GitHub Pages. 1.51.28l is the current release (live 2026-12-12). Playtest builds from `main` are 1.51.28-playtest.N. Older entries are kept as a record.
 
-## 1.51.28k (live, 2026-12-12)
+## 1.51.28l (live, 2026-12-12)
 - **Awards: one help icon that follows the sub-tab.** The Awards bar's info icon opens Slide images on Announce and the states note on Hand out and End of year.
 - **Strips: 0 in margin choice.** A 10.5 x 8 in landscape page with zero margin, for printers that place it on Letter. 0.1, 0.15 and 0.2 in are unchanged.
-- app-season.js 1.99.26, app-reports.js 1.0.4, reports-season.js 1.37.8, location-registry.js 1.0.2.
+- app-season.js 1.99.27, app-reports.js 1.0.4, reports-season.js 1.37.8, location-registry.js 1.0.2.
 - Built in deploy/.
 
-## 1.51.28-playtest.16 (playtest, unreleased)
-- Playtest build with the same changes as 1.51.28k, plus the playtest-only files. Version history page regenerated from this changelog.
+## 1.51.28-playtest.17 (playtest, unreleased)
+- Playtest build with the same changes as 1.51.28l, plus the playtest-only files. The Awards help icon is built when the Awards tab renders, so the page loads without a DOM (app-season.js 1.99.27). Version history page regenerated from this changelog.
 
 ## 1.51.28-playtest.14 (playtest, unreleased)
-- Playtest build with the same changes as 1.51.28k, plus the playtest-only files.
+- Playtest build with the same changes as 1.51.28l, plus the playtest-only files.
 
 ## 1.51.28-playtest.13 (playtest, unreleased)
 - **Announce: Announced today.** On a day that is not a scheduled club night, each Announce row has an Announced today button. On a club night, Mark all announced still does the group.

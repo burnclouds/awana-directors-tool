@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-season.js'] = '1.99.26';
+(this.AwanaVersions = this.AwanaVersions || {})['app-season.js'] = '1.99.27';
 // Season tabs: Attendance, Games, Awards, Progress, History. Talks to app.js through window.App.
 // The data JSON is the only file we write: season records, roster extras, calendar and rotation. Every edit goes through touchSeason().
 (function () {
@@ -939,11 +939,12 @@
     return out;
   }
   const giveKids = () => App.master.people.filter(p => Model.isActive(p) && Model.isClubber(p) && ['Puggles', 'Cubbies', 'Sparks', 'T&T'].includes(Model.groupOf(Model.room(p))));
-  const awardsInfo = $('awardsInfo');
-  // The info handler caches the popup on its icon, so keep one icon per note.
-  const awardsInfoTemplate = document.createElement('template');
-  awardsInfoTemplate.innerHTML = Info.html('awards.slides') + Info.html('awards.states');
-  const [slidesInfo, statesInfo] = awardsInfoTemplate.content.children;
+  // The info handler caches the popup on its icon, so keep one icon per note. Built on first use (renderAwards), not at load, so the page can load without a DOM.
+  let awardsInfoIcons = null;
+  const awardsInfoFor = sub => {
+    if (!awardsInfoIcons) { const t = document.createElement('template'); t.innerHTML = Info.html('awards.slides') + Info.html('awards.states'); awardsInfoIcons = t.content.children; }
+    return sub === 'announce' ? awardsInfoIcons[0] : awardsInfoIcons[1];
+  };
   function renderAwards() {
     const el = $('awardsWrap'); $('awardsBar').hidden = !(App.master && season);
     if (!ready(el)) return;
@@ -962,7 +963,7 @@
     document.querySelectorAll('#awSubs button').forEach(b => { const on = b.dataset.awsub === ui.awSub; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); b.querySelector('.badge').textContent = (b.dataset.awsub === 'announce' ? nAnn : b.dataset.awsub === 'ceremony' ? nCer : nHand) || ''; });
     $('btnAwImages').hidden = ui.awSub !== 'announce';
     $('btnAwImages').disabled = !night;
-    const info = ui.awSub === 'announce' ? slidesInfo : statesInfo;
+    const awardsInfo = $('awardsInfo'), info = awardsInfoFor(ui.awSub);
     if (awardsInfo.firstElementChild !== info) awardsInfo.replaceChildren(info);
     $('btnAwAnnPrint').hidden = ui.awSub !== 'announce';
     $('btnAwStrips').hidden = ui.awSub !== 'hand';
