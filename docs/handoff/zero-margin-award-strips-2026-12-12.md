@@ -1,5 +1,9 @@
 # Zero-margin award strips
 
+- Item: Zero-margin option for hand-out award strips (0 in strip margin on Letter).
+- Branch and worktree: `main` / `database`, shipped in 1.51.28k (commit `84315a9`); physical print check still open.
+- Earlier notes: plan at `/tmp/claude-1000/picker/strip-plan.md` (session scratch, may be gone).
+
 ## 2026-12-12 checkpoint
 
 - Plan `/tmp/claude-1000/picker/strip-plan.md`. Working tree on `main` at `8f4340d`, with no checkpoint commit per the owner.

@@ -1,5 +1,9 @@
 # Awards bar help
 
+- Item: Awards bar help follows the sub-tab (fixes the info.test "awards.slides is never shown" failure).
+- Branch and worktree: `main` / `database`, shipped in 1.51.28k (commit `84315a9`).
+- Earlier notes: none; the Awards icon change came from a 2026-12-10 owner request.
+
 ## 2026-12-12 checkpoint
 
 Direct owner request. Working tree on `main` at `8f4340d`, with no checkpoint commit.

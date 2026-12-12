@@ -139,6 +139,7 @@ Regenerate from the repository root with `node dev/tools/generate-readme-invento
 - `test/attendance-volunteers-n106-browser.test.js`
 - `test/award-strips-browser.test.js`
 - `test/award-strips-layout-browser.test.js`
+- `test/award-strips-paper.test.js`
 - `test/awards-badge-browser.test.js`
 - `test/awards-count-browser.test.js`
 - `test/awards-ledger.test.js`

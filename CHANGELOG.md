@@ -10,6 +10,9 @@ What changed in each app version (the `app-version` in `dev/app/index.html`, sho
 - app-season.js 1.99.26, app-reports.js 1.0.4, reports-season.js 1.37.8, location-registry.js 1.0.2.
 - Built in deploy/.
 
+## 1.51.28-playtest.16 (playtest, unreleased)
+- Playtest build with the same changes as 1.51.28k, plus the playtest-only files. Version history page regenerated from this changelog.
+
 ## 1.51.28-playtest.14 (playtest, unreleased)
 - Playtest build with the same changes as 1.51.28k, plus the playtest-only files.
 
