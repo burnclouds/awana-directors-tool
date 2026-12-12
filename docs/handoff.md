@@ -6,6 +6,8 @@ Use one handoff file in `handoff/` per task. Name it `<ID>-<YYYY-MM-DD>.md` usin
 
 | Task | Branch and worktree | Stage | State |
 |---|---|---|---|
+| [Awards bar help](handoff/awards-bar-help-2026-12-12.md) | `main` / `database` | Implemented | browser verification pending |
+| [Zero-margin award strips](handoff/zero-margin-award-strips-2026-12-12.md) | `main` / `database` | Implemented | browser and printer verification pending |
 | [Flag view snapshot](handoff/flag-view-snapshot-2026-12-07.md) | `public` / `database` | Spec | spec ready for review |
 | [N71 Planning Center roster updates](handoff/N71-2026-11-28.md) | `main` / `database` | Partly built | blocked on access decision and OAuth app |
 | [N72 Planning Center Check-Ins and sign-offs](handoff/N72-2026-11-28.md) | `main` / `database` | Partly built | blocked on N71 access and one end-to-end comparison |

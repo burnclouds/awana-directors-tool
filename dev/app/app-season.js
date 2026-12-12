@@ -939,6 +939,11 @@
     return out;
   }
   const giveKids = () => App.master.people.filter(p => Model.isActive(p) && Model.isClubber(p) && ['Puggles', 'Cubbies', 'Sparks', 'T&T'].includes(Model.groupOf(Model.room(p))));
+  const awardsInfo = $('awardsInfo');
+  // The info handler caches the popup on its icon, so keep one icon per note.
+  const awardsInfoTemplate = document.createElement('template');
+  awardsInfoTemplate.innerHTML = Info.html('awards.slides') + Info.html('awards.states');
+  const [slidesInfo, statesInfo] = awardsInfoTemplate.content.children;
   function renderAwards() {
     const el = $('awardsWrap'); $('awardsBar').hidden = !(App.master && season);
     if (!ready(el)) return;
@@ -957,6 +962,8 @@
     document.querySelectorAll('#awSubs button').forEach(b => { const on = b.dataset.awsub === ui.awSub; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); b.querySelector('.badge').textContent = (b.dataset.awsub === 'announce' ? nAnn : b.dataset.awsub === 'ceremony' ? nCer : nHand) || ''; });
     $('btnAwImages').hidden = ui.awSub !== 'announce';
     $('btnAwImages').disabled = !night;
+    const info = ui.awSub === 'announce' ? slidesInfo : statesInfo;
+    if (awardsInfo.firstElementChild !== info) awardsInfo.replaceChildren(info);
     $('btnAwAnnPrint').hidden = ui.awSub !== 'announce';
     $('btnAwStrips').hidden = ui.awSub !== 'hand';
     $('btnAwCeremony').hidden = ui.awSub !== 'ceremony';

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="app-version" content="1.51.28j">
+<meta name="app-version" content="1.51.28k">
 <meta name="app-candidate" content="1.51.28">
 <meta name="app-candidate-build" content="13">
 <meta name="app-build" content="2026-12-05">
@@ -198,7 +198,7 @@
       <button id="btnAwAnnPrint" hidden>Print the list to read from</button>
       <button id="btnAwStrips" hidden>Print award strips&hellip;</button>
       <button id="btnAwCeremony" hidden>Print end-of-year list&hellip;</button>
-      <i class="info" data-info="awards.states"></i>
+      <span id="awardsInfo" style="display:contents"></span>
     </div>
     <nav class="awsubs" id="awSubs" role="tablist" aria-label="Awards pages"><button data-awsub="announce" role="tab" class="on">Announce <span class="badge"></span></button><button data-awsub="hand" role="tab">Hand out <span class="badge"></span></button><button data-awsub="ceremony" role="tab">End of year <span class="badge"></span></button></nav>
     <div id="awardsWrap" data-loc="awards.results" class="scroll"></div>
@@ -825,7 +825,7 @@
       <label id="oKid">Child <select id="oKidSel"></select></label>
       <label id="oBooks" hidden>Books <select id="oBooksSel"><option value="current">Current book (class binders)</option><option value="all">Every book started (records files)</option><option value="blank">Blank sheets</option></select></label>
       <label id="oBlanks" hidden>Blank sheets per class <input type="number" id="oBlanksNum" min="1" max="20" value="3" style="width:4em"></label>
-      <label id="oStripMargin" hidden>Strip margin <select id="oStripMarginSel" title="Page margin for the hand-out strips. Smaller fits more on a page; some printers cannot print that close to the edge."><option value="0.1in">0.1 in</option><option value="0.15in">0.15 in</option><option value="0.2in" selected>0.2 in</option></select></label>
+      <label id="oStripMargin" hidden>Strip margin <select id="oStripMarginSel" title="Page margin for the hand-out strips. The 0 in option uses a smaller 10.5 × 8 in page. Some printers cannot print close to the paper edge."><option value="0in">0 in</option><option value="0.1in">0.1 in</option><option value="0.15in">0.15 in</option><option value="0.2in" selected>0.2 in</option></select></label>
       <span id="dateBar" class="barset">
       <label id="oShowLessons" hidden><input type="checkbox" id="oShowLessonsChk"> Show lessons</label><label id="oNoBook" hidden><input type="checkbox" id="oNoBookChk"> Also list children who have not received a book</label><label id="oEmail" hidden><input type="checkbox" id="oEmailChk"> Include email column</label>
       <label id="oOrder">List order <select id="oOrderSel"><option value="color">Color, then first name</option><option value="colorLast">Color, then last name</option></select></label>

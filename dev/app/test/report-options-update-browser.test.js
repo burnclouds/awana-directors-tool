@@ -14,9 +14,10 @@ setTimeout(() => { console.log('timed out'); process.exit(2); }, 170000).unref()
   await page.evaluate(() => { App.showTab('reports'); App.showReport('handOut'); App.reportOptions({ group: '', room: '' }); }); await page.waitForTimeout(500);
   await page.click('#btnReportOptions'); await page.waitForTimeout(200);
 
-  await test('the strip margin choice shows for hand-out strips and offers 0.1, 0.15 and 0.2 in', async () => {
+  await test('the strip margin choice offers 0, 0.1, 0.15 and 0.2 in and defaults to 0.2 in', async () => {
     assert.strictEqual(await page.isVisible('#oStripMargin'), true, 'visible');
-    assert.deepStrictEqual(await page.$$eval('#oStripMarginSel option', o => o.map(x => x.value)), ['0.1in', '0.15in', '0.2in']);
+    assert.deepStrictEqual(await page.$$eval('#oStripMarginSel option', o => o.map(x => x.value)), ['0in', '0.1in', '0.15in', '0.2in']);
+    assert.strictEqual(await page.inputValue('#oStripMarginSel'), '0.2in');
   });
   await test('Update applies a change and keeps Options open, with the new message', async () => {
     await page.selectOption('#oStripMarginSel', '0.1in'); await page.waitForTimeout(100);
@@ -26,6 +27,14 @@ setTimeout(() => { console.log('timed out'); process.exit(2); }, 170000).unref()
     assert.match(await page.textContent('#reportOptionsNote'), /Shown\. Change more options/);
     assert.match(await page.evaluate(() => document.getElementById('pageStyle').textContent), /margin: 0\.1in/, 'page margin is 0.1in');
     assert.match(await page.textContent('#reportPageOptions'), /page/, 'the page list is still in Options after Update');
+  });
+  await test('Update applies the smaller page at zero and returns to Letter for each positive margin', async () => {
+    for (const [margin, size, inset] of [['0in', '10.5in 8in', '0'], ['0.1in', 'landscape', '0.1in'], ['0.15in', 'landscape', '0.15in'], ['0.2in', 'landscape', '0.2in']]) {
+      await page.selectOption('#oStripMarginSel', margin);
+      await page.click('#pgUpdate');
+      const css = await page.textContent('#pageStyle');
+      assert.strictEqual(css.trim(), '@page { size: ' + size + '; margin: ' + inset + '; }');
+    }
   });
   await test('hand-out strips: tick two classes, Update, and only those classes print', async () => {
     await page.selectOption('#oGroupSel', 'Sparks'); await page.waitForTimeout(150);

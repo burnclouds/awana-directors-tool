@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['reports-season.js'] = '1.37.7';
+(this.AwanaVersions = this.AwanaVersions || {})['reports-season.js'] = '1.37.8';
 // Print reports built from the season file. Added to Reports.LIST; ctx = { master, settings, calendar, season, opts }.
 // opts: group ('Sparks' | 'T&T' | 'Cubbies' | 'Puggles'), kid (Unique ID or ''), room.
 (function (root) {
@@ -198,8 +198,13 @@
 
   // ---------- hand-out strips: one narrow strip per child (about 3.3 inches wide, for the distribution box), cut apart; three columns on landscape Letter ----------
   // A strip: the child's name and class, then each award earned and not yet given (Season.toHandOut, the same rule as the Awards tab) with a tick box and a box for the leader's initials. Children with nothing to give get no strip.
-  // Pages are built here, not by CSS columns: a row of two strips is as tall as the taller one, rows fill a page up to PAGE_IN inches, and each page is one sheet (so one printed page, and "Choose pages" names it).
-  const stripCapIn = opts => 8.5 - 2 * (parseFloat(opts.stripMargin) || 0.2) - 0.25;      // usable height of a landscape Letter page between the chosen margins (0.1 to 0.2in), less 0.25in spare; 0.2in gives 7.85in      // inches of strips that fit on a landscape Letter page (8.1in between the 0.2in margins that setPageStyle gives strips; 0.25in kept spare; 3px rows are counted in flush()). Recalibrated 2026-11-20 from real heights at 10pt: header 0.369in, an award line 0.24in, two lines 0.375in, three 0.562in; a label with its earned text wraps after about 36 characters. N27: page 1 has no heading or tally now, so it is as full as the rest (the heading is hidden by CSS; "Choose pages" still names it)
+  // The tallest strip in each row determines its height. Each generated sheet fills one printed page.
+  const stripPageSize = margin => margin === '0in' ? { width: 10.5, height: 8 } : null;
+  const stripCapIn = opts => {
+    const customSize = stripPageSize(opts.stripMargin);
+    const usableHeight = customSize ? customSize.height : 8.5 - 2 * (parseFloat(opts.stripMargin) || 0.2);
+    return usableHeight - 0.25;
+  };
   // Estimated height of a strip: the name line, each award line (a label about 26 characters or more, with its earned text, wraps to a second line), and padding. A strip never splits, so a child with a long list continues on a second strip when this passes STRIP_MAX_IN.
   const STRIP_COLS = 3, STRIP_CHARS = 26;      // three strips across a landscape Letter page (3.3in each): a label wraps after about 26 characters; kept at 26 (not 28) so long names never overrun a page
   const STRIP_MAX_IN = 6.0, awardIn = r => 0.24 + 0.17 * (Math.ceil((r.label.length + (r.earned ? r.earned.length + 3 : 0)) / STRIP_CHARS) - 1), stripIn = rows => 0.37 + rows.reduce((h, r) => h + awardIn(r), 0) + 0.07;      // a little above the measured heights, never below
@@ -230,8 +235,8 @@
     if (!strips.length) return '<p class="empty">Nothing earned is waiting to be given' + (opts.room ? ' in ' + esc(opts.room) : opts.group ? ' in ' + esc(opts.group) : '') + '.</p>';
     const html = s => '<div class="strip"><div class="stripname"><b>' + esc(M.fullName(s.p)) + (s.more ? ' (continued)' : '') + '</b><span>' + esc(s.room) + '</span></div><div class="stcap"><span class="cd">Date</span><span class="ci">Initials</span></div>' +
       s.rows.map(r => '<div class="stripaward"><span class="stlabel">' + esc(r.label) + (r.earned ? ' <small>' + (/^\d|✓/.test(r.earned) ? 'e: ' : '') + esc(r.earned) + '</small>' : '') + '</span><span class="stdate"></span><span class="stinit"></span></div>').join('') + '</div>';
-    const pages = []; let page = null, used = 0, row = [];
-    const flush = () => { if (!row.length) return; const h = Math.max(...row.map(s => stripIn(s.rows))) + 0.03, cap = stripCapIn(opts); if (!page || (used + h > cap && page.rows.length)) { page = { rows: [] }; pages.push(page); used = 0; } page.rows.push(row); used += h; row = []; };
+    const pages = [], cap = stripCapIn(opts); let page = null, used = 0, row = [];
+    const flush = () => { if (!row.length) return; const h = Math.max(...row.map(s => stripIn(s.rows))) + 0.03; if (!page || (used + h > cap && page.rows.length)) { page = { rows: [] }; pages.push(page); used = 0; } page.rows.push(row); used += h; row = []; };
     strips.forEach(s => { row.push(s); if (row.length === STRIP_COLS) flush(); }); flush();
     return pages.map((pg, i) => { const all = [].concat(...pg.rows), a = all[0].room, b = all[all.length - 1].room;
       return sheet('Awards to hand out, page ' + (i + 1) + ' of ' + pages.length + ': ' + (a === b ? a : a + ' to ' + b), pg.rows.map(r => '<div class="striprow">' + r.map(html).join('') + '</div>').join(''), 'landscape strips', ''); }).join('');      // N27: no grey note on page 1 (the tally, cutting and Given instructions); the heading is in the page for "Choose pages" but not printed
@@ -355,6 +360,6 @@
 
   R.recordSheet = recordSheet;      // the Progress Sheets report (reports.js) draws its pages with this
   R.blankSheet = blankSheet; R.startedBooks = startedBooks;      // N57: blank sheets, and the books a child has started
-  const api = { awardsByChild, achievement, standings, handbooks, paceWatch, pretty, paper, recordSheet, recordBody, blankSheet, startedBooks, bookAwardFor, TNT_PENDING_AWARDS };
+  const api = { awardsByChild, achievement, standings, handbooks, paceWatch, pretty, paper, recordSheet, recordBody, blankSheet, startedBooks, bookAwardFor, TNT_PENDING_AWARDS, stripPageSize, stripCapIn };
   if (typeof module !== 'undefined') module.exports = api; else root.ReportsSeason = api;
 })(this);

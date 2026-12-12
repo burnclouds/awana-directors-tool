@@ -53,6 +53,22 @@ setTimeout(() => { console.log('timed out'); process.exit(2); }, 170000).unref()
     const v = Object.values(spots);
     assert(v.every(x => Math.abs(x - v[0]) <= 2), 'action button moves between sub-tabs: ' + JSON.stringify(spots));
   });
+  await test('Awards bar opens the correct help note on each sub-tab', async () => {
+    const statesTitle = 'Earned, announced, given';
+    const icon = page.locator('#awardsBar i.info');
+    const title = page.locator('.infobox:visible .infotitle');
+    for (const [sub, expected] of [
+      ['announce', 'Slide images'],
+      ['hand', statesTitle],
+      ['ceremony', statesTitle],
+      ['announce', 'Slide images'],
+    ]) {
+      await page.click('[data-awsub="' + sub + '"]');
+      await icon.click();
+      assert.strictEqual(await title.textContent(), expected, sub);
+      await page.click('.infobox:visible .infoclose');
+    }
+  });
   await test('End of year hides Given dates until EoY reconcile is pressed', async () => {
     await page.evaluate(() => { const s = App.season, M = Model; const k = App.master.people.find(p => M.isActive(p) && M.isClubber(p) && M.groupOf(M.room(p)) === 'Sparks'); Season.addAward(s, '2026-09-23', k[M.X.ID], '2nd Book Award Medallion'); App.touch(); App.showTab('awards'); });
     await page.evaluate(() => document.querySelector('[data-awsub="ceremony"]').click()); await page.waitForTimeout(300);

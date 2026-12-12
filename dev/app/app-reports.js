@@ -1,4 +1,4 @@
-(this.AwanaVersions = this.AwanaVersions || {})['app-reports.js'] = '1.0.3';
+(this.AwanaVersions = this.AwanaVersions || {})['app-reports.js'] = '1.0.4';
 // Reports tab drawing, report options, and printing share state within this controller.
 (function () {
   const App = window.App, { esc } = App, { X } = Model;
@@ -138,7 +138,9 @@
     $('coverPicker').hidden = false;
   }
   const bundleContext = (packNight = '') => ({ master: App.master, settings: App.settings, calendar: App.calendar, rotation: App.rotation, season: App.season, today: App.today(),
-    progressSheet: (p, bk) => App.sheets.html(p, bk), opts: { order: $('oOrderSel').value, group: $('oGroupSel').value, packNight, email: !$('oEmail').hidden && $('oEmailChk').checked } });      // email: only when the box is showing (a bundle with the volunteer list)
+    progressSheet: (p, bk) => App.sheets.html(p, bk), opts: { order: $('oOrderSel').value, group: $('oGroupSel').value, packNight,
+      stripMargin: $('oStripMarginSel').value === '0in' ? '0in' : undefined,
+      email: !$('oEmail').hidden && $('oEmailChk').checked } });      // email: only when the box is showing (a bundle with the volunteer list)
   function renderCover(b) {
     drawCoverPicker();
     $('dateBar').hidden = $('qWrap').hidden = true;
@@ -181,10 +183,40 @@
   // The paper: the first sheet decides the page (so the printout does not start with a blank page, which a named page on the very first sheet causes); a sheet of the other orientation gets its own named page.
   function setPageStyle() {
     const sheets = [...document.querySelectorAll('#report .sheet:not(.emptysheet,.skip)')], first = sheets[0] && sheets[0].classList.contains('landscape') ? 'landscape' : 'portrait', other = first === 'landscape' ? 'portrait' : 'landscape';
-    $('oStripMargin').hidden = !sheets.some(x => x.classList.contains('strips'));      // the margin choice only matters when hand-out strips print
-    const firstNotes = !!sheets[0] && sheets[0].classList.contains('notes'), punchOn = o => sheets.some(x => x.classList.contains('punch') && x.classList.contains(o)), margin = o => punchOn(o) ? (sheets.some(x => x.classList.contains('punch') && x.classList.contains('notes')) ? '0.3in 0.4in 0.3in 0.85in' : '0.5in 0.4in 0.5in 0.85in') : firstNotes ? '0.25in' : o === 'landscape' && sheets.some(x => x.classList.contains('strips')) ? $('oStripMarginSel').value : o === 'landscape' ? '0.4in' : '0.5in'; let st = document.getElementById('pageStyle');
+    const isStrip = sheet => sheet.classList.contains('strips');
+    const hasStrips = sheets.some(isStrip), stripMargin = $('oStripMarginSel').value;
+    $('oStripMargin').hidden = !hasStrips;
+    const customSize = hasStrips && ReportsSeason.stripPageSize(stripMargin);
+    const firstStrips = customSize && isStrip(sheets[0]);
+    const standardSheets = customSize ? sheets.filter(sheet => !isStrip(sheet)) : sheets;
+    const firstNotes = sheets[0]?.classList.contains('notes');
+    const notesPunch = sheets.some(x => x.classList.contains('punch') && x.classList.contains('notes'));
+    const punchOn = o => standardSheets.some(x => x.classList.contains('punch') && x.classList.contains(o));
+    const margin = o => {
+      if (punchOn(o)) return notesPunch ? '0.3in 0.4in 0.3in 0.85in' : '0.5in 0.4in 0.5in 0.85in';
+      if (firstNotes) return '0.25in';
+      if (o === 'portrait') return '0.5in';
+      return hasStrips && !customSize ? stripMargin : '0.4in';
+    };
+    const pageRule = (name, size, inset) => '@page' + (name ? ' ' + name : '') + ' { size: ' + size + '; margin: ' + inset + '; }';
+    const sheetPage = (selector, name, size, inset) => '#report .sheet.' + selector + ' { page: ' + name + '; } ' + pageRule(name, size, inset);
+    const stripSize = customSize && customSize.width + 'in ' + customSize.height + 'in';
+    const namedPages = [];
+    if (!firstNotes && sheets.some(x => x.classList.contains('notes'))) {
+      namedPages.push(sheetPage('notes', 'pgnotes', 'portrait', notesPunch ? '0.3in 0.4in 0.3in 0.85in' : '0.25in'));
+    }
+    // When strips set the default, even ordinary sheets of the same orientation need a named page.
+    const orientations = firstStrips ? [first, other] : [other];
+    for (const orientation of orientations) {
+      const usesOrientationPage = sheet => sheet.classList.contains(orientation) && (!customSize || firstNotes || !sheet.classList.contains('notes'));
+      if (!standardSheets.some(usesOrientationPage)) continue;
+      const suffix = customSize ? (firstNotes ? ':not(.strips)' : ':not(.strips,.notes)') : '';
+      namedPages.push(sheetPage(orientation + suffix, 'pg' + orientation, orientation, margin(orientation)));
+    }
+    if (customSize && !firstStrips) namedPages.push(sheetPage('landscape.strips', 'pgstrips', stripSize, '0'));
+    let st = document.getElementById('pageStyle');
     if (!st) { st = document.createElement('style'); st.id = 'pageStyle'; document.head.appendChild(st); }
-    st.textContent = '@page { size: ' + first + '; margin: ' + margin(first) + '; } ' + (!firstNotes && sheets.some(x => x.classList.contains('notes')) ? '#report .sheet.notes { page: pgnotes; } @page pgnotes { size: portrait; margin: ' + (sheets.some(x => x.classList.contains('notes') && x.classList.contains('punch')) ? '0.3in 0.4in 0.3in 0.85in' : '0.25in') + '; } ' : '') + (sheets.some(x => x.classList.contains(other)) ? '#report .sheet.' + other + ' { page: pg' + other + '; } @page pg' + other + ' { size: ' + other + '; margin: ' + margin(other) + '; }' : '');
+    st.textContent = pageRule('', firstStrips ? stripSize : first, firstStrips ? '0' : margin(first)) + ' ' + namedPages.join(' ');
   }
   App.setPageStyle = setPageStyle;
   let bundleKey = '';

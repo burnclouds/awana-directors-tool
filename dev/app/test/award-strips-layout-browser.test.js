@@ -13,6 +13,8 @@ const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.css': 't
 const server = http.createServer((req, res) => { const f = path.join(app, decodeURIComponent(req.url.split('?')[0]).replace(/^\//, '') || 'index.html'); if (!f.startsWith(app) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(res); });
 setTimeout(() => { console.log('timed out'); process.exit(2); }, 200000).unref();
 const pdfPages = buf => (buf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length;
+const pdfSizes = buf => [...buf.toString('latin1').matchAll(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/g)]
+  .map(m => [Math.round(m[1]), Math.round(m[2])]);
 (async () => {
   await new Promise(r => server.listen(0, r));
   const browser = await chromium.launch(), page = await (await browser.newContext({ viewport: { width: 1366, height: 900 } })).newPage(), errs = [];
@@ -53,6 +55,42 @@ const pdfPages = buf => (buf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ||
   await seed(100, true); await show();
   await test('a large mixed run (100 children) never overflows a page', async () => {
     const sheets = await page.$$eval('#report .sheet.strips', s => s.length), pdf = await printed(() => page.pdf({ preferCSSPageSize: true, printBackground: true })); assert(sheets >= 5, 'sheets: ' + sheets); assert.strictEqual(pdfPages(pdf), sheets, sheets + ' sheets but ' + pdfPages(pdf) + ' printed pages');
+  });
+  await seed(33, false);
+  const rowsPerSheet = () => page.$$eval('#report .sheet.strips', sheets => sheets.map(sheet => sheet.querySelectorAll('.striprow').length));
+  const paperSizes = () => printed(async () => pdfSizes(await page.pdf({ format: 'Letter', preferCSSPageSize: true, printBackground: true })));
+  await test('zero margin moves the eleventh row to a second custom page and keeps strips full width', async () => {
+    await show();
+    assert.deepStrictEqual(await rowsPerSheet(), [11]); // Eleven estimated 0.71 in rows use 7.81 in.
+    assert.deepStrictEqual(await paperSizes(), [[792, 612]]);
+    await page.$eval('#oStripMarginSel', select => { select.value = '0in'; });
+    await show();
+    assert.deepStrictEqual(await rowsPerSheet(), [10, 1]);
+    const widths = await printed(() => page.$$eval('#report .striprow', rows => rows.map(row =>
+      [...row.children].map(strip => strip.getBoundingClientRect().width))));
+    assert.strictEqual(widths.length, 11);
+    widths.forEach(row => {
+      assert.strictEqual(row.length, 3);
+      row.forEach(width => assert(Math.abs(width - 3.3 * 96) < 0.1, 'strip width: ' + width));
+    });
+    assert.deepStrictEqual(await paperSizes(), [[756, 576], [756, 576]]);
+  });
+  await test('mixed bundles print ordinary Letter and custom strip pages in order without a leading blank', async () => {
+    await page.evaluate(() => {
+      const room = Model.room(App.master.people.find(p => Model.isActive(p) && Model.isClubber(p) && Model.groupOf(Model.room(p)) === 'Sparks'));
+      const landscape = { report: 'attendance', room }, portrait = { report: 'incidentReport' }, strips = { report: 'handOut' };
+      App.season.config.bundles = [
+        { name: 'Test strips first', items: [strips, landscape, portrait] },
+        { name: 'Test strips later', items: [landscape, strips, portrait] }
+      ];
+      App.showReport('handOut'); // Refresh the report list after changing the bundles.
+    });
+    const strip = [756, 576], landscape = [792, 612], portrait = [612, 792];
+    for (const [id, sizes] of [['bundle:0', [strip, strip, landscape, portrait]], ['bundle:1', [landscape, strip, strip, portrait]]]) {
+      await page.evaluate(report => App.showReport(report), id);
+      assert.deepStrictEqual(await rowsPerSheet(), [10, 1]);
+      assert.deepStrictEqual(await paperSizes(), sizes);
+    }
   });
   await test('no script errors', async () => { assert.strictEqual(errs.length, 0, errs.join(' | ')); });
   await browser.close(); server.close();
